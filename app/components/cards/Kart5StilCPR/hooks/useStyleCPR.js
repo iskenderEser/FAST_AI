@@ -6,6 +6,13 @@ import { useFastCPR } from '../../../../context/FastCPRContext';
 import { buildDocDefinition, sanitizeFilename, downloadPDF } from '../../../../utils/pdfUtils';
 import { STYLES, STYLE_LABELS } from '../constants';
 
+const EMPTY_FEEDBACK_MAP = {
+  activist: null,
+  reflector: null,
+  theorist: null,
+  pragmatist: null,
+};
+
 export function useStyleCPR() {
   const { currentUser } = useAuth();
   const {
@@ -19,57 +26,88 @@ export function useStyleCPR() {
     selectedRakipEtken,
     cprTexts,
     setCprTexts,
-    feedbackId,
-    setFeedbackId,
+    feedbackIds,
+    setFeedbackIds,
   } = useFastCPR();
 
   const [loading, setLoading] = useState({ activist: false, reflector: false, theorist: false, pragmatist: false });
   const [btnState, setBtnState] = useState({ activist: 'idle', reflector: 'idle', theorist: 'idle', pragmatist: 'idle' });
   const [savingStyle, setSavingStyle] = useState(null);
-  const [modal, setModal] = useState({ open: false, styleId: null });
+  const [modal, setModal] = useState({ open: false, styleId: null, targetIds: [] });
   const [seciliNedenler, setSeciliNedenler] = useState([]);
   const [modalLoading, setModalLoading] = useState(false);
 
   const cprUretildi = useRef(false);
   const manuelDuzenlendi = useRef({});
   const textareaRefs = useRef({});
+  const unarchivedRef = useRef({ ...EMPTY_FEEDBACK_MAP });
 
   const kartAcik = selectedUrun && selectedClaimText && learningStyles.length > 0;
   const visibleStyles = learningStyles.length > 0
     ? STYLES.filter(s => learningStyles.includes(s.id))
     : [];
 
-  const tetikle = useCallback((styleId) => {
-    const herhangiCpr = Object.values(cprTexts).some(t => t && t.trim() !== '');
-    if (!herhangiCpr || !feedbackId) return;
+  const acFeedbackModali = useCallback((targetIds, styleId = null) => {
+    const gecerliIdler = Array.from(new Set((targetIds || []).filter(Boolean)));
+    if (gecerliIdler.length === 0) return;
     setSeciliNedenler([]);
-    setModal({ open: true, styleId });
-  }, [cprTexts, feedbackId]);
+    setModal({ open: true, styleId, targetIds: gecerliIdler });
+  }, []);
+
+  const tumArsivlenmemisleriTetikle = useCallback(() => {
+    const bekleyenler = Object.values(unarchivedRef.current).filter(Boolean);
+    if (bekleyenler.length === 0) return;
+    unarchivedRef.current = { ...EMPTY_FEEDBACK_MAP };
+    setFeedbackIds({ ...EMPTY_FEEDBACK_MAP });
+    acFeedbackModali(bekleyenler, null);
+  }, [acFeedbackModali, setFeedbackIds]);
 
   const prevUrun = useRef(selectedUrun?.id);
   useEffect(() => {
-    if (prevUrun.current && prevUrun.current !== selectedUrun?.id) tetikle(null);
+    if (prevUrun.current && prevUrun.current !== selectedUrun?.id) {
+      tumArsivlenmemisleriTetikle();
+    }
     prevUrun.current = selectedUrun?.id;
-  }, [selectedUrun?.id, tetikle]);
+  }, [selectedUrun?.id, tumArsivlenmemisleriTetikle]);
 
   const prevClaim = useRef(selectedClaimText);
   useEffect(() => {
-    if (prevClaim.current && prevClaim.current !== selectedClaimText) tetikle(null);
+    if (prevClaim.current && prevClaim.current !== selectedClaimText) {
+      tumArsivlenmemisleriTetikle();
+    }
     prevClaim.current = selectedClaimText;
-  }, [selectedClaimText, tetikle]);
+  }, [selectedClaimText, tumArsivlenmemisleriTetikle]);
 
-  const prevStyles = useRef(JSON.stringify(learningStyles));
+  const prevStylesRef = useRef(learningStyles);
   useEffect(() => {
-    const yeni = JSON.stringify(learningStyles);
-    if (prevStyles.current && prevStyles.current !== yeni) tetikle(null);
-    prevStyles.current = yeni;
-  }, [learningStyles, tetikle]);
+    const onceki = prevStylesRef.current || [];
+    const cikarilanStiller = onceki.filter(s => !learningStyles.includes(s));
+    if (cikarilanStiller.length > 0) {
+      const cikarilanFeedbackIdler = cikarilanStiller
+        .map(s => unarchivedRef.current[s])
+        .filter(Boolean);
+      if (cikarilanFeedbackIdler.length > 0) {
+        cikarilanStiller.forEach(s => {
+          unarchivedRef.current[s] = null;
+        });
+        setFeedbackIds(prev => {
+          const next = { ...prev };
+          cikarilanStiller.forEach(s => { next[s] = null; });
+          return next;
+        });
+        acFeedbackModali(cikarilanFeedbackIdler, null);
+      }
+    }
+    prevStylesRef.current = learningStyles;
+  }, [learningStyles, acFeedbackModali, setFeedbackIds]);
 
   const prevRakip = useRef(selectedRakip);
   useEffect(() => {
-    if (prevRakip.current && prevRakip.current !== selectedRakip) tetikle(null);
+    if (prevRakip.current && prevRakip.current !== selectedRakip) {
+      tumArsivlenmemisleriTetikle();
+    }
     prevRakip.current = selectedRakip;
-  }, [selectedRakip, tetikle]);
+  }, [selectedRakip, tumArsivlenmemisleriTetikle]);
 
   const handleConvert = useCallback(async (styleId) => {
     if (!kartAcik) {
@@ -77,7 +115,16 @@ export function useStyleCPR() {
       return;
     }
 
-    if (cprUretildi.current) tetikle(styleId);
+    // Yalnızca aynı stilde daha önce üretilmiş ve arşivlenmemiş bir CPR üzerine yeniden üretim yapılıyorsa sor
+    const oncekiArsivlenmemisId =
+      cprTexts[styleId] && cprTexts[styleId].trim() !== ''
+        ? (unarchivedRef.current[styleId] || feedbackIds?.[styleId] || null)
+        : null;
+
+    if (oncekiArsivlenmemisId) {
+      unarchivedRef.current[styleId] = null;
+      acFeedbackModali([oncekiArsivlenmemisId], styleId);
+    }
 
     setLoading(prev => ({ ...prev, [styleId]: true }));
     setBtnState(prev => ({ ...prev, [styleId]: 'loading' }));
@@ -102,8 +149,10 @@ export function useStyleCPR() {
       });
       const data = await response.json();
       if (!data.success) throw new Error(data.error);
+      const yeniFeedbackId = data.feedback_id ?? null;
       setCprTexts(prev => ({ ...prev, [styleId]: data.cpr }));
-      setFeedbackId(data.feedback_id ?? null);
+      unarchivedRef.current[styleId] = yeniFeedbackId;
+      setFeedbackIds(prev => ({ ...prev, [styleId]: yeniFeedbackId }));
       cprUretildi.current = true;
       manuelDuzenlendi.current[styleId] = false;
       setBtnState(prev => ({ ...prev, [styleId]: 'success' }));
@@ -115,22 +164,46 @@ export function useStyleCPR() {
     } finally {
       setLoading(prev => ({ ...prev, [styleId]: false }));
     }
-  }, [kartAcik, currentUser, selectedUrun, selectedClaimText, selectedProblem, usageType, posology, selectedRakip, selectedRakipEtken, setCprTexts, setFeedbackId, tetikle]);
+  }, [
+    kartAcik,
+    cprTexts,
+    feedbackIds,
+    currentUser,
+    selectedUrun,
+    selectedClaimText,
+    selectedProblem,
+    usageType,
+    posology,
+    selectedRakip,
+    selectedRakipEtken,
+    setCprTexts,
+    setFeedbackIds,
+    acFeedbackModali,
+  ]);
 
   const handleSaveAndDownload = useCallback(async () => {
     if (!selectedUrun) {
       alert('⚠️ Önce bir ürün seçiniz.');
       return;
     }
-    const hasCpr = learningStyles.some(id => cprTexts[id]);
-    if (!hasCpr) {
+    const aktifStiller = learningStyles.filter(id => cprTexts[id] && cprTexts[id].trim() !== '');
+    if (aktifStiller.length === 0) {
       alert('⚠️ En az bir CPR üretilmelidir.');
       return;
     }
 
-    const stilCprlar = learningStyles
-      .filter(id => cprTexts[id])
-      .map(id => ({ stil: STYLE_LABELS[id] || id, cpr: cprTexts[id] }));
+    const stilCprlar = aktifStiller.map(id => ({
+      stil: STYLE_LABELS[id] || id,
+      cpr: cprTexts[id],
+    }));
+
+    const arsivlenecekFeedbackIdler = Array.from(
+      new Set(
+        aktifStiller
+          .map(id => unarchivedRef.current[id] || feedbackIds?.[id])
+          .filter(Boolean)
+      )
+    );
 
     const pdfData = {
       tarih: new Date().toLocaleString('tr-TR'),
@@ -139,7 +212,7 @@ export function useStyleCPR() {
       kullanim_sekli: usageType || '',
       pozoloji: posology || '',
       claim: selectedClaimText || '',
-      ogrenme_stili: learningStyles.map(id => STYLE_LABELS[id] || id).join(', '),
+      ogrenme_stili: aktifStiller.map(id => STYLE_LABELS[id] || id).join(', '),
       stil_cprlar: stilCprlar,
     };
 
@@ -155,12 +228,21 @@ export function useStyleCPR() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           kullanici_id: currentUser.kullanici_id,
-          feedback_id: feedbackId ?? null,
+          feedback_ids: arsivlenecekFeedbackIdler,
+          feedback_id: arsivlenecekFeedbackIdler[0] ?? null,
           ...pdfData,
         })
       });
       const result = await res.json();
       if (result.success) {
+        aktifStiller.forEach(id => {
+          unarchivedRef.current[id] = null;
+        });
+        setFeedbackIds(prev => {
+          const next = { ...prev };
+          aktifStiller.forEach(id => { next[id] = null; });
+          return next;
+        });
         alert('✅ PDF indirildi ve arşive eklendi!');
         cprUretildi.current = false;
         manuelDuzenlendi.current = {};
@@ -170,7 +252,7 @@ export function useStyleCPR() {
     } finally {
       setSavingStyle(null);
     }
-  }, [selectedUrun, learningStyles, cprTexts, usageType, posology, selectedClaimText, currentUser, feedbackId]);
+  }, [selectedUrun, learningStyles, cprTexts, usageType, posology, selectedClaimText, currentUser, feedbackIds, setFeedbackIds]);
 
   const toggleNeden = useCallback((key) => {
     setSeciliNedenler(prev => {
@@ -181,25 +263,30 @@ export function useStyleCPR() {
   }, []);
 
   const handleModalGonder = useCallback(async () => {
-    if (seciliNedenler.length === 0 || !feedbackId) return;
+    const hedefIdler = modal.targetIds || [];
+    if (seciliNedenler.length === 0 || hedefIdler.length === 0) return;
     setModalLoading(true);
     try {
       await fetch('/api/cpr/feedback-update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ feedback_id: feedbackId, nedenler: seciliNedenler })
+        body: JSON.stringify({
+          feedback_ids: hedefIdler,
+          feedback_id: hedefIdler[0],
+          nedenler: seciliNedenler,
+        })
       });
     } catch (err) {
       console.error('Feedback güncelleme hatası:', err);
     } finally {
       setModalLoading(false);
-      setModal({ open: false, styleId: null });
+      setModal({ open: false, styleId: null, targetIds: [] });
       setSeciliNedenler([]);
     }
-  }, [seciliNedenler, feedbackId]);
+  }, [seciliNedenler, modal.targetIds]);
 
   const closeModal = useCallback(() => {
-    setModal({ open: false, styleId: null });
+    setModal({ open: false, styleId: null, targetIds: [] });
     setSeciliNedenler([]);
   }, []);
 

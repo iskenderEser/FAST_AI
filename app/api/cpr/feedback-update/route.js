@@ -7,9 +7,13 @@ export async function POST(request) {
     const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
     if (!auth.ok) return auth.response
 
-    const { feedback_id, nedenler } = await request.json()
+    const { feedback_id, feedback_ids, nedenler } = await request.json()
 
-    if (!feedback_id) {
+    const hedefIdler = Array.isArray(feedback_ids) && feedback_ids.length > 0
+      ? Array.from(new Set(feedback_ids.filter(Boolean)))
+      : (feedback_id ? [feedback_id] : [])
+
+    if (hedefIdler.length === 0) {
       return NextResponse.json({ error: 'Feedback ID gerekli' }, { status: 400 })
     }
 
@@ -21,24 +25,25 @@ export async function POST(request) {
       return NextResponse.json({ error: 'En fazla 3 neden seçilebilir' }, { status: 400 })
     }
 
-    const { data: fbKaydi } = await supabase
+    const { data: fbKayitlari } = await supabase
       .from('cpr_feedback')
       .select('id, kullanici_id')
-      .eq('id', feedback_id)
-      .single()
+      .in('id', hedefIdler)
 
-    if (!fbKaydi) {
+    if (!fbKayitlari || fbKayitlari.length === 0) {
       return NextResponse.json({ error: 'Kayıt bulunamadı' }, { status: 404 })
     }
 
-    if (auth.user.rol !== 'admin' && fbKaydi.kullanici_id !== auth.user.kullanici_id) {
+    if (auth.user.rol !== 'admin' && fbKayitlari.some(k => k.kullanici_id !== auth.user.kullanici_id)) {
       return NextResponse.json({ success: false, error: 'Bu kaydı güncelleme yetkiniz yok' }, { status: 403 })
     }
+
+    const gecerliIdler = fbKayitlari.map(k => k.id)
 
     const { error } = await supabase
       .from('cpr_feedback')
       .update({ nedenler })
-      .eq('id', feedback_id)
+      .in('id', gecerliIdler)
 
     if (error) throw error
 

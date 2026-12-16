@@ -6,9 +6,6 @@ import { Modal } from './ui/Modal'; // import { Modal } from '@/components/ui/Mo
 import { Button } from './ui/Button'; // import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent, CardActions } from './ui/Card'; // import { Card, CardHeader, CardTitle, CardContent, CardActions } from '@/components/ui/Card';
 import { buildDocDefinition, sanitizeFilename, downloadPDF } from '../utils/pdfUtils';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
-pdfMake.vfs = pdfFonts.vfs;
 
 // ============================================
 // HELPER FUNCTIONS

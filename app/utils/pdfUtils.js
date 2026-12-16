@@ -1,3 +1,21 @@
+import pdfMakeModule from 'pdfmake/build/pdfmake';
+import pdfFontsModule from 'pdfmake/build/vfs_fonts';
+
+const pdfMake = pdfMakeModule?.default || pdfMakeModule;
+const pdfVfs =
+  pdfFontsModule?.pdfMake?.vfs ||
+  pdfFontsModule?.vfs ||
+  pdfFontsModule?.default ||
+  pdfFontsModule;
+
+if (pdfMake && pdfVfs) {
+  if (typeof pdfMake.addVirtualFileSystem === 'function') {
+    pdfMake.addVirtualFileSystem(pdfVfs);
+  } else {
+    pdfMake.vfs = pdfVfs;
+  }
+}
+
 // ============================================
 // PDF STYLES (Constant)
 // ============================================
@@ -161,14 +179,7 @@ export function sanitizeFilename(filename, maxLength = 100) {
 // HELPER: Download PDF
 // ============================================
 
-export function downloadPDF(docDefinition, fileName) {
-  return new Promise((resolve, reject) => {
-    try {
-      const pdfDoc = pdfMake.createPdf(docDefinition);
-      pdfDoc.download(fileName);
-      setTimeout(resolve, 100);
-    } catch (err) {
-      reject(err);
-    }
-  });
+export async function downloadPDF(docDefinition, fileName) {
+  const pdfDoc = pdfMake.createPdf(docDefinition);
+  await pdfDoc.download(fileName);
 }

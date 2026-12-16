@@ -47,8 +47,10 @@ export function FastCPRProvider({ children }) {
     activist: '', reflector: '', theorist: '', pragmatist: ''
   });
 
-  // ─── Feedback ID ────────────────────────────────────────────────
-  const [feedbackId, setFeedbackId] = useState(null);
+  // ─── Feedback ID'leri (stil bazlı) ──────────────────────────────
+  const [feedbackIds, setFeedbackIds] = useState({
+    activist: null, reflector: null, theorist: null, pragmatist: null
+  });
 
   // ────────────────────────────────────────────────────────────────
   // Uygulama açılırken ürün listesini çek
@@ -85,7 +87,7 @@ export function FastCPRProvider({ children }) {
       setSelectedRakip('');
       setSelectedRakipEtken('');
       setCprTexts({ activist: '', reflector: '', theorist: '', pragmatist: '' });
-      setFeedbackId(null);
+      setFeedbackIds({ activist: null, reflector: null, theorist: null, pragmatist: null });
       return;
     }
 
@@ -114,7 +116,7 @@ export function FastCPRProvider({ children }) {
       setSelectedRakip('');
       setSelectedRakipEtken('');
       setCprTexts({ activist: '', reflector: '', theorist: '', pragmatist: '' });
-      setFeedbackId(null);
+      setFeedbackIds({ activist: null, reflector: null, theorist: null, pragmatist: null });
 
     } catch (err) {
       console.error('Ürün detayı yüklenemedi:', err);
@@ -122,15 +124,16 @@ export function FastCPRProvider({ children }) {
   }
 
   // ────────────────────────────────────────────────────────────────
-  // Claim seçilince — eşleşen problem'i de bul
+  // Claim seçilince — aynı sira numarasına sahip problem'i eşleştir
   // ────────────────────────────────────────────────────────────────
   function handleClaimChange(claimText) {
     setSelectedClaim(claimText);
     setSelectedClaimText(claimText);
 
-    const claimIndex = claims.findIndex(c => c.claim === claimText);
-    if (claimIndex !== -1 && problems[claimIndex]) {
-      setSelectedProblem(problems[claimIndex].problem);
+    const seciliClaim = claims.find(c => c.claim === claimText);
+    if (seciliClaim && seciliClaim.sira !== undefined && seciliClaim.sira !== null) {
+      const eslesenProblem = problems.find(p => Number(p.sira) === Number(seciliClaim.sira));
+      setSelectedProblem(eslesenProblem?.problem || '');
     } else {
       setSelectedProblem('');
     }
@@ -216,9 +219,9 @@ export function FastCPRProvider({ children }) {
     cprTexts,
     setCprTexts,
 
-    // Feedback
-    feedbackId,
-    setFeedbackId,
+    // Feedback (stil bazlı)
+    feedbackIds,
+    setFeedbackIds,
   };
 
   return (

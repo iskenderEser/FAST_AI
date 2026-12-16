@@ -80,6 +80,7 @@ export async function PATCH(request) {
     }
 
     const {
+      firma_id,
       urun_adi,
       atc_kodu,
       kullanim_sekli,
@@ -93,6 +94,7 @@ export async function PATCH(request) {
       pozoloji_editable:       false,
       ozellikler_editable:     false,
     }
+    if (auth.user.rol === 'admin' && firma_id)  updateData.firma_id = firma_id
     if (urun_adi       !== undefined) updateData.urun_adi       = urun_adi
     if (atc_kodu       !== undefined) updateData.atc_kodu       = atc_kodu
     if (kullanim_sekli !== undefined) updateData.kullanim_sekli = kullanim_sekli

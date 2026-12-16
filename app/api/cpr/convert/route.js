@@ -74,14 +74,20 @@ export async function POST(request) {
       if (rakip_etken && rakip_etken.trim()) rakipBilgisi += ` (${rakip_etken.trim()})`
     }
 
-    const finalPrompt = data.prompt_text
-      .replace('{urun}',           urun)
-      .replace('{ozellikler}',     ozelliklerStr)
-      .replace('{claim}',          claim)
-      .replace('{problem}',        problem)
-      .replace('{kullanim_sekli}', kullanim_sekli)
-      .replace('{pozoloji}',       pozoloji)
-      .replace('{rakip_bilgisi}',  rakipBilgisi)
+    const sablonDegiskenleri = {
+      urun,
+      ozellikler:     ozelliklerStr,
+      claim,
+      problem,
+      kullanim_sekli,
+      pozoloji,
+      rakip_bilgisi:  rakipBilgisi,
+    }
+
+    const finalPrompt = data.prompt_text.replace(
+      /\{(urun|ozellikler|claim|problem|kullanim_sekli|pozoloji|rakip_bilgisi)\}/g,
+      (_, anahtar) => String(sablonDegiskenleri[anahtar] ?? '')
+    )
 
     const cpr = await generateText(finalPrompt, {
       temperature: 0.3,

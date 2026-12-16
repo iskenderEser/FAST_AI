@@ -31,51 +31,51 @@
 - [x] ✅ **Ürünlerdeki "Düzenlenebilir" ayarının çalıştırılması:** Yönetici panelinde işaretlenen kullanım şekli ve pozoloji (doz) düzenlenebilirlik ayarlarının mümessil ekranına yansıtılması.
   - **Yapılan işlem:** Ürün özellik, form ve pozoloji sabitlerinin temsilci inisiyatifine bırakılmaması kararı doğrultusunda yönetici/admin ürün ekleme-düzenleme ekranındaki üç "Düzenlenebilir" kutucuğu kaldırıldı ve temsilci ekranındaki ürün bilgileri salt okunur olarak sabitlendi.
 
-- [ ] **Admin ürün düzenleme ekranında firma bilgisinin dolu gelmesi:** Admin mevcut bir ürünü düzenlemek için açtığında ürünün ait olduğu firmanın otomatik seçili gelmesi.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+- [x] ✅ **Admin ürün düzenleme ekranında firma bilgisinin dolu gelmesi:** Admin mevcut bir ürünü düzenlemek için açtığında ürünün ait olduğu firmanın otomatik seçili gelmesi.
+  - **Yapılan işlem:** Ürün detay yanıtına `firma_id` alanı eklendi, Admin ürün düzenleme ekranında mevcut firmanın otomatik seçili gelmesi ve Admin tarafından değiştirildiğinde güncellenebilmesi sağlandı.
 
-- [ ] **Çoklu öğrenme stili üretiminde arşiv ve rapor sayımının düzeltilmesi:** Aynı anda birden fazla öğrenme stili için CPR üretilip tek PDF olarak arşivlendiğinde, yalnızca son stilin değil arşivlenen tüm stillerin raporlarda "arşivlendi" olarak sayılması.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+- [x] ✅ **Çoklu öğrenme stili üretiminde arşiv ve rapor sayımının düzeltilmesi:** Aynı anda birden fazla öğrenme stili için CPR üretilip tek PDF olarak arşivlendiğinde, yalnızca son stilin değil arşivlenen tüm stillerin raporlarda "arşivlendi" olarak sayılması.
+  - **Yapılan işlem:** Üretim kayıt kimlikleri her öğrenme stili için ayrı ayrı tutuldu ve PDF arşivlendiğinde belgeye dahil edilen tüm stillerin kayıtları topluca `arsivlendi: true` olarak güncellendi. Ayrıca arşivlenmeden vazgeçilen çoklu stillerde geri bildirim nedenlerinin ilgili tüm kayıtlara doğru eşleşmesi sağlandı.
 
 ### 1.3. Performans ve Proje Temizliği
 
-- [ ] **Veritabanı hızlandırıcılarının (indekslerin) eklenmesi:** Kayıt sayısı arttıkça raporların, ürün listesinin ve CPR arşivinin yavaşlamaması için veritabanında gerekli arama hızlandırıcılarının tanımlanması.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+- [x] ✅ **Veritabanı hızlandırıcılarının (indekslerin) eklenmesi:** Kayıt sayısı arttıkça raporların, ürün listesinin ve CPR arşivinin yavaşlamaması için veritabanında gerekli arama hızlandırıcılarının tanımlanması.
+  - **Yapılan işlem:** Raporlama (`cpr_feedback`), CPR arşivi (`pdf_stock`), ürün listesi (`urunler`) ve telefonla giriş (`kullanicilar`) sorguları için 6 adet veritabanı indeksi `sql/001_performans_indeksleri.sql` olarak eklendi ve canlı Supabase üzerinde çalıştırılarak doğrulandı.
 
-- [ ] **Tarayıcı sekme başlığı ve dil bilgisinin düzeltilmesi:** Tarayıcı sekmesinde görünen varsayılan `Create Next App` başlığının ve sayfa dil tanımının `FAST AI` ve Türkçe olarak güncellenmesi.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+- [x] ✅ **Tarayıcı sekme başlığı ve dil bilgisinin düzeltilmesi:** Tarayıcı sekmesinde görünen varsayılan `Create Next App` başlığının ve sayfa dil tanımının `FAST AI` ve Türkçe olarak güncellenmesi.
+  - **Yapılan işlem:** `app/layout.tsx` içinde sekme başlığı `FAST AI`, sayfa açıklaması `Tanıtımın Verimliliğini Destekler`, sayfa dili `tr` ve yazı tipi karakter seti Türkçe (`latin-ext`) destekli olarak güncellendi.
 
-- [ ] **Ana ekrana ekleme (uygulama gibi kullanma) ve gereksiz dış yüklemelerin düzenlenmesi:** Eksik olan ana ekrana ekleme yapılandırmasının tamamlanması (veya kullanılmayacaksa kaldırılması) ve zaten sistemde yüklü olan PDF/grafik araçlarının internetten ikinci kez indirilmesinin durdurulması.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+- [x] ✅ **Ana ekrana ekleme (uygulama gibi kullanma) ve gereksiz dış yüklemelerin düzenlenmesi:** Eksik olan ana ekrana ekleme yapılandırmasının tamamlanması (veya kullanılmayacaksa kaldırılması) ve zaten sistemde yüklü olan PDF/grafik araçlarının internetten ikinci kez indirilmesinin durdurulması.
+  - **Yapılan işlem:** Eksik olan PWA uygulama tanımı (`public/manifest.json`), uygulama ikonu (`public/icon.svg`) ve `public/service-worker.js` eklendi. `app/client.js` içindeki mükerrer CDN (`chart.js` ve `pdfmake`) indirmeleri kaldırılarak PDF üretiminin doğrudan kurulu `pdfmake` paketi üzerinden çalışması sağlandı.
 
-- [ ] **Kullanılmayan eski yedeklerin ve açık şifre notlarının temizlenmesi:** Repodaki eski yedek klasörünün (`backup_05042026`) ve artık kullanılmayan eski "Temel CPR" dosyalarının temizlenmesi; yerel klasördeki açık anahtar notlarının güvenli şekilde kaldırılması.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+- [x] ✅ **Kullanılmayan eski yedeklerin ve açık şifre notlarının temizlenmesi:** Repodaki eski yedek klasörünün (`backup_05042026`) ve artık kullanılmayan eski "Temel CPR" dosyalarının temizlenmesi; yerel klasördeki açık anahtar notlarının güvenli şekilde kaldırılması.
+  - **Yapılan işlem:** `backup_05042026` klasörü, kullanılmayan eski `app/api/cpr/generate` ve `app/api/cpr/recommendation` uç noktaları ile atıl `lib/otpStore.js` dosyası repodan kaldırıldı; yerel `NOTLAR.md` dosyası kullanıcı kararıyla korundu.
 
 ---
 
 ## 2. Tutarlılık ve Geleceğe Dönük Risk İyileştirmeleri
 
-- [ ] **Yapay zekâ yönergesindeki tüm şablon etiketlerinin eksiksiz doldurulması:** Ürün, şikâyet, özellikler, kullanım şekli, pozoloji, problem ve rakip bilgilerinin yönergede yalnızca ilk geçtiği yerde değil, alt kurallardaki tüm tekrar noktalarında da gerçek verilerle değiştirilmesi.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+- [x] ✅ **Yapay zekâ yönergesindeki tüm şablon etiketlerinin eksiksiz doldurulması:** Ürün, şikâyet, özellikler, kullanım şekli, pozoloji, problem ve rakip bilgilerinin yönergede yalnızca ilk geçtiği yerde değil, alt kurallardaki tüm tekrar noktalarında da gerçek verilerle değiştirilmesi.
+  - **Yapılan işlem:** `app/api/cpr/convert/route.js` içindeki tekil `.replace()` çağrıları tüm şablonu tek geçişte tarayan genel değiştirme yapısına çevrildi; yönergedeki 22–23 tekrar noktasının tamamının eksiksiz doldurulması sağlandı.
 
-- [ ] **Telefon numarası tekillik kuralının uyumlu hâle getirilmesi:** Bir telefon numarasının sistem genelinde tekil mi yoksa firma bazında ayrı mı olacağı kuralının veritabanı ve giriş ekranı arasında birebir uyumlu hâle getirilmesi.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+- [x] ✅ **Telefon numarası tekillik kuralının uyumlu hâle getirilmesi:** Bir telefon numarasının sistem genelinde tekil mi yoksa firma bazında ayrı mı olacağı kuralının veritabanı ve giriş ekranı arasında birebir uyumlu hâle getirilmesi.
+  - **Yapılan işlem:** `kullanicilar` tablosundaki eski `(firma_id, telefon_hash)` kısıtı kaldırılıp uygulama kurgusuyla birebir uyumlu sistem geneli `UNIQUE (telefon_hash)` kısıtı ve `idx_kullanicilar_firma_id` indeksi `sql/002_kullanicilar_telefon_tekillik.sql` ile canlı veritabanında uygulandı ve doğrulandı.
 
-- [ ] **Hasta şikâyeti ve problem eşleşmesinin sıra numarasına bağlanması:** İleride herhangi bir şikâyet veya problem satırı pasife alındığında kayma yaşanmaması için eşleştirmenin liste sırası yerine doğrudan kayıt sıra numarası üzerinden yapılması.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+- [x] ✅ **Hasta şikâyeti ve problem eşleşmesinin sıra numarasına bağlanması:** İleride herhangi bir şikâyet veya problem satırı pasife alındığında kayma yaşanmaması için eşleştirmenin liste sırası yerine doğrudan kayıt sıra numarası üzerinden yapılması.
+  - **Yapılan işlem:** `app/context/FastCPRContext.jsx` içindeki şikâyet–problem eşleştirmesi dizi sırası (`findIndex`) yerine doğrudan veritabanı `sira` numarası (`p.sira === seciliClaim.sira`) üzerinden yapılacak şekilde güncellendi.
 
 ---
 
 ## 3. Tasarım Kararı Sonrası Uygulanacak Gelişim Alanları
 
 - [ ] **Rakip ve ürün doz bilgilerinin yapay zekâ kullanım sınırının netleştirilmesi:** Yapay zekânın kendi bilgisinden rakip doz/mg karşılaştırması eklemesinin korunup korunmayacağının veya yalnızca girilen onaylı ürün bilgileriyle sınırlandırılıp sınırlandırılmayacağının kararlaştırılıp uygulanması.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+  - **Yapılan işlem:** AI üretim yapıyor. Açık kaynak farmakoloji sitesi bulunması lazım.
 
-- [ ] **Raporlarda bugünkü çalışmaların gösterim kuralı:** Günlük, haftalık ve aylık raporların bir önceki gün sonunda mı biteceği yoksa aynı gün yapılan üretimleri anlık olarak kapsayıp kapsamayacağının kararlaştırılıp uygulanması.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+- [x] ✅ **Raporlarda bugünkü çalışmaların gösterim kuralı:** Günlük, haftalık ve aylık raporların bir önceki gün sonunda mı biteceği yoksa aynı gün yapılan üretimleri anlık olarak kapsayıp kapsamayacağının kararlaştırılıp uygulanması.
+  - **Yapılan işlem:** Günlük ve periyodik raporların anlık değil, tamamlanmış önceki gün/dönem esasına göre çalışması kuralı doğrulandı; mevcut yapı bu kuralla uyumlu olduğundan kod değişikliği yapılmadı.
 
-- [ ] **Sosyal Stil Testi sonucunun kullanıcı hesabına kalıcı kaydedilmesi:** Sosyal Stil Testi sonucunun yalnız kullanılan cihazın hafızasında kalmak yerine veritabanındaki kullanıcı kaydına yazılarak her cihazda korunması.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+- [x] ✅ **Sosyal Stil Testi sonucunun kullanıcı hesabına kalıcı kaydedilmesi:** Sosyal Stil Testi sonucunun yalnız kullanılan cihazın hafızasında kalmak yerine veritabanındaki kullanıcı kaydına yazılarak her cihazda korunması.
+  - **Yapılan işlem:** Kullanıcı kararıyla Sosyal Stil Testi sonucunun veritabanındaki kullanıcı kaydına kalıcı olarak yazılmamasına karar verildi; mevcut geçici yapı korundu ve kod değişikliği yapılmadı.
 
-- [ ] **PDF çıktısı ve arşiv kaydının içerik kapsamı:** İndirilen PDF belgesinde ve arşivde Tedavi Alanı açık adının, girilen rakip ürün bilgisinin, Sosyal Stil sonucunun ve Konfor Alanı analizinin yer alıp almayacağının belirlenip uygulanması.
-  - **Yapılan işlem:** _Henüz yapılmadı._
+- [x] ✅ **PDF çıktısı ve arşiv kaydının içerik kapsamı:** İndirilen PDF belgesinde ve arşivde Tedavi Alanı açık adının, girilen rakip ürün bilgisinin, Sosyal Stil sonucunun ve Konfor Alanı analizinin yer alıp almayacağının belirlenip uygulanması.
+  - **Yapılan işlem:** Kullanıcı kararıyla mevcut PDF çıktısı ve arşiv kaydının içerik kapsamı olduğu gibi korundu; ek alan eklenmedi ve kod değişikliği yapılmadı.

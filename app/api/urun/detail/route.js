@@ -27,9 +27,7 @@ export async function GET(request) {
       return NextResponse.json({ success: false, error: 'Bu ürüne erişim yetkiniz yok' }, { status: 403 })
     }
 
-    const { firma_id: _firmaId, ...urun } = data
-
-    return NextResponse.json({ success: true, urun })
+    return NextResponse.json({ success: true, urun: data })
 
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })

@@ -56,7 +56,7 @@ export default function Urunler() {
     try {
       const res  = await fetch('/api/admin/firms');
       const data = await res.json();
-      if (data.success) setFirmalar(data.data.filter(f => f.aktif));
+      if (data.success) setFirmalar(data.data);
     } catch (e) {}
   }
 
@@ -196,7 +196,9 @@ export default function Urunler() {
             <label className="admin-form__label">Firma *</label>
             <select className="admin-form__input" value={seciliFirmaId} onChange={e => setSeciliFirmaId(e.target.value)}>
               <option value="">Seçiniz...</option>
-              {firmalar.map(f => <option key={f.id} value={f.id}>{f.firma_adi}</option>)}
+              {firmalar.filter(f => f.aktif || f.id === seciliFirmaId).map(f => (
+                <option key={f.id} value={f.id}>{f.firma_adi}</option>
+              ))}
             </select>
           </div>
         )}

@@ -10,6 +10,7 @@ export async function POST(request) {
     const {
       kullanici_id: istekKullaniciId,
       feedback_id,
+      feedback_ids,
       tarih,
       urun,
       tedavi_alani,
@@ -48,12 +49,16 @@ export async function POST(request) {
 
     if (error) throw error
 
-    // cpr_feedback kaydını arsivlendi: true olarak güncelle
-    if (feedback_id) {
+    // PDF içine giren tüm üretilmiş stillerin cpr_feedback kayıtlarını arsivlendi: true yap
+    const arsivlenecekIdler = Array.isArray(feedback_ids) && feedback_ids.length > 0
+      ? Array.from(new Set(feedback_ids.filter(Boolean)))
+      : (feedback_id ? [feedback_id] : [])
+
+    if (arsivlenecekIdler.length > 0) {
       const { error: feedbackError } = await supabase
         .from('cpr_feedback')
         .update({ arsivlendi: true })
-        .eq('id', feedback_id)
+        .in('id', arsivlenecekIdler)
         .eq('kullanici_id', kullanici_id)
 
       if (feedbackError) {
