@@ -5,15 +5,6 @@ import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 
-function Toggle({ label, checked, onChange }) {
-  return (
-    <label className="admin-form__toggle">
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
-      {label}
-    </label>
-  );
-}
-
 export default function Urunler() {
   const { currentUser } = useAuth();
   const isAdmin = currentUser?.rol === 'admin';
@@ -35,10 +26,6 @@ export default function Urunler() {
   const [pozoloji, setPozoloji]             = useState('');
   const [ozellikler, setOzellikler]         = useState('');
   const [saving, setSaving]                 = useState(false);
-
-  const [kullanımEditable, setKullanımEditable]     = useState(false);
-  const [polojiEditable, setPolojiEditable]         = useState(false);
-  const [ozelliklerEditable, setOzelliklerEditable] = useState(false);
 
   useEffect(() => {
     loadUrunler();
@@ -104,16 +91,13 @@ export default function Urunler() {
     setSaving(true);
     try {
       const body = {
-        firma_id:                firmaId,
-        urun_adi:                urunAdi.trim(),
-        atc_kodu:                atcKodu,
-        kullanim_sekli:          kullanim,
-        pozoloji:                pozoloji.split('\n').map(s => s.trim()).filter(Boolean),
-        ozellikler:              ozellikler.split('\n').map(s => s.trim()).filter(Boolean),
-        kullanim_sekli_editable: kullanımEditable,
-        pozoloji_editable:       polojiEditable,
-        ozellikler_editable:     ozelliklerEditable,
-        aktif:                   true,
+        firma_id:       firmaId,
+        urun_adi:       urunAdi.trim(),
+        atc_kodu:       atcKodu,
+        kullanim_sekli: kullanim,
+        pozoloji:       pozoloji.split('\n').map(s => s.trim()).filter(Boolean),
+        ozellikler:     ozellikler.split('\n').map(s => s.trim()).filter(Boolean),
+        aktif:          true,
       };
 
       const url    = editUrun ? `/api/admin/urunler?id=${editUrun.id}` : '/api/admin/urunler';
@@ -139,7 +123,6 @@ export default function Urunler() {
     setSeciliFirmaId('');
     setUrunAdi(''); setAtcKodu(''); setAtcOneri('');
     setKullanim(''); setPozoloji(''); setOzellikler('');
-    setKullanımEditable(false); setPolojiEditable(false); setOzelliklerEditable(false);
     setEditUrun(null); setMsg('');
   }
 
@@ -156,9 +139,6 @@ export default function Urunler() {
         setKullanim(d.kullanim_sekli || '');
         setPozoloji((d.pozoloji || []).join('\n'));
         setOzellikler((d.ozellikler || []).join('\n'));
-        setKullanımEditable(d.kullanim_sekli_editable || false);
-        setPolojiEditable(d.pozoloji_editable || false);
-        setOzelliklerEditable(d.ozellikler_editable || false);
         setMsg('');
         setModalOpen(true);
       }
@@ -228,16 +208,13 @@ export default function Urunler() {
 
         <div className="admin-form__group">
           <label className="admin-form__label">Özellikler (her satır bir özellik)</label>
-          <div className="admin-form__row">
-            <textarea
-              className="admin-form__textarea admin-form__flex"
-              value={ozellikler}
-              onChange={e => setOzellikler(e.target.value)}
-              placeholder={'Hızlı etki\nUzun salınım\nYan etki profili...'}
-              rows={3}
-            />
-            <Toggle label="Düzenlenebilir" checked={ozelliklerEditable} onChange={setOzelliklerEditable} />
-          </div>
+          <textarea
+            className="admin-form__textarea"
+            value={ozellikler}
+            onChange={e => setOzellikler(e.target.value)}
+            placeholder={'Hızlı etki\nUzun salınım\nYan etki profili...'}
+            rows={3}
+          />
         </div>
 
         <div className="admin-form__group">
@@ -256,24 +233,23 @@ export default function Urunler() {
 
         <div className="admin-form__group">
           <label className="admin-form__label">Farmasötik Form</label>
-          <div className="admin-form__row admin-form__row--center">
-            <input className="admin-form__input admin-form__flex" value={kullanim} onChange={e => setKullanim(e.target.value)} placeholder="Oral, Topikal..." />
-            <Toggle label="Düzenlenebilir" checked={kullanımEditable} onChange={setKullanımEditable} />
-          </div>
+          <input
+            className="admin-form__input"
+            value={kullanim}
+            onChange={e => setKullanim(e.target.value)}
+            placeholder="Oral, Topikal..."
+          />
         </div>
 
         <div className="admin-form__group admin-form__group--last">
           <label className="admin-form__label">Pozoloji (her satır bir seçenek)</label>
-          <div className="admin-form__row">
-            <textarea
-              className="admin-form__textarea admin-form__flex"
-              value={pozoloji}
-              onChange={e => setPozoloji(e.target.value)}
-              placeholder={'1x1\n2x1\n3x1'}
-              rows={3}
-            />
-            <Toggle label="Düzenlenebilir" checked={polojiEditable} onChange={setPolojiEditable} />
-          </div>
+          <textarea
+            className="admin-form__textarea"
+            value={pozoloji}
+            onChange={e => setPozoloji(e.target.value)}
+            placeholder={'1x1\n2x1\n3x1'}
+            rows={3}
+          />
         </div>
 
         {msg && <div className="admin-form__error">{msg}</div>}

@@ -1,9 +1,13 @@
 import { supabase } from '@/lib/supabase'
+import { requireAuth } from '@/lib/auth'
 import { generateText } from '@/lib/aiClient'
 import { NextResponse } from 'next/server'
 
 export async function POST(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin', 'yonetici'] })
+    if (!auth.ok) return auth.response
+
     const { urun_adi, ozellikler } = await request.json()
 
     if (!urun_adi) {

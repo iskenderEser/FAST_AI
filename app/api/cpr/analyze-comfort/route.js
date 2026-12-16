@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server'
 import { generateText } from '@/lib/aiClient'
+import { requireAuth } from '@/lib/auth'
 
 export async function POST(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
+    if (!auth.ok) return auth.response
+
     const { differences, similarities } = await request.json()
 
     if (!differences || !similarities) {

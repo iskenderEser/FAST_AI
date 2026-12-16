@@ -1,8 +1,12 @@
 import { supabase } from '@/lib/supabase'
+import { requireAuth } from '@/lib/auth'
 import { NextResponse } from 'next/server'
 
 export async function GET(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
+    if (!auth.ok) return auth.response
+
     const { searchParams } = new URL(request.url)
     const type     = searchParams.get('type')
     const atc_kodu = searchParams.get('atc')

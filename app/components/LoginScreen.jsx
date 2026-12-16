@@ -175,16 +175,6 @@ function getDeviceFingerprint() {
   return deviceId;
 }
 
-  function hashPhone(phoneStr) {
-    let hash = 0;
-    for (let i = 0; i < phoneStr.length; i++) {
-      const char = phoneStr.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
-      hash = hash & hash;
-    }
-    return Math.abs(hash).toString(16);
-  }
-
   function handlePhoneChange(e) {
     const onlyNums = e.target.value.replace(/\D/g, '');
     if (onlyNums.length <= 10) setPhone(onlyNums);
@@ -311,11 +301,10 @@ function getDeviceFingerprint() {
             gps_lon = pos.coords.longitude;
           } catch (e) {}
 
-          const telefon_hash = hashPhone(fullPhone);
           const sessionRes = await fetch('/api/auth/check-session', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ telefon_hash, device_id, gps_lat, gps_lon })
+            body: JSON.stringify({ telefon: fullPhone, device_id, gps_lat, gps_lon, firma_kodu: company })
           });
           const sessionData = await sessionRes.json();
 
@@ -323,7 +312,14 @@ function getDeviceFingerprint() {
             const verifyRes = await fetch('/api/auth/verify-otp', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ telefon: fullPhone, device_id, gps_lat, gps_lon, otp_code: 'SESSION_BYPASS' })
+              body: JSON.stringify({
+                telefon: fullPhone,
+                firma_kodu: company,
+                device_id,
+                gps_lat,
+                gps_lon,
+                otp_code: 'SESSION_BYPASS'
+              })
             });
             const verifyData = await verifyRes.json();
             if (verifyData.success) {

@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { requireAuth } from '@/lib/auth';
 
 function toTR(dateStr) {
   const d = new Date(dateStr);
@@ -211,9 +212,31 @@ function buildClaimDetay(feedbacks, urunMap) {
 
 export async function GET(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] });
+    if (!auth.ok) return auth.response;
+
     const { searchParams } = new URL(request.url);
-    const filtre       = searchParams.get('filtre')       || 'gunluk';
-    const kullanici_id = searchParams.get('kullanici_id');
+    const filtre           = searchParams.get('filtre') || 'gunluk';
+    const istekKullaniciId = searchParams.get('kullanici_id');
+
+    if (auth.user.rol === 'kullanici' && istekKullaniciId && istekKullaniciId !== auth.user.kullanici_id) {
+      return Response.json({ success: false, error: 'Başka bir kullanıcının raporuna erişemezsiniz' }, { status: 403 });
+    }
+
+    if (auth.user.rol === 'yonetici' && istekKullaniciId && istekKullaniciId !== auth.user.kullanici_id) {
+      const { data: hedefKul } = await supabase
+        .from('kullanicilar')
+        .select('id, firma_id')
+        .eq('id', istekKullaniciId)
+        .single();
+      if (!hedefKul || hedefKul.firma_id !== auth.user.firma_id) {
+        return Response.json({ success: false, error: 'Başka bir firmanın kullanıcı raporuna erişemezsiniz' }, { status: 403 });
+      }
+    }
+
+    const kullanici_id = auth.user.rol === 'kullanici'
+      ? auth.user.kullanici_id
+      : (istekKullaniciId || auth.user.kullanici_id);
 
     if (!kullanici_id) {
       return Response.json({ success: false, error: 'kullanici_id zorunlu' }, { status: 400 });

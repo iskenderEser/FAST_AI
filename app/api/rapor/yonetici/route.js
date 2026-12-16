@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { requireAuth } from '@/lib/auth';
 
 function toTR(dateStr) {
   const d = new Date(dateStr);
@@ -199,9 +200,18 @@ function buildNedenler(feedbacks) {
 
 export async function GET(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin', 'yonetici'] });
+    if (!auth.ok) return auth.response;
+
     const { searchParams } = new URL(request.url);
-    const filtre   = searchParams.get('filtre')   || 'gunluk';
-    const firma_id = searchParams.get('firma_id');
+    const filtre       = searchParams.get('filtre') || 'gunluk';
+    const istekFirmaId = searchParams.get('firma_id');
+
+    if (auth.user.rol === 'yonetici' && istekFirmaId && istekFirmaId !== auth.user.firma_id) {
+      return Response.json({ success: false, error: 'Başka bir firmanın raporuna erişemezsiniz' }, { status: 403 });
+    }
+
+    const firma_id = auth.user.rol === 'admin' ? istekFirmaId : (istekFirmaId || auth.user.firma_id);
 
     if (!firma_id) {
       return Response.json({ success: false, error: 'firma_id zorunlu' }, { status: 400 });

@@ -1,8 +1,12 @@
 import { supabase } from '@/lib/supabase'
+import { requireAuth } from '@/lib/auth'
 import { NextResponse } from 'next/server'
 
-export async function GET() {
+export async function GET(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin'] })
+    if (!auth.ok) return auth.response
+
     const { data, error } = await supabase
       .from('firmalar')
       .select('*')
@@ -19,6 +23,9 @@ export async function GET() {
 
 export async function POST(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin'] })
+    if (!auth.ok) return auth.response
+
     const { firma_kodu, firma_adi } = await request.json()
 
     if (!firma_kodu || !firma_adi) {
@@ -42,6 +49,9 @@ export async function POST(request) {
 
 export async function PATCH(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin'] })
+    if (!auth.ok) return auth.response
+
     const { id, aktif } = await request.json()
 
     if (!id) {

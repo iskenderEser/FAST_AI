@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { requireAuth } from '@/lib/auth';
 
 function toTR(dateStr) {
   const d = new Date(dateStr);
@@ -199,6 +200,9 @@ function buildNedenler(feedbacks) {
 
 export async function GET(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin'] });
+    if (!auth.ok) return auth.response;
+
     const { searchParams } = new URL(request.url);
     const filtre = searchParams.get('filtre') || 'gunluk';
     const { start, end, sub } = getDateRange(filtre);

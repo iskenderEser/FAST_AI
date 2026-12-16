@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server'
 import { generateText } from '@/lib/aiClient'
 import { supabase } from '@/lib/supabase'
+import { requireAuth } from '@/lib/auth'
 
 export async function POST(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
+    if (!auth.ok) return auth.response
+
     const {
       kullanici_id,
       firma_id,
@@ -13,8 +17,32 @@ export async function POST(request) {
       rakip, rakip_etken
     } = await request.json()
 
-    if (!kullanici_id || !firma_id || !urun_id) {
+    if (auth.user.rol !== 'admin') {
+      if ((kullanici_id && kullanici_id !== auth.user.kullanici_id) || (firma_id && firma_id !== auth.user.firma_id)) {
+        return NextResponse.json({ success: false, error: 'Yetkisiz kullanıcı veya firma bilgisi' }, { status: 403 })
+      }
+    }
+
+    const aktifKullaniciId = auth.user.rol === 'admin' ? (kullanici_id || auth.user.kullanici_id) : auth.user.kullanici_id
+    const aktifFirmaId = auth.user.rol === 'admin' ? (firma_id || auth.user.firma_id) : auth.user.firma_id
+
+    if (!aktifKullaniciId || !aktifFirmaId || !urun_id) {
       return NextResponse.json({ error: 'Kullanıcı, firma ve ürün bilgisi gerekli' }, { status: 400 })
+    }
+
+    const { data: urunKaydi } = await supabase
+      .from('urunler')
+      .select('id, firma_id')
+      .eq('id', urun_id)
+      .eq('aktif', true)
+      .single()
+
+    if (!urunKaydi) {
+      return NextResponse.json({ error: 'Ürün bulunamadı' }, { status: 404 })
+    }
+
+    if (auth.user.rol !== 'admin' && urunKaydi.firma_id !== aktifFirmaId) {
+      return NextResponse.json({ success: false, error: 'Bu ürüne erişim yetkiniz yok' }, { status: 403 })
     }
 
     if (!stil || !urun || !claim || !problem || !kullanim_sekli || !pozoloji) {
@@ -64,8 +92,8 @@ export async function POST(request) {
     const { data: feedbackData, error: feedbackError } = await supabase
       .from('cpr_feedback')
       .insert({
-        kullanici_id,
-        firma_id,
+        kullanici_id: aktifKullaniciId,
+        firma_id:     aktifFirmaId,
         urun_id,
         prompt_id:   data.id,
         stil,

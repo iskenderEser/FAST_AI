@@ -1,4 +1,10 @@
 import { supabase } from '@/lib/supabase'
+import {
+  normalizePhone,
+  hashPhoneSecure,
+  getCandidatePhoneHashes,
+  upgradePhoneHashIfNeeded
+} from '@/lib/phone'
 import { NextResponse } from 'next/server'
 
 export async function POST(request) {
@@ -9,7 +15,9 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Eksik parametre' }, { status: 400 })
     }
 
-    const telefon_hash = hashPhone(telefon)
+    const normalizedTelefon = normalizePhone(telefon)
+    const candidateHashes = getCandidatePhoneHashes(telefon)
+    const secureTelefonHash = hashPhoneSecure(normalizedTelefon)
 
     const { data: firma } = await supabase
       .from('firmalar')
@@ -24,9 +32,9 @@ export async function POST(request) {
 
     const { data: kullanici } = await supabase
       .from('kullanicilar')
-      .select('id')
+      .select('id, telefon_hash')
       .eq('firma_id', firma.id)
-      .eq('telefon_hash', telefon_hash)
+      .in('telefon_hash', candidateHashes)
       .eq('aktif', true)
       .single()
 
@@ -34,31 +42,23 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Bu telefon numarası kayıtlı değil' }, { status: 401 })
     }
 
+    await upgradePhoneHashIfNeeded(kullanici.id, kullanici.telefon_hash, normalizedTelefon)
+
     const otp = Math.floor(100000 + Math.random() * 900000).toString()
     const expiry = Date.now() + 5 * 60 * 1000
 
-    // OTP'yi Supabase'e kaydet
+    // OTP'yi Supabase'e güvenli özetle kaydet
     await supabase
       .from('otp_store')
-      .upsert({ telefon_hash, code: otp, expiry }, { onConflict: 'telefon_hash' })
+      .upsert({ telefon_hash: secureTelefonHash, code: otp, expiry }, { onConflict: 'telefon_hash' })
 
-    await sendSMS(telefon, otp)
+    await sendSMS(normalizedTelefon, otp)
 
     return NextResponse.json({ success: true })
 
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })
   }
-}
-
-function hashPhone(phone) {
-  let hash = 0
-  for (let i = 0; i < phone.length; i++) {
-    const char = phone.charCodeAt(i)
-    hash = ((hash << 5) - hash) + char
-    hash = hash & hash
-  }
-  return Math.abs(hash).toString(16)
 }
 
 async function sendSMS(phone, code) {

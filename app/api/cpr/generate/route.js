@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server'
 import { generateText } from '@/lib/aiClient'
 import { supabase } from '@/lib/supabase'
+import { requireAuth } from '@/lib/auth'
 
 export async function POST(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
+    if (!auth.ok) return auth.response
+
     const {
       claim, ozellik, urun, avantaj, fayda, recommendation,
       atc_kodu, kullanim_sekli, pozoloji, adv_kategori

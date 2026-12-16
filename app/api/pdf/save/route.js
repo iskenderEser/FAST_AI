@@ -1,10 +1,14 @@
 import { supabase } from '@/lib/supabase'
+import { requireAuth } from '@/lib/auth'
 import { NextResponse } from 'next/server'
 
 export async function POST(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
+    if (!auth.ok) return auth.response
+
     const {
-      kullanici_id,
+      kullanici_id: istekKullaniciId,
       feedback_id,
       tarih,
       urun,
@@ -15,6 +19,12 @@ export async function POST(request) {
       ogrenme_stili,
       stil_cprlar
     } = await request.json()
+
+    if (auth.user.rol !== 'admin' && istekKullaniciId && istekKullaniciId !== auth.user.kullanici_id) {
+      return NextResponse.json({ success: false, error: 'Başka bir kullanıcı adına kayıt yapılamaz' }, { status: 403 })
+    }
+
+    const kullanici_id = auth.user.rol === 'admin' ? (istekKullaniciId || auth.user.kullanici_id) : auth.user.kullanici_id
 
     if (!kullanici_id) {
       return NextResponse.json({ error: 'Kullanıcı bilgisi gerekli' }, { status: 400 })
@@ -44,6 +54,7 @@ export async function POST(request) {
         .from('cpr_feedback')
         .update({ arsivlendi: true })
         .eq('id', feedback_id)
+        .eq('kullanici_id', kullanici_id)
 
       if (feedbackError) {
         console.error('Feedback güncelleme hatası:', feedbackError.message)

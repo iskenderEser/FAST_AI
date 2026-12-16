@@ -1,10 +1,20 @@
 import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
+import { requireAuth } from '@/lib/auth'
 
 export async function GET(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
+    if (!auth.ok) return auth.response
+
     const { searchParams } = new URL(request.url)
-    const firma_id = searchParams.get('firma_id')
+    const istekFirmaId = searchParams.get('firma_id')
+
+    if (auth.user.rol !== 'admin' && istekFirmaId && istekFirmaId !== auth.user.firma_id) {
+      return NextResponse.json({ success: false, error: 'Başka bir firmanın ürünlerine erişemezsiniz' }, { status: 403 })
+    }
+
+    const firma_id = auth.user.rol === 'admin' ? istekFirmaId : auth.user.firma_id
 
     let query = supabase
       .from('urunler')

@@ -119,7 +119,7 @@ function ReadonlyField({ label, value }) {
 // PRODUCT DETAILS SECTION
 // ============================================
 
-function ProductDetailsSection({ selectedUrun, usageType, setUsageType, posologyOptions, posology, setPosology, editability }) {
+function ProductDetailsSection({ selectedUrun, usageType, posology }) {
   if (!selectedUrun) return null;
 
   return (
@@ -127,48 +127,8 @@ function ProductDetailsSection({ selectedUrun, usageType, setUsageType, posology
       <div style={dividerStyle} />
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
         <ReadonlyField label="Tedavi Alanı" value={selectedUrun.atc_kodu} />
-
-        <div style={formGroupStyle}>
-          <label style={labelStyle}>Kullanım Şekli</label>
-          {editability.kullanim_sekli ? (
-            <select
-              style={selectStyle}
-              value={usageType}
-              onChange={(e) => setUsageType(e.target.value)}
-            >
-              <option value="">Seçiniz...</option>
-              <option value="Oral">Oral (tablet/kapsül)</option>
-              <option value="Topikal">Topikal (krem/merhem)</option>
-              <option value="Subkutan/IM">Subkutan/IM enjeksiyon</option>
-              <option value="İV infüzyon">İV infüzyon</option>
-              <option value="İnhaler">İnhaler</option>
-              <option value="Tok karnına">Tok karnına</option>
-              <option value="Aç karnına">Aç karnına</option>
-              <option value="boş">Boş (kullanım şekli yok)</option>
-              <option value="Diğer">Diğer</option>
-            </select>
-          ) : (
-            <div style={readonlyStyle}>{usageType}</div>
-          )}
-        </div>
-
-        <div style={formGroupStyle}>
-          <label style={labelStyle}>Pozoloji</label>
-          {editability.pozoloji ? (
-            <select
-              style={selectStyle}
-              value={posology}
-              onChange={(e) => setPosology(e.target.value)}
-            >
-              <option value="">Seçiniz...</option>
-              {posologyOptions.map((p, i) => (
-                <option key={i} value={p}>{p}</option>
-              ))}
-            </select>
-          ) : (
-            <div style={readonlyStyle}>{posology}</div>
-          )}
-        </div>
+        <ReadonlyField label="Kullanım Şekli" value={usageType} />
+        <ReadonlyField label="Pozoloji" value={posology} />
       </div>
     </>
   );
@@ -252,9 +212,8 @@ export default function Kart3TedaviUrun() {
     urunler,
     selectedUrun,
     handleUrunSelect,
-    usageType, setUsageType,
-    posologyOptions, posology, setPosology,
-    editability,
+    usageType,
+    posology,
     claims,
     selectedClaim,
     handleClaimChange,
@@ -284,11 +243,7 @@ export default function Kart3TedaviUrun() {
         <ProductDetailsSection
           selectedUrun={selectedUrun}
           usageType={usageType}
-          setUsageType={setUsageType}
-          posologyOptions={posologyOptions}
           posology={posology}
-          setPosology={setPosology}
-          editability={editability}
         />
 
         <ClaimSection

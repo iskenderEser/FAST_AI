@@ -1,8 +1,12 @@
 import { supabase } from '@/lib/supabase'
+import { requireAuth } from '@/lib/auth'
 import { NextResponse } from 'next/server'
 
 export async function POST(request) {
   try {
+    const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
+    if (!auth.ok) return auth.response
+
     const { feedback_id, nedenler } = await request.json()
 
     if (!feedback_id) {
@@ -15,6 +19,20 @@ export async function POST(request) {
 
     if (nedenler.length > 3) {
       return NextResponse.json({ error: 'En fazla 3 neden seçilebilir' }, { status: 400 })
+    }
+
+    const { data: fbKaydi } = await supabase
+      .from('cpr_feedback')
+      .select('id, kullanici_id')
+      .eq('id', feedback_id)
+      .single()
+
+    if (!fbKaydi) {
+      return NextResponse.json({ error: 'Kayıt bulunamadı' }, { status: 404 })
+    }
+
+    if (auth.user.rol !== 'admin' && fbKaydi.kullanici_id !== auth.user.kullanici_id) {
+      return NextResponse.json({ success: false, error: 'Bu kaydı güncelleme yetkiniz yok' }, { status: 403 })
     }
 
     const { error } = await supabase

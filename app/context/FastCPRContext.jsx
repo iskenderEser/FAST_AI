@@ -50,12 +50,6 @@ export function FastCPRProvider({ children }) {
   // ─── Feedback ID ────────────────────────────────────────────────
   const [feedbackId, setFeedbackId] = useState(null);
 
-  // ─── Editability ────────────────────────────────────────────────
-  const editability = {
-    kullanim_sekli: false,
-    pozoloji: false
-  };
-
   // ────────────────────────────────────────────────────────────────
   // Uygulama açılırken ürün listesini çek
   // ────────────────────────────────────────────────────────────────
@@ -195,9 +189,6 @@ export function FastCPRProvider({ children }) {
     posologyOptions,
     posology,
     setPosology,
-
-    // Editability
-    editability,
 
     // Claim
     claims,
