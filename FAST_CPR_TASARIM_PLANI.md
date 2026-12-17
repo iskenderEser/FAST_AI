@@ -18,11 +18,11 @@ Amaç: Projedeki 3 farklı stil dilini (`app/globals.css`, `app/theme.css` ve ka
 - [x] ✅ **1.1. Ortak tasarım değişkenlerinin (token) tek merkezde toplanması:** Renk, kenarlık, yazı boyutu, köşe yuvarlaklığı ve boşluk değerlerinin tek merkezde standartlaştırılması (`app/theme.css` / `app/globals.css`).
   - **Yapılan işlem:** `app/globals.css` içine gömülü olan tüm `:root` tasarım değişkenleri ve yeni standart form/yüzey/tipografi tokenları tek merkez olarak `app/theme.css` dosyasında toplandı. `app/globals.css` içindeki `body { font-family: var(--senas); }` yazım hatası `var(--sans)` olarak düzeltilip `layout.tsx`'teki Geist yazı tipine bağlandı.
 
-- [ ] **1.2. Ortak temel form bileşenlerinin oluşturulması (`app/components/ui/`):** Temsilci ekranı ile Yönetici/Admin panelinde aynı görünümü verecek ortak `FormField`, `TextInput` ve `ReadonlyField` bileşenlerinin hazırlanması.
-  - **Yapılan işlem:** Bekliyor.
+- [x] ✅ **1.2. Ortak temel form bileşenlerinin oluşturulması (`app/components/ui/`):** Temsilci ekranı ile Yönetici/Admin panelinde aynı görünümü verecek ortak `FormField`, `TextInput` ve `ReadonlyField` bileşenlerinin hazırlanması.
+  - **Yapılan işlem:** `app/components/ui/` altında merkezi tokenlara bağlı `FormField.jsx`, `TextInput.jsx` (`TextInput` + `TextArea`) ve `ReadonlyField.jsx` bileşenleri ile `app/globals.css` içinde ortak `.ui-*` form sınıfları oluşturuldu.
 
-- [ ] **1.3. Inline stillerin ortak bileşenlere taşınması:** `app/components/cards/Kart3TedaviUrun.jsx` ve diğer kartlardaki sabit `style={{ ... }}` bloklarının ortak tasarım sınıfı ve bileşenlerine geçirilmesi.
-  - **Yapılan işlem:** Bekliyor.
+- [x] ✅ **1.3. Inline stillerin ortak bileşenlere taşınması:** `app/components/cards/Kart3TedaviUrun.jsx` ve diğer kartlardaki sabit `style={{ ... }}` bloklarının ortak tasarım sınıfı ve bileşenlerine geçirilmesi.
+  - **Yapılan işlem:** `Kart3TedaviUrun.jsx` içindeki tüm sabit inline stil blokları kaldırılıp ortak `FormField`, `TextInput`, `ReadonlyField` bileşenleri ile `globals.css`'teki merkezi tokenlı `.ui-*` ve `.kart3-*` sınıflarına taşındı; diğer tüm kartların (`Kart1`, `Kart2`, `Kart5`) halihazırda inline stil içermediği doğrulandı.
 
 ---
 

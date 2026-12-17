@@ -2,85 +2,10 @@
 
 import { useFastCPR } from '../../context/FastCPRContext';
 import { Accordion } from '../ui/Accordion';
+import { FormField } from '../ui/FormField';
+import { TextInput } from '../ui/TextInput';
+import { ReadonlyField } from '../ui/ReadonlyField';
 import { groupFarmasotikFormlar } from '../../../lib/farmasotikFormlar';
-
-// ============================================
-// SHARED STYLES
-// ============================================
-
-const labelStyle = {
-  display: 'block',
-  fontSize: '11px',
-  fontWeight: 600,
-  color: '#6b7280',
-  marginBottom: '4px'
-};
-
-const selectStyle = {
-  width: '100%',
-  padding: '6px 8px',
-  border: '1px solid #e5e7eb',
-  borderRadius: '6px',
-  fontSize: '13px',
-  color: '#111827',
-  background: '#fff',
-  cursor: 'pointer',
-  outline: 'none',
-  boxSizing: 'border-box'
-};
-
-const inputStyle = {
-  width: '100%',
-  padding: '6px 8px',
-  border: '1px solid #e5e7eb',
-  borderRadius: '6px',
-  fontSize: '13px',
-  color: '#111827',
-  background: '#fff',
-  outline: 'none',
-  boxSizing: 'border-box'
-};
-
-const readonlyStyle = {
-  padding: '6px 8px',
-  border: '1px solid #e5e7eb',
-  borderRadius: '6px',
-  fontSize: '13px',
-  color: '#374151',
-  background: '#f9fafb',
-  boxSizing: 'border-box'
-};
-
-const formGroupStyle = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '0px'
-};
-
-const previewClaimStyle = {
-  padding: '6px 10px',
-  borderRadius: '6px',
-  background: '#eff6ff',
-  border: '1px solid #bfdbfe',
-  fontSize: '12px',
-  color: '#1d4ed8',
-  marginTop: '4px'
-};
-
-const previewRakipStyle = {
-  padding: '6px 10px',
-  borderRadius: '6px',
-  background: '#fff7ed',
-  border: '1px solid #fed7aa',
-  fontSize: '12px',
-  color: '#c2410c',
-  marginTop: '4px'
-};
-
-const dividerStyle = {
-  borderTop: '1px solid #f3f4f6',
-  margin: '8px 0'
-};
 
 // ============================================
 // REUSABLE FORM COMPONENTS
@@ -88,10 +13,9 @@ const dividerStyle = {
 
 function SelectField({ label, value, onChange, options, placeholder = 'Seçiniz...', disabled = false }) {
   return (
-    <div style={formGroupStyle}>
-      <label style={labelStyle}>{label}</label>
+    <FormField label={label}>
       <select
-        style={selectStyle}
+        className="ui-control ui-select"
         value={value || ''}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
@@ -103,16 +27,7 @@ function SelectField({ label, value, onChange, options, placeholder = 'Seçiniz.
           </option>
         ))}
       </select>
-    </div>
-  );
-}
-
-function ReadonlyField({ label, value }) {
-  return (
-    <div style={formGroupStyle}>
-      <label style={labelStyle}>{label}</label>
-      <div style={readonlyStyle}>{value || '—'}</div>
-    </div>
+    </FormField>
   );
 }
 
@@ -125,8 +40,8 @@ function ProductDetailsSection({ selectedUrun, usageType, posology }) {
 
   return (
     <>
-      <div style={dividerStyle} />
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+      <div className="ui-divider" />
+      <div className="kart3-grid3">
         <ReadonlyField label="Tedavi Alanı" value={selectedUrun.atc_kodu} />
         <ReadonlyField label="Kullanım Şekli" value={usageType} />
         <ReadonlyField label="Pozoloji" value={posology} />
@@ -144,7 +59,7 @@ function ClaimSection({ claims, selectedClaim, onClaimChange }) {
 
   return (
     <>
-      <div style={dividerStyle} />
+      <div className="ui-divider" />
       <SelectField
         label="Hasta Şikayeti"
         value={selectedClaim}
@@ -153,7 +68,7 @@ function ClaimSection({ claims, selectedClaim, onClaimChange }) {
         placeholder="Şikayet seçiniz..."
       />
       {selectedClaim && (
-        <div style={previewClaimStyle}>
+        <div className="ui-preview ui-preview--info">
           {selectedClaim}
         </div>
       )}
@@ -181,33 +96,26 @@ function CompetitorSection({
 
   return (
     <>
-      <div style={dividerStyle} />
-      <label style={labelStyle}>Rakip Ürün Bilgileri</label>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
-        <div style={{ ...formGroupStyle, minWidth: 0 }}>
-          <label style={{ ...labelStyle, fontWeight: 400 }}>Ürün Adı</label>
-          <input
-            type="text"
-            style={{ ...inputStyle, height: '34px' }}
-            value={selectedRakip}
-            onChange={(e) => onRakipChange(e.target.value)}
-            placeholder="Örn: Duocid"
-          />
-        </div>
-        <div style={{ ...formGroupStyle, minWidth: 0 }}>
-          <label style={{ ...labelStyle, fontWeight: 400 }}>Etken Madde</label>
-          <input
-            type="text"
-            style={{ ...inputStyle, height: '34px' }}
-            value={selectedRakipEtken}
-            onChange={(e) => onEtkenChange(e.target.value)}
-            placeholder="Örn: ampisilin+sulbaktam"
-          />
-        </div>
-        <div style={{ ...formGroupStyle, minWidth: 0 }}>
-          <label style={{ ...labelStyle, fontWeight: 400 }}>Farmasötik Form</label>
+      <div className="ui-divider" />
+      <label className="ui-field__label">Rakip Ürün Bilgileri</label>
+      <div className="kart3-grid3">
+        <TextInput
+          label="Ürün Adı"
+          labelVariant="subtle"
+          value={selectedRakip}
+          onChange={(e) => onRakipChange(e.target.value)}
+          placeholder="Örn: Duocid"
+        />
+        <TextInput
+          label="Etken Madde"
+          labelVariant="subtle"
+          value={selectedRakipEtken}
+          onChange={(e) => onEtkenChange(e.target.value)}
+          placeholder="Örn: ampisilin+sulbaktam"
+        />
+        <FormField label="Farmasötik Form" labelVariant="subtle">
           <select
-            style={{ ...selectStyle, height: '34px' }}
+            className="ui-control ui-select"
             value={selectedRakipForm || ''}
             onChange={(e) => onFormChange(e.target.value)}
           >
@@ -222,10 +130,10 @@ function CompetitorSection({
               </optgroup>
             ))}
           </select>
-        </div>
+        </FormField>
       </div>
       {(selectedRakip || selectedRakipEtken || selectedRakipForm) && (
-        <div style={previewRakipStyle}>
+        <div className="ui-preview ui-preview--warm">
           Rakip: <strong>{selectedRakip || 'Belirtilmedi'}</strong>
           {selectedRakipEtken && ` — ${selectedRakipEtken}`}
           {selectedRakipForm && ` — ${selectedRakipForm}`}
@@ -265,7 +173,7 @@ export default function Kart3TedaviUrun() {
       defaultOpen={true}
       counterBadge={isProductSelected ? 'Hazır' : null}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div className="kart3-stack">
         <SelectField
           label="Ürün Seçiniz"
           value={selectedUrun?.id || ''}
