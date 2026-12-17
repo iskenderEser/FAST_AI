@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
+import { groupFarmasotikFormlar } from '../../lib/farmasotikFormlar';
 
 export default function Urunler() {
   const { currentUser } = useAuth();
@@ -11,6 +12,7 @@ export default function Urunler() {
 
   const [urunler, setUrunler]               = useState([]);
   const [atcKodlari, setAtcKodlari]         = useState([]);
+  const [farmasotikFormlar, setFarmasotikFormlar] = useState([]);
   const [firmalar, setFirmalar]             = useState([]);
   const [loading, setLoading]               = useState(true);
   const [modalOpen, setModalOpen]           = useState(false);
@@ -30,6 +32,7 @@ export default function Urunler() {
   useEffect(() => {
     loadUrunler();
     loadAtcKodlari();
+    loadFarmasotikFormlar();
     if (isAdmin) loadFirmalar();
   }, []);
 
@@ -49,6 +52,14 @@ export default function Urunler() {
       const res  = await fetch('/api/admin/atc-kodlari');
       const data = await res.json();
       if (data.success) setAtcKodlari(data.data);
+    } catch (e) {}
+  }
+
+  async function loadFarmasotikFormlar() {
+    try {
+      const res  = await fetch('/api/urun/farmasotik-formlar');
+      const data = await res.json();
+      if (data.success) setFarmasotikFormlar(data.data || []);
     } catch (e) {}
   }
 
@@ -235,12 +246,23 @@ export default function Urunler() {
 
         <div className="admin-form__group">
           <label className="admin-form__label">Farmasötik Form</label>
-          <input
+          <select
             className="admin-form__input"
             value={kullanim}
             onChange={e => setKullanim(e.target.value)}
-            placeholder="Oral, Topikal..."
-          />
+          >
+            <option value="">Seçiniz...</option>
+            {kullanim && !farmasotikFormlar.some(f => f.ad_tr === kullanim) && (
+              <option value={kullanim}>{kullanim} (Mevcut kayıt)</option>
+            )}
+            {groupFarmasotikFormlar(farmasotikFormlar).map(({ grup, formlar }) => (
+              <optgroup key={grup} label={grup}>
+                {formlar.map(f => (
+                  <option key={f.kod} value={f.ad_tr}>{f.ad_tr}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </div>
 
         <div className="admin-form__group admin-form__group--last">

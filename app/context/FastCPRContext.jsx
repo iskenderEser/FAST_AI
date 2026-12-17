@@ -12,6 +12,9 @@ export function FastCPRProvider({ children }) {
   // ─── Ürün Listesi ───────────────────────────────────────────────
   const [urunler, setUrunler] = useState([]);
 
+  // ─── Farmasötik Form Listesi (HL7 v3-orderableDrugForm) ─────────
+  const [farmasotikFormlar, setFarmasotikFormlar] = useState([]);
+
   // ─── Seçili Ürün ────────────────────────────────────────────────
   const [selectedUrun, setSelectedUrun] = useState(null);
 
@@ -38,6 +41,7 @@ export function FastCPRProvider({ children }) {
   // ─── Rakip ──────────────────────────────────────────────────────
   const [selectedRakip, setSelectedRakip]           = useState('');
   const [selectedRakipEtken, setSelectedRakipEtken] = useState('');
+  const [selectedRakipForm, setSelectedRakipForm]   = useState('');
 
   // ─── Öğrenme Stilleri ───────────────────────────────────────────
   const [learningStyles, setLearningStyles] = useState([]);
@@ -53,9 +57,10 @@ export function FastCPRProvider({ children }) {
   });
 
   // ────────────────────────────────────────────────────────────────
-  // Uygulama açılırken ürün listesini çek
+  // Uygulama açılırken ürün listesini ve farmasötik formları çek
   // ────────────────────────────────────────────────────────────────
   useEffect(() => {
+    if (!currentUser) return;
     async function loadUrunler() {
       try {
         const firmaId = currentUser?.firma_id;
@@ -67,7 +72,17 @@ export function FastCPRProvider({ children }) {
         console.error('Ürün listesi yüklenemedi:', err);
       }
     }
+    async function loadFarmasotikFormlar() {
+      try {
+        const res  = await fetch('/api/urun/farmasotik-formlar');
+        const data = await res.json();
+        if (data.success) setFarmasotikFormlar(data.data || []);
+      } catch (err) {
+        console.error('Farmasötik form listesi yüklenemedi:', err);
+      }
+    }
     loadUrunler();
+    loadFarmasotikFormlar();
   }, [currentUser]);
 
   // ────────────────────────────────────────────────────────────────
@@ -86,6 +101,7 @@ export function FastCPRProvider({ children }) {
       setSelectedProblem('');
       setSelectedRakip('');
       setSelectedRakipEtken('');
+      setSelectedRakipForm('');
       setCprTexts({ activist: '', reflector: '', theorist: '', pragmatist: '' });
       setFeedbackIds({ activist: null, reflector: null, theorist: null, pragmatist: null });
       return;
@@ -115,6 +131,7 @@ export function FastCPRProvider({ children }) {
       setSelectedProblem('');
       setSelectedRakip('');
       setSelectedRakipEtken('');
+      setSelectedRakipForm('');
       setCprTexts({ activist: '', reflector: '', theorist: '', pragmatist: '' });
       setFeedbackIds({ activist: null, reflector: null, theorist: null, pragmatist: null });
 
@@ -183,6 +200,7 @@ export function FastCPRProvider({ children }) {
   const value = {
     // Ürün
     urunler,
+    farmasotikFormlar,
     selectedUrun,
     handleUrunSelect,
 
@@ -208,6 +226,8 @@ export function FastCPRProvider({ children }) {
     handleRakipChange,
     selectedRakipEtken,
     setSelectedRakipEtken,
+    selectedRakipForm,
+    setSelectedRakipForm,
 
     // Öğrenme Stili
     learningStyles,

@@ -24,6 +24,7 @@ export function useStyleCPR() {
     posology,
     selectedRakip,
     selectedRakipEtken,
+    selectedRakipForm,
     cprTexts,
     setCprTexts,
     feedbackIds,
@@ -145,6 +146,7 @@ export function useStyleCPR() {
           pozoloji: posology,
           rakip: selectedRakip,
           rakip_etken: selectedRakipEtken,
+          rakip_form: selectedRakipForm,
         })
       });
       const data = await response.json();
@@ -176,6 +178,7 @@ export function useStyleCPR() {
     posology,
     selectedRakip,
     selectedRakipEtken,
+    selectedRakipForm,
     setCprTexts,
     setFeedbackIds,
     acFeedbackModali,

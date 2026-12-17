@@ -2,6 +2,7 @@
 
 import { useFastCPR } from '../../context/FastCPRContext';
 import { Accordion } from '../ui/Accordion';
+import { groupFarmasotikFormlar } from '../../../lib/farmasotikFormlar';
 
 // ============================================
 // SHARED STYLES
@@ -164,8 +165,19 @@ function ClaimSection({ claims, selectedClaim, onClaimChange }) {
 // COMPETITOR SECTION
 // ============================================
 
-function CompetitorSection({ selectedUrun, selectedRakip, selectedRakipEtken, onRakipChange, onEtkenChange }) {
+function CompetitorSection({
+  selectedUrun,
+  farmasotikFormlar,
+  selectedRakip,
+  selectedRakipEtken,
+  selectedRakipForm,
+  onRakipChange,
+  onEtkenChange,
+  onFormChange
+}) {
   if (!selectedUrun) return null;
+
+  const formGruplari = groupFarmasotikFormlar(farmasotikFormlar);
 
   return (
     <>
@@ -193,10 +205,30 @@ function CompetitorSection({ selectedUrun, selectedRakip, selectedRakipEtken, on
           />
         </div>
       </div>
-      {selectedRakip && (
+      <div style={{ ...formGroupStyle, marginTop: '8px' }}>
+        <label style={{ ...labelStyle, fontWeight: 400 }}>Farmasötik Form</label>
+        <select
+          style={selectStyle}
+          value={selectedRakipForm || ''}
+          onChange={(e) => onFormChange(e.target.value)}
+        >
+          <option value="">Seçiniz...</option>
+          {formGruplari.map(({ grup, formlar }) => (
+            <optgroup key={grup} label={grup}>
+              {formlar.map((f) => (
+                <option key={f.kod} value={f.ad_tr}>
+                  {f.ad_tr}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </div>
+      {(selectedRakip || selectedRakipEtken || selectedRakipForm) && (
         <div style={previewRakipStyle}>
-          Rakip: <strong>{selectedRakip}</strong>
+          Rakip: <strong>{selectedRakip || 'Belirtilmedi'}</strong>
           {selectedRakipEtken && ` — ${selectedRakipEtken}`}
+          {selectedRakipForm && ` — ${selectedRakipForm}`}
         </div>
       )}
     </>
@@ -210,6 +242,7 @@ function CompetitorSection({ selectedUrun, selectedRakip, selectedRakipEtken, on
 export default function Kart3TedaviUrun() {
   const {
     urunler,
+    farmasotikFormlar,
     selectedUrun,
     handleUrunSelect,
     usageType,
@@ -220,6 +253,7 @@ export default function Kart3TedaviUrun() {
     selectedRakip,
     handleRakipChange,
     selectedRakipEtken, setSelectedRakipEtken,
+    selectedRakipForm, setSelectedRakipForm,
   } = useFastCPR();
 
   const isProductSelected = !!selectedUrun;
@@ -254,10 +288,13 @@ export default function Kart3TedaviUrun() {
 
         <CompetitorSection
           selectedUrun={selectedUrun}
+          farmasotikFormlar={farmasotikFormlar}
           selectedRakip={selectedRakip}
           selectedRakipEtken={selectedRakipEtken}
+          selectedRakipForm={selectedRakipForm}
           onRakipChange={handleRakipChange}
           onEtkenChange={setSelectedRakipEtken}
+          onFormChange={setSelectedRakipForm}
         />
       </div>
     </Accordion>

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { generateText } from '@/lib/aiClient'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
+import { buildRakipBilgisi } from '@/lib/farmasotikFormlar'
 
 export async function POST(request) {
   try {
@@ -14,7 +15,7 @@ export async function POST(request) {
       urun_id,
       stil, urun, ozellikler, claim, problem,
       kullanim_sekli, pozoloji,
-      rakip, rakip_etken
+      rakip, rakip_etken, rakip_form
     } = await request.json()
 
     if (auth.user.rol !== 'admin') {
@@ -67,12 +68,8 @@ export async function POST(request) {
 
     const ozelliklerStr = Array.isArray(ozellikler) ? ozellikler.join(', ') : (ozellikler || '')
 
-    // Rakip bilgisi — sadece ad ve etken madde, doz AI'a bırakılıyor
-    let rakipBilgisi = 'belirtilmedi'
-    if (rakip && rakip.trim()) {
-      rakipBilgisi = rakip.trim()
-      if (rakip_etken && rakip_etken.trim()) rakipBilgisi += ` (${rakip_etken.trim()})`
-    }
+    // Rakip bilgisi — ad, etken madde ve farmasötik form
+    const rakipBilgisi = buildRakipBilgisi({ rakip, rakip_etken, rakip_form })
 
     const sablonDegiskenleri = {
       urun,
