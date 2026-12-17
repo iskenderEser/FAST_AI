@@ -183,46 +183,46 @@ function CompetitorSection({
     <>
       <div style={dividerStyle} />
       <label style={labelStyle}>Rakip Ürün Bilgileri</label>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-        <div style={formGroupStyle}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+        <div style={{ ...formGroupStyle, minWidth: 0 }}>
           <label style={{ ...labelStyle, fontWeight: 400 }}>Ürün Adı</label>
           <input
             type="text"
-            style={inputStyle}
+            style={{ ...inputStyle, height: '34px' }}
             value={selectedRakip}
             onChange={(e) => onRakipChange(e.target.value)}
             placeholder="Örn: Duocid"
           />
         </div>
-        <div style={formGroupStyle}>
+        <div style={{ ...formGroupStyle, minWidth: 0 }}>
           <label style={{ ...labelStyle, fontWeight: 400 }}>Etken Madde</label>
           <input
             type="text"
-            style={inputStyle}
+            style={{ ...inputStyle, height: '34px' }}
             value={selectedRakipEtken}
             onChange={(e) => onEtkenChange(e.target.value)}
             placeholder="Örn: ampisilin+sulbaktam"
           />
         </div>
-      </div>
-      <div style={{ ...formGroupStyle, marginTop: '8px' }}>
-        <label style={{ ...labelStyle, fontWeight: 400 }}>Farmasötik Form</label>
-        <select
-          style={selectStyle}
-          value={selectedRakipForm || ''}
-          onChange={(e) => onFormChange(e.target.value)}
-        >
-          <option value="">Seçiniz...</option>
-          {formGruplari.map(({ grup, formlar }) => (
-            <optgroup key={grup} label={grup}>
-              {formlar.map((f) => (
-                <option key={f.kod} value={f.ad_tr}>
-                  {f.ad_tr}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <div style={{ ...formGroupStyle, minWidth: 0 }}>
+          <label style={{ ...labelStyle, fontWeight: 400 }}>Farmasötik Form</label>
+          <select
+            style={{ ...selectStyle, height: '34px' }}
+            value={selectedRakipForm || ''}
+            onChange={(e) => onFormChange(e.target.value)}
+          >
+            <option value="">Seçiniz...</option>
+            {formGruplari.map(({ grup, formlar }) => (
+              <optgroup key={grup} label={grup}>
+                {formlar.map((f) => (
+                  <option key={f.kod} value={f.ad_tr}>
+                    {f.ad_tr}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
       </div>
       {(selectedRakip || selectedRakipEtken || selectedRakipForm) && (
         <div style={previewRakipStyle}>
