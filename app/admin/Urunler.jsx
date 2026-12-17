@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
-import { groupFarmasotikFormlar } from '../../lib/farmasotikFormlar';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 
 export default function Urunler() {
   const { currentUser } = useAuth();
@@ -158,6 +158,39 @@ export default function Urunler() {
     }
   }
 
+  const firmaOptions = useMemo(
+    () =>
+      firmalar
+        .filter((f) => f.aktif || f.id === seciliFirmaId)
+        .map((f) => ({
+          value: String(f.id),
+          label: f.firma_adi,
+          searchText: `${f.firma_adi} ${f.firma_kodu || ''}`,
+        })),
+    [firmalar, seciliFirmaId]
+  );
+
+  const atcOptions = useMemo(
+    () =>
+      atcKodlari.map((a) => ({
+        value: a.kod,
+        label: `${a.kod} — ${a.aciklama}`,
+        searchText: `${a.kod} ${a.aciklama}`,
+      })),
+    [atcKodlari]
+  );
+
+  const formOptions = useMemo(
+    () =>
+      farmasotikFormlar.map((f) => ({
+        value: f.ad_tr,
+        label: f.ad_tr,
+        group: f.grup,
+        searchText: `${f.ad_tr} ${f.ad_en || ''} ${f.kod || ''}`,
+      })),
+    [farmasotikFormlar]
+  );
+
   return (
     <div>
       <div className="admin-panel__toolbar">
@@ -205,12 +238,14 @@ export default function Urunler() {
         {isAdmin && (
           <div className="admin-form__group">
             <label className="admin-form__label">Firma *</label>
-            <select className="admin-form__input" value={seciliFirmaId} onChange={e => setSeciliFirmaId(e.target.value)}>
-              <option value="">Seçiniz...</option>
-              {firmalar.filter(f => f.aktif || f.id === seciliFirmaId).map(f => (
-                <option key={f.id} value={f.id}>{f.firma_adi}</option>
-              ))}
-            </select>
+            <SearchableSelect
+              value={seciliFirmaId}
+              onChange={setSeciliFirmaId}
+              options={firmaOptions}
+              placeholder="Seçiniz..."
+              searchPlaceholder="Firma ara..."
+              preserveLegacyValue={false}
+            />
           </div>
         )}
 
@@ -233,10 +268,16 @@ export default function Urunler() {
         <div className="admin-form__group">
           <label className="admin-form__label">ATC Kodu (2. Seviye) *</label>
           <div className="admin-form__row admin-form__row--center">
-            <select className="admin-form__input admin-form__flex" value={atcKodu} onChange={e => setAtcKodu(e.target.value)}>
-              <option value="">Seçiniz...</option>
-              {atcKodlari.map(a => <option key={a.kod} value={a.kod}>{a.kod} — {a.aciklama}</option>)}
-            </select>
+            <div className="admin-form__flex">
+              <SearchableSelect
+                value={atcKodu}
+                onChange={setAtcKodu}
+                options={atcOptions}
+                placeholder="Seçiniz..."
+                searchPlaceholder="ATC kodu veya tedavi alanı ara..."
+                preserveLegacyValue={false}
+              />
+            </div>
             <Button variant="ghost" size="small" onClick={handleAtcOner} disabled={atcYukleniyor}>
               {atcYukleniyor ? '⏳' : '🤖 AI Öner'}
             </Button>
@@ -246,23 +287,14 @@ export default function Urunler() {
 
         <div className="admin-form__group">
           <label className="admin-form__label">Farmasötik Form</label>
-          <select
-            className="admin-form__input"
+          <SearchableSelect
             value={kullanim}
-            onChange={e => setKullanim(e.target.value)}
-          >
-            <option value="">Seçiniz...</option>
-            {kullanim && !farmasotikFormlar.some(f => f.ad_tr === kullanim) && (
-              <option value={kullanim}>{kullanim} (Mevcut kayıt)</option>
-            )}
-            {groupFarmasotikFormlar(farmasotikFormlar).map(({ grup, formlar }) => (
-              <optgroup key={grup} label={grup}>
-                {formlar.map(f => (
-                  <option key={f.kod} value={f.ad_tr}>{f.ad_tr}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+            onChange={setKullanim}
+            options={formOptions}
+            placeholder="Seçiniz..."
+            searchPlaceholder="Form ara..."
+            preserveLegacyValue={true}
+          />
         </div>
 
         <div className="admin-form__group admin-form__group--last">

@@ -281,6 +281,7 @@
 
 .admin-form__flex {
   flex: 1;
+  min-width: 0;
 }
 
 .admin-form__toggle {
@@ -2866,5 +2867,207 @@ body {
   border: 1px solid var(--color-warm-border);
   color: var(--color-warm-text);
 }
+
+/* ── SEARCHABLE SELECT (COMBOBOX) ───────────────────── */
+
+.ui-combo {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.ui-combo__trigger {
+  height: var(--control-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-combo__trigger--open {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.ui-combo__trigger--placeholder {
+  color: var(--text-label);
+}
+
+.ui-combo__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-combo__icons {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.ui-combo__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.ui-combo__clear:hover {
+  background: var(--border-subtle);
+  color: var(--text-strong);
+}
+
+.ui-combo__chevron {
+  font-size: 12px;
+  line-height: 1;
+  color: var(--text-label);
+  transition: transform 0.15s ease;
+}
+
+.ui-combo__chevron--open {
+  transform: rotate(180deg);
+}
+
+.ui-combo__menu {
+  z-index: var(--z-max);
+  background: var(--bg);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  font-family: var(--sans);
+}
+
+.ui-combo__search-wrap {
+  position: relative;
+  padding: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-page);
+}
+
+.ui-combo__search {
+  width: 100%;
+  height: 30px;
+  padding: 4px 26px 4px 8px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  font-family: var(--sans);
+  font-size: var(--font-sm);
+  color: var(--text-strong);
+  outline: none;
+  box-sizing: border-box;
+}
+
+.ui-combo__search:focus {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.ui-combo__search-clear {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.ui-combo__search-clear:hover {
+  color: var(--text-strong);
+}
+
+.ui-combo__list {
+  overflow-y: auto;
+  padding: var(--space-1) 0;
+}
+
+.ui-combo__group + .ui-combo__group {
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 2px;
+  padding-top: 2px;
+}
+
+.ui-combo__group-label {
+  padding: 5px 10px 3px;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  color: var(--text-label);
+  background: var(--surface-page);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.ui-combo__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 7px 10px;
+  font-size: var(--font-md);
+  line-height: 1.35;
+  color: var(--text-strong);
+  cursor: pointer;
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.ui-combo__option--active {
+  background: var(--surface-page);
+}
+
+.ui-combo__option--selected {
+  background: var(--color-info-surface);
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.ui-combo__option--selected.ui-combo__option--active {
+  background: var(--color-info-bg);
+}
+
+.ui-combo__option--disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ui-combo__option-label {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.ui-combo__check {
+  flex-shrink: 0;
+  font-size: var(--font-sm);
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.ui-combo__empty {
+  padding: 14px 10px;
+  text-align: center;
+  font-size: var(--font-sm);
+  color: var(--muted);
+}
+
 
 

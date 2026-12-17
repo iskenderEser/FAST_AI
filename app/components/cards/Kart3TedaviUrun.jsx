@@ -1,35 +1,11 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useFastCPR } from '../../context/FastCPRContext';
 import { Accordion } from '../ui/Accordion';
-import { FormField } from '../ui/FormField';
 import { TextInput } from '../ui/TextInput';
 import { ReadonlyField } from '../ui/ReadonlyField';
-import { groupFarmasotikFormlar } from '../../../lib/farmasotikFormlar';
-
-// ============================================
-// REUSABLE FORM COMPONENTS
-// ============================================
-
-function SelectField({ label, value, onChange, options, placeholder = 'Seçiniz...', disabled = false }) {
-  return (
-    <FormField label={label}>
-      <select
-        className="ui-control ui-select"
-        value={value || ''}
-        onChange={(e) => onChange(e.target.value)}
-        disabled={disabled}
-      >
-        <option value="">{placeholder}</option>
-        {options.map((opt, idx) => (
-          <option key={idx} value={typeof opt === 'string' ? opt : opt.id}>
-            {typeof opt === 'string' ? opt : opt.urun_adi}
-          </option>
-        ))}
-      </select>
-    </FormField>
-  );
-}
+import { SearchableSelect } from '../ui/SearchableSelect';
 
 // ============================================
 // PRODUCT DETAILS SECTION
@@ -55,17 +31,24 @@ function ProductDetailsSection({ selectedUrun, usageType, posology }) {
 // ============================================
 
 function ClaimSection({ claims, selectedClaim, onClaimChange }) {
+  const claimOptions = useMemo(
+    () => claims.map((c) => ({ value: c.claim, label: c.claim })),
+    [claims]
+  );
+
   if (!claims.length) return null;
 
   return (
     <>
       <div className="ui-divider" />
-      <SelectField
+      <SearchableSelect
         label="Hasta Şikayeti"
         value={selectedClaim}
         onChange={onClaimChange}
-        options={claims.map(c => c.claim)}
+        options={claimOptions}
         placeholder="Şikayet seçiniz..."
+        searchPlaceholder="Şikayet ara..."
+        preserveLegacyValue={false}
       />
       {selectedClaim && (
         <div className="ui-preview ui-preview--info">
@@ -90,9 +73,18 @@ function CompetitorSection({
   onEtkenChange,
   onFormChange
 }) {
-  if (!selectedUrun) return null;
+  const formOptions = useMemo(
+    () =>
+      farmasotikFormlar.map((f) => ({
+        value: f.ad_tr,
+        label: f.ad_tr,
+        group: f.grup,
+        searchText: `${f.ad_tr} ${f.ad_en || ''} ${f.kod || ''}`,
+      })),
+    [farmasotikFormlar]
+  );
 
-  const formGruplari = groupFarmasotikFormlar(farmasotikFormlar);
+  if (!selectedUrun) return null;
 
   return (
     <>
@@ -113,24 +105,15 @@ function CompetitorSection({
           onChange={(e) => onEtkenChange(e.target.value)}
           placeholder="Örn: ampisilin+sulbaktam"
         />
-        <FormField label="Farmasötik Form" labelVariant="subtle">
-          <select
-            className="ui-control ui-select"
-            value={selectedRakipForm || ''}
-            onChange={(e) => onFormChange(e.target.value)}
-          >
-            <option value="">Seçiniz...</option>
-            {formGruplari.map(({ grup, formlar }) => (
-              <optgroup key={grup} label={grup}>
-                {formlar.map((f) => (
-                  <option key={f.kod} value={f.ad_tr}>
-                    {f.ad_tr}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </FormField>
+        <SearchableSelect
+          label="Farmasötik Form"
+          labelVariant="subtle"
+          value={selectedRakipForm || ''}
+          onChange={onFormChange}
+          options={formOptions}
+          placeholder="Seçiniz..."
+          searchPlaceholder="Form ara..."
+        />
       </div>
       {(selectedRakip || selectedRakipEtken || selectedRakipForm) && (
         <div className="ui-preview ui-preview--warm">
@@ -164,6 +147,16 @@ export default function Kart3TedaviUrun() {
     selectedRakipForm, setSelectedRakipForm,
   } = useFastCPR();
 
+  const urunOptions = useMemo(
+    () =>
+      urunler.map((u) => ({
+        value: String(u.id),
+        label: u.urun_adi,
+        searchText: `${u.urun_adi} ${u.atc_kodu || ''}`,
+      })),
+    [urunler]
+  );
+
   const isProductSelected = !!selectedUrun;
 
   return (
@@ -174,12 +167,14 @@ export default function Kart3TedaviUrun() {
       counterBadge={isProductSelected ? 'Hazır' : null}
     >
       <div className="kart3-stack">
-        <SelectField
+        <SearchableSelect
           label="Ürün Seçiniz"
-          value={selectedUrun?.id || ''}
+          value={selectedUrun?.id ? String(selectedUrun.id) : ''}
           onChange={handleUrunSelect}
-          options={urunler}
+          options={urunOptions}
           placeholder="Seçiniz..."
+          searchPlaceholder="Ürün ara..."
+          preserveLegacyValue={false}
         />
 
         <ProductDetailsSection

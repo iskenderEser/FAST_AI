@@ -30,14 +30,14 @@ Amaç: Projedeki 3 farklı stil dilini (`app/globals.css`, `app/theme.css` ve ka
 
 Amaç: Tarayıcının ham `<select>` kutusu yerine, tüm cihazlarda aynı görünen ve yazarak anında filtreleme yapılabilen tek bir ortak dökülen liste bileşeni kullanmak.
 
-- [ ] **2.1. Ortak `SearchableSelect` bileşeninin geliştirilmesi (`app/components/ui/SearchableSelect.jsx`):** Grup başlığı (`grup`), anlık Türkçe uyumlu arama/filtreleme, klavye navigasyonu (`↑`, `↓`, `Enter`, `Esc`), temizleme ve mevcut eski değeri koruma destekli ortak bileşenin hazırlanması.
-  - **Yapılan işlem:** Bekliyor.
+- [x] ✅ **2.1. Ortak `SearchableSelect` bileşeninin geliştirilmesi (`app/components/ui/SearchableSelect.jsx`):** Grup başlığı (`grup`), anlık Türkçe uyumlu arama/filtreleme, klavye navigasyonu (`↑`, `↓`, `Enter`, `Esc`), temizleme ve mevcut eski değeri koruma destekli ortak bileşenin hazırlanması.
+  - **Yapılan işlem:** `lib/searchableSelectUtils.js` (Türkçe karakter uyumlu arama/filtreleme, gruplama ve eski kayıt koruma) ile `app/components/ui/SearchableSelect.jsx` (portal konumlandırma, klavye navigasyonu, temizleme) bileşeni ve `globals.css` içinde `.ui-combo*` stilleri oluşturuldu.
 
-- [ ] **2.2. Temsilci ekranı listelerinin yeni bileşene bağlanması:** `app/components/cards/Kart3TedaviUrun.jsx` içindeki **Ürün Seçiniz**, **Hasta Şikayeti** ve **Rakip Farmasötik Form (151 HL7)** alanlarının ortak aranabilir dökülen listeye geçirilmesi.
-  - **Yapılan işlem:** Bekliyor.
+- [x] ✅ **2.2. Temsilci ekranı listelerinin yeni bileşene bağlanması:** `app/components/cards/Kart3TedaviUrun.jsx` içindeki **Ürün Seçiniz**, **Hasta Şikayeti** ve **Rakip Farmasötik Form (151 HL7)** alanlarının ortak aranabilir dökülen listeye geçirilmesi.
+  - **Yapılan işlem:** `Kart3TedaviUrun.jsx` içindeki **Ürün Seçiniz**, **Hasta Şikayeti** ve 7 gruplu 151 maddelik **Rakip Farmasötik Form** alanları ortak `SearchableSelect` bileşenine bağlandı; farmasötik form araması Türkçe ad, İngilizce HL7 adı ve kod üzerinden eşleşecek şekilde ayarlandı.
 
-- [ ] **2.3. Yönetici / Admin paneli listelerinin yeni bileşene bağlanması:** `app/admin/Urunler.jsx` içindeki **Firma**, **ATC Kodu (91 kayıt)** ve **Farmasötik Form (151 HL7)** seçicilerinin aynı ortak aranabilir dökülen listeye geçirilmesi.
-  - **Yapılan işlem:** Bekliyor.
+- [x] ✅ **2.3. Yönetici / Admin paneli listelerinin yeni bileşene bağlanması:** `app/admin/Urunler.jsx` içindeki **Firma**, **ATC Kodu (91 kayıt)** ve **Farmasötik Form (151 HL7)** seçicilerinin aynı ortak aranabilir dökülen listeye geçirilmesi.
+  - **Yapılan işlem:** `Urunler.jsx` içindeki **Firma**, **ATC Kodu (91 kayıt)** ve 151 maddelik **Farmasötik Form** alanları ortak `SearchableSelect` bileşenine bağlandı; modal içinde `Esc` tuşunun önce yalnızca açık listeyi kapatması ve mevcut eski form değerlerinin korunması sağlandı.
 
 ---
 
