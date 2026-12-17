@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 import { useFastCPR } from '../../context/FastCPRContext';
 import { Button } from '../ui/Button';
 import { Accordion } from '../ui/Accordion';
@@ -77,7 +78,12 @@ function SelectableOptionCard({ question, isSelected, onClick, isEven, disabled 
 
 function WarningMessage({ message }) {
   if (!message) return null;
-  return <div className="kart2__warning">⚠️ {message}</div>;
+  return (
+    <div className="kart2__warning ui-inline-icon">
+      <AlertTriangle size={13} aria-hidden="true" className="ui-icon-shrink" />
+      <span>{message}</span>
+    </div>
+  );
 }
 
 // ============================================
@@ -187,7 +193,12 @@ function LSATestContent() {
   }
 
   if (loading) {
-    return <div className="kart2__loading">⏳ Yükleniyor...</div>;
+    return (
+      <div className="kart2__loading ui-inline-icon ui-inline-icon--center">
+        <Loader2 size={14} className="ui-spin" aria-hidden="true" />
+        <span>Yükleniyor...</span>
+      </div>
+    );
   }
 
   return (

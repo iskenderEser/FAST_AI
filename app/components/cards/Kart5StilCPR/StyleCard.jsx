@@ -1,27 +1,56 @@
 'use client';
 
-import { Button } from '../../ui/Button'; // import { Button } from '@/components/ui/Button';
+import { Flame, Eye, Compass, Wrench, Loader2, Check, AlertCircle, FileDown } from 'lucide-react';
+import { Button } from '../../ui/Button';
 import { Pill } from '../../ui/Pill';
-import { Card, CardHeader, CardTitle, CardContent, CardActions } from '../../ui/Card'; // import { Card, CardHeader, CardTitle, CardContent, CardActions } from '@/components/ui/Card';
+import { Card, CardHeader, CardTitle, CardContent, CardActions } from '../../ui/Card';
 
-export function StyleCard({ 
-  style, 
-  isActive, 
-  cprText, 
-  isLoading, 
-  btnState, 
-  onConvert, 
-  onTextChange, 
-  onSave, 
-  isSaving, 
-  textareaRef 
+const STYLE_ICONS = {
+  activist: Flame,
+  reflector: Eye,
+  theorist: Compass,
+  pragmatist: Wrench,
+};
+
+export function StyleCard({
+  style,
+  isActive,
+  cprText,
+  isLoading,
+  btnState,
+  onConvert,
+  onTextChange,
+  onSave,
+  isSaving,
+  textareaRef
 }) {
-  const getBtnLabel = () => {
+  const BadgeIcon = STYLE_ICONS[style.id] || Flame;
+
+  const renderBtnContent = () => {
     switch (btnState) {
-      case 'loading': return '⏳ Üretiliyor...';
-      case 'success': return '✅ Üretildi!';
-      case 'error':   return '❌ Hata!';
-      default:        return 'CPR Üret';
+      case 'loading':
+        return (
+          <>
+            <Loader2 size={13} className="ui-spin" aria-hidden="true" />
+            <span>Üretiliyor...</span>
+          </>
+        );
+      case 'success':
+        return (
+          <>
+            <Check size={13} aria-hidden="true" />
+            <span>Üretildi</span>
+          </>
+        );
+      case 'error':
+        return (
+          <>
+            <AlertCircle size={13} aria-hidden="true" />
+            <span>Hata</span>
+          </>
+        );
+      default:
+        return 'CPR Üret';
     }
   };
 
@@ -35,23 +64,22 @@ export function StyleCard({
 
   return (
     <Card variant="default" hoverable={true} className="style-card">
-      
       <CardHeader>
         <div className="style-card-header">
           <div>
             <CardTitle>{style.title}</CardTitle>
             <Pill variant="learning">
-              <span className="icon">{style.badgeIcon}</span>
+              <BadgeIcon size={12} aria-hidden="true" />
               <span>{style.badgeText}</span>
             </Pill>
           </div>
-          <Button 
-            variant={getBtnVariant()} 
-            size="small" 
-            onClick={onConvert} 
+          <Button
+            variant={getBtnVariant()}
+            size="small"
+            onClick={onConvert}
             disabled={isLoading || !isActive}
           >
-            {getBtnLabel()}
+            {renderBtnContent()}
           </Button>
         </div>
       </CardHeader>
@@ -69,7 +97,17 @@ export function StyleCard({
       {cprText && (
         <CardActions>
           <Button variant="primary" size="small" onClick={onSave} disabled={isSaving}>
-            {isSaving ? '⏳ Kaydediliyor...' : '📄 PDF İndir & Arşivle'}
+            {isSaving ? (
+              <>
+                <Loader2 size={13} className="ui-spin" aria-hidden="true" />
+                <span>Kaydediliyor...</span>
+              </>
+            ) : (
+              <>
+                <FileDown size={14} aria-hidden="true" />
+                <span>PDF İndir & Arşivle</span>
+              </>
+            )}
           </Button>
         </CardActions>
       )}

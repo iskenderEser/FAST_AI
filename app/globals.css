@@ -69,14 +69,21 @@
   padding: 0 var(--space-6);
   display: flex;
   gap: var(--space-1);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .admin-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
   padding: 12px 18px;
   border: none;
   background: none;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--font-md);
   font-weight: 500;
   color: var(--muted);
   border-bottom: 2px solid transparent;
@@ -3068,6 +3075,219 @@ body {
   font-size: var(--font-sm);
   color: var(--muted);
 }
+
+/* ── INLINE ICONS, SPIN & CONFIRM ───────────────────── */
+
+.ui-inline-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ui-inline-icon--center {
+  justify-content: center;
+  width: 100%;
+}
+
+.ui-icon-shrink {
+  flex-shrink: 0;
+}
+
+.ui-icon-inline {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.ui-spin {
+  animation: spin 0.9s linear infinite;
+}
+
+.ui-confirm-text {
+  font-size: var(--font-base);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-5);
+  line-height: 1.5;
+}
+
+.login-eye-icon {
+  border: none;
+  background: transparent;
+  padding: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── TOAST NOTIFICATIONS ────────────────────────────── */
+
+.ui-toast-stack {
+  position: fixed;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 380px;
+  width: calc(100vw - 32px);
+  pointer-events: none;
+}
+
+.ui-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-strong);
+  font-size: var(--font-md);
+  line-height: 1.4;
+  box-shadow: var(--shadow-md);
+  animation: slideIn 0.2s ease-out;
+}
+
+.ui-toast--success {
+  background: var(--color-success-bg);
+  border-color: #86efac;
+  color: var(--color-success);
+}
+
+.ui-toast--warning {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning);
+}
+
+.ui-toast--error {
+  background: var(--color-danger-bg);
+  border-color: #fca5a5;
+  color: var(--bad);
+}
+
+.ui-toast--info {
+  background: var(--color-info-surface);
+  border-color: var(--color-info-border);
+  color: var(--color-info);
+}
+
+.ui-toast__icon {
+  flex-shrink: 0;
+}
+
+.ui-toast__message {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-toast__close {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: currentColor;
+  opacity: 0.7;
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+}
+
+.ui-toast__close:hover {
+  opacity: 1;
+}
+
+/* ── ADMIN & REPORT RESPONSIVE ENHANCEMENTS ─────────── */
+
+.admin-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-table {
+  min-width: 520px;
+}
+
+@media (max-width: 768px) {
+  .admin-header {
+    padding: 10px var(--space-4);
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+
+  .admin-tabs {
+    padding: 0 var(--space-3);
+  }
+
+  .admin-tab {
+    padding: 10px var(--space-3);
+  }
+
+  .admin-body {
+    padding: var(--space-3);
+  }
+
+  .admin-card {
+    padding: var(--space-4);
+  }
+
+  .admin-panel__toolbar {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .rapor-wrapper {
+    padding: var(--space-3);
+  }
+
+  .rapor-inner {
+    padding: var(--space-4);
+  }
+
+  .rapor-metrik-grid--4,
+  .rapor-metrik-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rapor-card__grid-2,
+  .rapor-neden-grid,
+  .rapor-urun-grid--2,
+  .rapor-urun-grid--3 {
+    grid-template-columns: 1fr;
+  }
+
+  .rapor-bar-row__label--md {
+    width: 120px;
+  }
+
+  .admin-form__row {
+    flex-wrap: wrap;
+  }
+
+  .ui-toast-stack {
+    top: var(--space-3);
+    right: var(--space-3);
+    left: var(--space-3);
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .rapor-metrik-grid--4,
+  .rapor-metrik-grid--3 {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-header__panel-title {
+    font-size: var(--font-sm);
+  }
+}
+
 
 
 

@@ -45,11 +45,11 @@ Amaç: Tarayıcının ham `<select>` kutusu yerine, tüm cihazlarda aynı görü
 
 Amaç: Sahada telefon ve tablet kullanan temsilciler ile masaüstü kullanıcıları için ekranların bozulmadan, taşmadan ve sıkışmadan görünmesini sağlamak.
 
-- [ ] **3.1. Ürün ve Rakip 3 sütunlu alanlarının responsive hâle getirilmesi:** `Kart3TedaviUrun.jsx` içindeki sabit inline 3 sütunlu blokların (`Tedavi Alanı | Kullanım Şekli | Pozoloji` ve `Ürün Adı | Etken Madde | Farmasötik Form`) masaüstünde 3 sütun yan yana, dar/mobil ekranlarda otomatik tek sütun alt alta dizilecek ortak CSS grid sınıfına alınması.
-  - **Yapılan işlem:** Bekliyor.
+- [x] ✅ **3.1. Ürün ve Rakip 3 sütunlu alanlarının responsive hâle getirilmesi:** `Kart3TedaviUrun.jsx` içindeki sabit inline 3 sütunlu blokların (`Tedavi Alanı | Kullanım Şekli | Pozoloji` ve `Ürün Adı | Etken Madde | Farmasötik Form`) masaüstünde 3 sütun yan yana, dar/mobil ekranlarda otomatik tek sütun alt alta dizilecek ortak CSS grid sınıfına alınması.
+  - **Yapılan işlem:** `Kart3TedaviUrun.jsx` içindeki her iki 3 sütunlu blok ortak `.kart3-grid3` responsive grid sınıfına bağlanarak masaüstünde 3 sütun yan yana, `600px` altındaki mobil ekranlarda otomatik tek sütun alt alta dizilecek şekilde doğrulandı.
 
-- [ ] **3.2. Yönetici / Admin tabloları ve üst çubuğun mobil uyumu:** `AdminContent.jsx`, `Urunler.jsx`, `Kullanicilar.jsx`, `Firmalar.jsx` ve `Raporlar.jsx` görünümlerinin dar ekranlarda yatay taşma veya düğme kırılması yapmayacak şekilde düzenlenmesi.
-  - **Yapılan işlem:** Bekliyor.
+- [x] ✅ **3.2. Yönetici / Admin tabloları ve üst çubuğun mobil uyumu:** `AdminContent.jsx`, `Urunler.jsx`, `Kullanicilar.jsx`, `Firmalar.jsx` ve `Raporlar.jsx` görünümlerinin dar ekranlarda yatay taşma veya düğme kırılması yapmayacak şekilde düzenlenmesi.
+  - **Yapılan işlem:** Tüm yönetim ve rapor tabloları yatay kaydırmalı `.admin-table-wrap` içine alındı; `AdminContent` sekmeleri taşmasız yatay kaydırmaya, üst çubuk ve rapor metrik/kart ızgaraları mobil/tablet kırılım noktalarına (`768px` / `480px`) uyumlu hâle getirildi.
 
 ---
 
@@ -57,11 +57,11 @@ Amaç: Sahada telefon ve tablet kullanan temsilciler ile masaüstü kullanıcıl
 
 Amaç: Tarayıcının ham `window.alert` / `window.confirm` pencerelerini tamamen kaldırıp, tüm uygulama genelinde kurumsal ve kesintisiz bildirim deneyimi sağlamak.
 
-- [ ] **4.1. Ortak Toast bildirim bileşeni ve sağlayıcısının eklenmesi:** Başarı, uyarı ve hata mesajları için otomatik kapanan ortak `Toast` yapısının (`app/components/ui/Toast.jsx` + global context) eklenmesi.
-  - **Yapılan işlem:** Bekliyor.
+- [x] ✅ **4.1. Ortak Toast bildirim bileşeni ve sağlayıcısının eklenmesi:** Başarı, uyarı ve hata mesajları için otomatik kapanan ortak `Toast` yapısının (`app/components/ui/Toast.jsx` + global context) eklenmesi.
+  - **Yapılan işlem:** Portal tabanlı, otomatik kapanan ve 4 durum destekli (`success`, `warning`, `error`, `info`) `ToastProvider` / `useToast` bileşeni (`app/components/ui/Toast.jsx`) oluşturularak `app/client.js` üzerinden tüm uygulamaya bağlandı.
 
-- [ ] **4.2. Mevcut `alert()` çağrılarının ortak bildirim yapısına geçirilmesi:** Başta `app/components/cards/Kart5StilCPR/hooks/useStyleCPR.js` olmak üzere uygulama genelindeki tüm tarayıcı `alert()` çağrılarının tespit edilip ortak `Toast` / `Modal` yapısına dönüştürülmesi.
-  - **Yapılan işlem:** Bekliyor.
+- [x] ✅ **4.2. Mevcut `alert()` çağrılarının ortak bildirim yapısına geçirilmesi:** Başta `app/components/cards/Kart5StilCPR/hooks/useStyleCPR.js` olmak üzere uygulama genelindeki tüm tarayıcı `alert()` çağrılarının tespit edilip ortak `Toast` / `Modal` yapısına dönüştürülmesi.
+  - **Yapılan işlem:** `useStyleCPR.js` (4 `alert`), `S4Survey.jsx` (1 `alert`) ve yönetim ekranlarındaki bildirimler ortak `Toast` yapısına; `PDFStock.jsx` içindeki silme `confirm()` penceresi ise ortak `Modal` teyidine taşındı.
 
 ---
 
@@ -69,8 +69,8 @@ Amaç: Tarayıcının ham `window.alert` / `window.confirm` pencerelerini tamame
 
 Amaç: İşletim sistemine göre farklı görünen emojiler yerine tek tip kurumsal vektör ikonlara geçmek ve ekranlar arasındaki alan adı tutarsızlıklarını gidermek.
 
-- [ ] **5.1. Kurumsal vektör ikon setine geçiş (`lucide-react`):** `MainContent.jsx`, `AdminContent.jsx`, `Urunler.jsx` ve ilgili kart/bildirim metinlerindeki emojilerin (`🧠`, `🏢`, `👥`, `💊`, `📊`, `🤖`, `⚠️`, `✅`, `❌`) tek tip kurumsal ikonlarla değiştirilmesi.
-  - **Yapılan işlem:** Bekliyor.
+- [x] ✅ **5.1. Kurumsal vektör ikon setine geçiş (`lucide-react`):** `MainContent.jsx`, `AdminContent.jsx`, `Urunler.jsx` ve ilgili kart/bildirim metinlerindeki emojilerin (`🧠`, `🏢`, `👥`, `💊`, `📊`, `🤖`, `⚠️`, `✅`, `❌`) tek tip kurumsal ikonlarla değiştirilmesi.
+  - **Yapılan işlem:** `lucide-react` paketi kurularak giriş, temsilci, yönetici/admin, arşiv, rapor, anket ve tüm kart ekranlarındaki emojiler tek tip kurumsal vektör ikonlarla değiştirildi.
 
-- [ ] **5.2. Ekranlar arası etiket birliğinin sağlanması:** Temsilci ekranındaki `Kullanım Şekli` etiketinin Yönetici/Admin paneli ve Rakip alanıyla uyumlu olacak şekilde **`Farmasötik Form`** standardına alınması ve tüm ekran etiketlerinin son kontrolü.
-  - **Yapılan işlem:** Bekliyor.
+- [x] ✅ **5.2. Ekranlar arası etiket birliğinin sağlanması:** Temsilci ekranındaki `Kullanım Şekli` etiketinin Yönetici/Admin paneli ve Rakip alanıyla uyumlu olacak şekilde **`Farmasötik Form`** standardına alınması ve tüm ekran etiketlerinin son kontrolü.
+  - **Yapılan işlem:** `Kart3TedaviUrun.jsx` ürün detay kartındaki `Kullanım Şekli` etiketi ve `Urunler.jsx` tablo başlığındaki `Kullanım` etiketi tüm ekranlarda tutarlı olacak şekilde **`Farmasötik Form`** olarak standartlaştırıldı.

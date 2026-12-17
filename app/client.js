@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './components/ui/Toast';
 import LoginScreen from './components/LoginScreen';
 import MainContent from './components/MainContent';
 import AdminContent from './admin/AdminContent';
@@ -37,9 +38,11 @@ function App() {
 // ============================================
 export default function Root() {
   return (
-    <AuthProvider>
-      <PWARegistration />
-      <App />
-    </AuthProvider>
+    <ToastProvider>
+      <AuthProvider>
+        <PWARegistration />
+        <App />
+      </AuthProvider>
+    </ToastProvider>
   );
 }

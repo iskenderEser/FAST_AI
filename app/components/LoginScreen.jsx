@@ -1,8 +1,20 @@
 'use client';
 
 import { useState, useEffect, useRef, createRef } from 'react';
+import {
+  Building2,
+  Smartphone,
+  Eye,
+  EyeOff,
+  LogIn,
+  CheckCircle2,
+  Info,
+  Share,
+  MoreVertical,
+  ArrowLeft,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { Button } from './ui/Button'; // import { Button } from '@/components/ui/Button';
+import { Button } from './ui/Button';
 
 // ============================================
 // OTP VERIFICATION STEP COMPONENT
@@ -25,7 +37,10 @@ function OtpVerificationStep({
     <>
       <div className="otp-info-box">
         <div className="otp-info-title">Doğrulama kodu gönderildi</div>
-        <div className="otp-info-phone">📱 {phoneDisplay}</div>
+        <div className="otp-info-phone ui-inline-icon ui-inline-icon--center">
+          <Smartphone size={14} aria-hidden="true" />
+          <span>{phoneDisplay}</span>
+        </div>
       </div>
 
       <div className="otp-input-row">
@@ -48,13 +63,14 @@ function OtpVerificationStep({
       </div>
 
       <Button variant="primary" className="w-full h-14 text-lg font-semibold" onClick={onVerify}>
-        <span>✅</span>
+        <CheckCircle2 size={18} aria-hidden="true" />
         <span>Doğrula</span>
       </Button>
 
       <div className="otp-actions">
         <Button variant="ghost" size="small" className="!bg-transparent !border-0 !shadow-none !rounded-none !p-0" onClick={onBack}>
-          ← Geri Dön
+          <ArrowLeft size={14} aria-hidden="true" />
+          <span>Geri Dön</span>
         </Button>
         <Button 
           variant="ghost" 
@@ -77,14 +93,17 @@ function OtpVerificationStep({
 function PWABanner() {
   return (
     <div className="pwa-banner">
-      <div className="pwa-banner-title">
-        ❗️ FAST'i telefonunuzun ya da tabletinizin ana ekranına ekleyebilirsiniz
+      <div className="pwa-banner-title ui-inline-icon">
+        <Info size={14} aria-hidden="true" className="ui-icon-shrink" />
+        <span>FAST'i telefonunuzun ya da tabletinizin ana ekranına ekleyebilirsiniz</span>
       </div>
-      <div className="pwa-banner-item">
-        📱 iPhone/iPad: Safari'de Paylaş (📤) → Ana Ekrana Ekle
+      <div className="pwa-banner-item ui-inline-icon">
+        <Smartphone size={13} aria-hidden="true" className="ui-icon-shrink" />
+        <span>iPhone/iPad: Safari'de Paylaş (<Share size={11} className="ui-icon-inline" aria-hidden="true" />) → Ana Ekrana Ekle</span>
       </div>
-      <div className="pwa-banner-item">
-        📱 Android: Chrome Menü (⋮) → Ana Ekrana Ekle
+      <div className="pwa-banner-item ui-inline-icon">
+        <Smartphone size={13} aria-hidden="true" className="ui-icon-shrink" />
+        <span>Android: Chrome Menü (<MoreVertical size={11} className="ui-icon-inline" aria-hidden="true" />) → Ana Ekrana Ekle</span>
       </div>
     </div>
   );
@@ -186,7 +205,7 @@ function getDeviceFingerprint() {
   }
 
   function showSuccess(msg) {
-    setMessage({ text: '✅ ' + msg, type: 'success' });
+    setMessage({ text: msg, type: 'success' });
     setTimeout(() => setMessage({ text: '', type: '' }), 3000);
   }
 
@@ -265,7 +284,7 @@ function getDeviceFingerprint() {
     const company = companyCode.trim();
 
     if (!company || phone.length !== 10) {
-      showError('⚠️ Lütfen tüm alanları doldurunuz!');
+      showError('Lütfen tüm alanları doldurunuz.');
       return;
     }
 
@@ -343,14 +362,14 @@ function getDeviceFingerprint() {
           return;
         }
 
-        showError('❌ ' + (data.error || 'Giriş başarısız!'));
+        showError(data.error || 'Giriş başarısız.');
         return;
       }
 
       login(data);
 
     } catch (err) {
-      showError('❌ Bir hata oluştu: ' + err.message);
+      showError('Bir hata oluştu: ' + err.message);
     }
   }
 
@@ -373,7 +392,7 @@ function getDeviceFingerprint() {
       startResendTimer();
       showSuccess('Yeni kod gönderildi.');
     } catch (err) {
-      showError('❌ Kod gönderilemedi.');
+      showError('Kod gönderilemedi.');
     }
   }
 
@@ -385,13 +404,13 @@ function getDeviceFingerprint() {
     const code = otpValues.join('');
 
     if (code.length !== 6) {
-      showError('⚠️ Lütfen 6 haneli kodu giriniz!');
+      showError('Lütfen 6 haneli kodu giriniz.');
       return;
     }
 
     const pending = pendingAuth.current;
     if (!pending) {
-      showError('❌ Oturum bilgisi kayboldu, tekrar deneyin.');
+      showError('Oturum bilgisi kayboldu, tekrar deneyin.');
       return;
     }
 
@@ -411,7 +430,7 @@ function getDeviceFingerprint() {
       const data = await response.json();
 
       if (!data.success) {
-        showError('❌ ' + (data.error || 'Hatalı kod!'));
+        showError(data.error || 'Hatalı kod.');
         resetOtpInputs();
         otpRefs.current[0].current?.focus();
         return;
@@ -420,7 +439,7 @@ function getDeviceFingerprint() {
       login(data);
 
     } catch (err) {
-      showError('❌ Doğrulama hatası: ' + err.message);
+      showError('Doğrulama hatası: ' + err.message);
     }
   }
 
@@ -444,7 +463,10 @@ function getDeviceFingerprint() {
           {!otpVisible ? (
             <>
               <div className="login-form-group">
-                <label htmlFor="loginCompanyCode">🏢 Firma Erişim Kodu</label>
+                <label htmlFor="loginCompanyCode" className="ui-inline-icon">
+                  <Building2 size={15} aria-hidden="true" />
+                  <span>Firma Erişim Kodu</span>
+                </label>
                 <div className="login-input-wrapper">
                   <input
                     type={showPassword ? 'text' : 'password'}
@@ -455,18 +477,23 @@ function getDeviceFingerprint() {
                     onChange={e => setCompanyCode(e.target.value)}
                     onKeyPress={e => { if (e.key === 'Enter') document.getElementById('loginPhoneNumber')?.focus(); }}
                   />
-                  <span
+                  <button
+                    type="button"
                     className="login-eye-icon"
                     title="Göster/Gizle"
+                    aria-label="Firma erişim kodunu göster veya gizle"
                     onClick={() => setShowPassword(prev => !prev)}
                   >
-                    {showPassword ? '🙈' : '👁️'}
-                  </span>
+                    {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                  </button>
                 </div>
               </div>
 
               <div className="login-form-group">
-                <label htmlFor="loginPhoneNumber">📱 Kayıtlı Cep Telefonu Numarası</label>
+                <label htmlFor="loginPhoneNumber" className="ui-inline-icon">
+                  <Smartphone size={15} aria-hidden="true" />
+                  <span>Kayıtlı Cep Telefonu Numarası</span>
+                </label>
                 <input
                   type="tel"
                   id="loginPhoneNumber"
@@ -480,7 +507,7 @@ function getDeviceFingerprint() {
               </div>
 
               <Button variant="primary" className="w-full min-h-[52px]" onClick={handleSendCode}>
-                <span>🔓</span>
+                <LogIn size={17} aria-hidden="true" />
                 <span>Giriş Yap</span>
               </Button>
             </>

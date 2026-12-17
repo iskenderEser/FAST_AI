@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Lightbulb, Loader2, AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { Accordion } from '../ui/Accordion';
 import { Pill } from '../ui/Pill';
 import { Button } from '../ui/Button';
@@ -152,8 +153,9 @@ function BehaviorAnalysisCard({ behavior, suggestion }) {
         <span>Siz: <strong>{behavior.my} ({behavior.myLabel})</strong></span>
         <span>Karşı: <strong>{behavior.other} ({behavior.otherLabel})</strong></span>
       </div>
-      <div className="behavior-card__suggestion">
-        💡 {suggestion || 'Karşı tarafın stiline yaklaşmayı deneyin.'}
+      <div className="behavior-card__suggestion ui-inline-icon">
+        <Lightbulb size={13} aria-hidden="true" className="ui-icon-shrink" />
+        <span>{suggestion || 'Karşı tarafın stiline yaklaşmayı deneyin.'}</span>
       </div>
     </div>
   );
@@ -165,8 +167,9 @@ function BehaviorAnalysisCard({ behavior, suggestion }) {
 
 function LoadingState() {
   return (
-    <div className="kart1-loading">
-      ⏳ Yapay zeka analiz yapıyor...
+    <div className="kart1-loading ui-inline-icon ui-inline-icon--center">
+      <Loader2 size={14} className="ui-spin" aria-hidden="true" />
+      <span>Yapay zeka analiz yapıyor...</span>
     </div>
   );
 }
@@ -275,12 +278,18 @@ function ComfortZoneContent() {
       {results && !loading && (
         <div className="analysis-results">
           {results.error ? (
-            <div className="kart1-error">❌ Analiz yapılamadı, tekrar deneyin.</div>
+            <div className="kart1-error ui-inline-icon">
+              <AlertCircle size={14} aria-hidden="true" />
+              <span>Analiz yapılamadı, tekrar deneyin.</span>
+            </div>
           ) : (
             <>
               {results.similarities.length > 0 && (
                 <div className="analysis-block">
-                  <div className="analysis-block__title">✅ Uyumlu Davranışlarınız</div>
+                  <div className="analysis-block__title ui-inline-icon">
+                    <CheckCircle2 size={14} aria-hidden="true" />
+                    <span>Uyumlu Davranışlarınız</span>
+                  </div>
                   <div className="analysis-block__pills">
                     {results.similarities.map(s => (
                       <Pill key={s.name} variant="similarity">✓ {s.name}</Pill>
@@ -291,7 +300,10 @@ function ComfortZoneContent() {
 
               {results.differences.length > 0 && (
                 <div className="analysis-block">
-                  <div className="analysis-block__title">🔄 Esneyeceğiniz Davranışlar ve Öneriler</div>
+                  <div className="analysis-block__title ui-inline-icon">
+                    <RefreshCw size={14} aria-hidden="true" />
+                    <span>Esneyeceğiniz Davranışlar ve Öneriler</span>
+                  </div>
                   {results.differences.map(d => (
                     <BehaviorAnalysisCard
                       key={d.name}

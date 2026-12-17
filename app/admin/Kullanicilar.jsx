@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
+import { useToast } from '../components/ui/Toast';
 
 function Badge({ aktif }) {
   return (
@@ -23,6 +24,7 @@ function RolBadge({ rol }) {
 
 export default function Kullanicilar() {
   const { currentUser } = useAuth();
+  const { toast } = useToast();
   const isAdmin = currentUser?.rol === 'admin';
 
   const [firmalar, setFirmalar]         = useState([]);
@@ -80,15 +82,16 @@ export default function Kullanicilar() {
       });
       const data = await res.json();
       if (data.success) {
-        setMsg('✅ Kullanıcı eklendi.');
+        toast.success('Kullanıcı eklendi.');
+        setMsg('');
         setAdSoyad(''); setTelefon(''); setRol('kullanici');
         setModalOpen(false);
         loadKullanicilar(seciliFirma);
       } else {
-        setMsg('❌ ' + data.error);
+        setMsg(data.error || 'İşlem başarısız.');
       }
     } catch (e) {
-      setMsg('❌ Hata oluştu.');
+      setMsg('Hata oluştu.');
     }
     setSaving(false);
   }
@@ -136,35 +139,37 @@ export default function Kullanicilar() {
       {loading ? (
         <div className="admin-panel__loading">Yükleniyor...</div>
       ) : kullanicilar.length > 0 ? (
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>Ad Soyad</th>
-              <th>Tel (son 4)</th>
-              <th>Rol</th>
-              <th>Durum</th>
-              <th className="admin-table th--right">İşlem</th>
-            </tr>
-          </thead>
-          <tbody>
-            {kullanicilar.map(k => (
-              <tr key={k.id}>
-                <td className="admin-table td--bold">{k.ad_soyad}</td>
-                <td className="admin-table td--muted">****{k.telefon_son4}</td>
-                <td><RolBadge rol={k.rol} /></td>
-                <td><Badge aktif={k.aktif} /></td>
-                <td className="admin-table td--right">
-                  <button
-                    onClick={() => handleToggle(k.id, k.aktif)}
-                    className={`admin-toggle-btn ${k.aktif ? 'admin-toggle-btn--deactivate' : 'admin-toggle-btn--activate'}`}
-                  >
-                    {k.aktif ? 'Pasif Yap' : 'Aktif Yap'}
-                  </button>
-                </td>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Ad Soyad</th>
+                <th>Tel (son 4)</th>
+                <th>Rol</th>
+                <th>Durum</th>
+                <th className="admin-table th--right">İşlem</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {kullanicilar.map(k => (
+                <tr key={k.id}>
+                  <td className="admin-table td--bold">{k.ad_soyad}</td>
+                  <td className="admin-table td--muted">****{k.telefon_son4}</td>
+                  <td><RolBadge rol={k.rol} /></td>
+                  <td><Badge aktif={k.aktif} /></td>
+                  <td className="admin-table td--right">
+                    <button
+                      onClick={() => handleToggle(k.id, k.aktif)}
+                      className={`admin-toggle-btn ${k.aktif ? 'admin-toggle-btn--deactivate' : 'admin-toggle-btn--activate'}`}
+                    >
+                      {k.aktif ? 'Pasif Yap' : 'Aktif Yap'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : seciliFirma ? (
         <div className="admin-panel__loading">Bu firmaya ait kullanıcı yok.</div>
       ) : null}

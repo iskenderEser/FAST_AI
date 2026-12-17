@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { BarChart3, FileText } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { FastCPRProvider } from '../context/FastCPRContext';
 import { Button } from './ui/Button';
@@ -84,7 +85,11 @@ function Toolbar({ onToggleRaporlar, raporlarAcik }) {
         size="small"
         onClick={onToggleRaporlar}
       >
-        <span>📊</span>
+        {raporlarAcik ? (
+          <FileText size={15} aria-hidden="true" />
+        ) : (
+          <BarChart3 size={15} aria-hidden="true" />
+        )}
         <span>{raporlarAcik ? 'CPR Üret' : 'Raporlar'}</span>
       </Button>
     </div>

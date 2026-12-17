@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useAuth } from '../../../../context/AuthContext';
 import { useFastCPR } from '../../../../context/FastCPRContext';
+import { useToast } from '../../../ui/Toast';
 import { buildDocDefinition, sanitizeFilename, downloadPDF } from '../../../../utils/pdfUtils';
 import { STYLES, STYLE_LABELS } from '../constants';
 
@@ -15,6 +16,7 @@ const EMPTY_FEEDBACK_MAP = {
 
 export function useStyleCPR() {
   const { currentUser } = useAuth();
+  const { toast } = useToast();
   const {
     learningStyles,
     selectedUrun,
@@ -112,7 +114,7 @@ export function useStyleCPR() {
 
   const handleConvert = useCallback(async (styleId) => {
     if (!kartAcik) {
-      alert('⚠️ Önce ürün, hasta şikayeti ve öğrenme stili seçmelisiniz!');
+      toast.warning('Önce ürün, hasta şikayeti ve öğrenme stili seçmelisiniz.');
       return;
     }
 
@@ -161,6 +163,7 @@ export function useStyleCPR() {
       setTimeout(() => setBtnState(prev => ({ ...prev, [styleId]: 'idle' })), 2000);
     } catch (err) {
       console.error('Dönüşüm hatası:', err);
+      toast.error('CPR üretilirken bir hata oluştu.');
       setBtnState(prev => ({ ...prev, [styleId]: 'error' }));
       setTimeout(() => setBtnState(prev => ({ ...prev, [styleId]: 'idle' })), 3000);
     } finally {
@@ -182,16 +185,17 @@ export function useStyleCPR() {
     setCprTexts,
     setFeedbackIds,
     acFeedbackModali,
+    toast,
   ]);
 
   const handleSaveAndDownload = useCallback(async () => {
     if (!selectedUrun) {
-      alert('⚠️ Önce bir ürün seçiniz.');
+      toast.warning('Önce bir ürün seçiniz.');
       return;
     }
     const aktifStiller = learningStyles.filter(id => cprTexts[id] && cprTexts[id].trim() !== '');
     if (aktifStiller.length === 0) {
-      alert('⚠️ En az bir CPR üretilmelidir.');
+      toast.warning('En az bir CPR üretilmelidir.');
       return;
     }
 
@@ -246,16 +250,17 @@ export function useStyleCPR() {
           aktifStiller.forEach(id => { next[id] = null; });
           return next;
         });
-        alert('✅ PDF indirildi ve arşive eklendi!');
+        toast.success('PDF indirildi ve arşive eklendi.');
         cprUretildi.current = false;
         manuelDuzenlendi.current = {};
       }
     } catch (err) {
       console.error('PDF kaydedilemedi:', err);
+      toast.error('PDF arşive kaydedilemedi.');
     } finally {
       setSavingStyle(null);
     }
-  }, [selectedUrun, learningStyles, cprTexts, usageType, posology, selectedClaimText, currentUser, feedbackIds, setFeedbackIds]);
+  }, [selectedUrun, learningStyles, cprTexts, usageType, posology, selectedClaimText, currentUser, feedbackIds, setFeedbackIds, toast]);
 
   const toggleNeden = useCallback((key) => {
     setSeciliNedenler(prev => {

@@ -1,10 +1,10 @@
 // app/components/cards/Kart5StilCPR/constants.js
 
 export const STYLES = [
-  { id: 'activist',   title: 'Activist',          badgeIcon: '🔥', badgeText: 'Yeni, deneyimsel, hızlı' },
-  { id: 'reflector',  title: 'Reflector',         badgeIcon: '👁️', badgeText: 'Önce gözlem, sonra karar' },
-  { id: 'theorist',   title: 'Theorist',          badgeIcon: '📐', badgeText: 'Kılavuz, mekanizma, sebep-sonuç' },
-  { id: 'pragmatist', title: 'Pragmatist',        badgeIcon: '🛠️', badgeText: 'Pratik, uygulanabilir, "işe yarar mı?"' }
+  { id: 'activist',   title: 'Activist',   badgeText: 'Yeni, deneyimsel, hızlı' },
+  { id: 'reflector',  title: 'Reflector',  badgeText: 'Önce gözlem, sonra karar' },
+  { id: 'theorist',   title: 'Theorist',   badgeText: 'Kılavuz, mekanizma, sebep-sonuç' },
+  { id: 'pragmatist', title: 'Pragmatist', badgeText: 'Pratik, uygulanabilir, "işe yarar mı?"' }
 ];
 
 export const NEDENLER = [

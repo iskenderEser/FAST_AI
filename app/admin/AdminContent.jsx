@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Building2, Users, Pill, BarChart3 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import Firmalar from './Firmalar';
@@ -15,10 +16,10 @@ export default function AdminContent() {
   const [activeTab, setActiveTab] = useState(isAdmin ? 'firmalar' : 'kullanicilar');
 
   const TABS = [
-    ...(isAdmin ? [{ id: 'firmalar', label: '🏢 Firmalar' }] : []),
-    { id: 'kullanicilar', label: '👥 Kullanıcılar' },
-    { id: 'urunler',      label: '💊 Ürünler' },
-    { id: 'raporlar',     label: '📊 Raporlar' },
+    ...(isAdmin ? [{ id: 'firmalar', label: 'Firmalar', Icon: Building2 }] : []),
+    { id: 'kullanicilar', label: 'Kullanıcılar', Icon: Users },
+    { id: 'urunler',      label: 'Ürünler',      Icon: Pill },
+    { id: 'raporlar',     label: 'Raporlar',     Icon: BarChart3 },
   ];
 
   const baslik = isAdmin ? 'Admin Paneli' : 'Yönetici Paneli';
@@ -38,13 +39,14 @@ export default function AdminContent() {
       </div>
 
       <div className="admin-tabs">
-        {TABS.map(tab => (
+        {TABS.map(({ id, label, Icon }) => (
           <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`admin-tab${activeTab === tab.id ? ' admin-tab--active' : ''}`}
+            key={id}
+            onClick={() => setActiveTab(id)}
+            className={`admin-tab${activeTab === id ? ' admin-tab--active' : ''}`}
           >
-            {tab.label}
+            <Icon size={15} aria-hidden="true" />
+            <span>{label}</span>
           </button>
         ))}
       </div>

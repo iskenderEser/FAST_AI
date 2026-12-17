@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
+import { useToast } from '../components/ui/Toast';
 
 function Badge({ aktif }) {
   return (
@@ -13,6 +14,7 @@ function Badge({ aktif }) {
 }
 
 export default function Firmalar() {
+  const { toast } = useToast();
   const [firmalar, setFirmalar]   = useState([]);
   const [loading, setLoading]     = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -28,7 +30,7 @@ export default function Firmalar() {
       const data = await res.json();
       if (data.success) setFirmalar(data.data);
     } catch (e) {
-      setMsg('❌ Yüklenemedi');
+      toast.error('Firmalar yüklenemedi.');
     }
     setLoading(false);
   }
@@ -46,16 +48,17 @@ export default function Firmalar() {
       });
       const data = await res.json();
       if (data.success) {
-        setMsg('✅ Firma eklendi.');
+        toast.success('Firma eklendi.');
+        setMsg('');
         setFirmaKodu('');
         setFirmaAdi('');
         setModalOpen(false);
         loadFirmalar();
       } else {
-        setMsg('❌ ' + data.error);
+        setMsg(data.error || 'İşlem başarısız.');
       }
     } catch (e) {
-      setMsg('❌ Hata oluştu.');
+      setMsg('Hata oluştu.');
     }
     setSaving(false);
   }
@@ -85,33 +88,35 @@ export default function Firmalar() {
       {loading ? (
         <div className="admin-panel__loading">Yükleniyor...</div>
       ) : (
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>Firma Kodu</th>
-              <th>Firma Adı</th>
-              <th>Durum</th>
-              <th className="admin-table th--right">İşlem</th>
-            </tr>
-          </thead>
-          <tbody>
-            {firmalar.map(f => (
-              <tr key={f.id}>
-                <td className="admin-table td--bold">{f.firma_kodu}</td>
-                <td>{f.firma_adi}</td>
-                <td><Badge aktif={f.aktif} /></td>
-                <td className="admin-table td--right">
-                  <button
-                    onClick={() => handleToggle(f.id, f.aktif)}
-                    className={`admin-toggle-btn ${f.aktif ? 'admin-toggle-btn--deactivate' : 'admin-toggle-btn--activate'}`}
-                  >
-                    {f.aktif ? 'Pasif Yap' : 'Aktif Yap'}
-                  </button>
-                </td>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Firma Kodu</th>
+                <th>Firma Adı</th>
+                <th>Durum</th>
+                <th className="admin-table th--right">İşlem</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {firmalar.map(f => (
+                <tr key={f.id}>
+                  <td className="admin-table td--bold">{f.firma_kodu}</td>
+                  <td>{f.firma_adi}</td>
+                  <td><Badge aktif={f.aktif} /></td>
+                  <td className="admin-table td--right">
+                    <button
+                      onClick={() => handleToggle(f.id, f.aktif)}
+                      className={`admin-toggle-btn ${f.aktif ? 'admin-toggle-btn--deactivate' : 'admin-toggle-btn--activate'}`}
+                    >
+                      {f.aktif ? 'Pasif Yap' : 'Aktif Yap'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <Modal

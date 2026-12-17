@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const FILTRELER = [
@@ -282,7 +283,12 @@ function RaporIcerik({ rol, filtre, setFiltre, data, loading }) {
         ))}
       </div>
 
-      {loading && <div className="rapor-loading">⏳ Yükleniyor...</div>}
+      {loading && (
+        <div className="rapor-loading ui-inline-icon ui-inline-icon--center">
+          <Loader2 size={16} className="ui-spin" aria-hidden="true" />
+          <span>Yükleniyor...</span>
+        </div>
+      )}
 
       {!loading && data && (
         <>
@@ -312,67 +318,73 @@ function RaporIcerik({ rol, filtre, setFiltre, data, loading }) {
           {rol === 'admin' && (
             <div className="rapor-card">
               <div className="rapor-card__title">Firma bazlı özet</div>
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    {['Firma', 'Mümessil', 'Üretilen', 'Arşivlenen', 'Oran'].map(h => <th key={h}>{h}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data.firma || []).map((r, i) => (
-                    <tr key={i}>
-                      <td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td>
-                      <td><RaporBadge badge={r[5]} label={r[4]} /></td>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      {['Firma', 'Mümessil', 'Üretilen', 'Arşivlenen', 'Oran'].map(h => <th key={h}>{h}</th>)}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(data.firma || []).map((r, i) => (
+                      <tr key={i}>
+                        <td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td>
+                        <td><RaporBadge badge={r[5]} label={r[4]} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
           {rol === 'admin' && (
             <div className="rapor-card">
               <div className="rapor-card__title">Tüm mümessiller</div>
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    {['Ad soyad', 'Firma', 'Üretilen', 'Arşivlenen', 'Oran', 'Son aktivite'].map(h => <th key={h}>{h}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data.mumessil || []).map((r, i) => (
-                    <tr key={i}>
-                      <td>{r[0]}</td>
-                      <td className="admin-table td--muted">{r[1]}</td>
-                      <td>{r[2]}</td><td>{r[3]}</td>
-                      <td><RaporBadge badge={r[5]} label={r[4]} /></td>
-                      <td className="admin-table td--muted">{r[6]}</td>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      {['Ad soyad', 'Firma', 'Üretilen', 'Arşivlenen', 'Oran', 'Son aktivite'].map(h => <th key={h}>{h}</th>)}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(data.mumessil || []).map((r, i) => (
+                      <tr key={i}>
+                        <td>{r[0]}</td>
+                        <td className="admin-table td--muted">{r[1]}</td>
+                        <td>{r[2]}</td><td>{r[3]}</td>
+                        <td><RaporBadge badge={r[5]} label={r[4]} /></td>
+                        <td className="admin-table td--muted">{r[6]}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
           {rol === 'yonetici' && (
             <div className="rapor-card">
               <div className="rapor-card__title">Mümessil aktivitesi</div>
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    {['Ad soyad', 'Üretilen', 'Arşivlenen', 'Oran', 'Son aktivite'].map(h => <th key={h}>{h}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data.tablo || []).map((r, i) => (
-                    <tr key={i}>
-                      <td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td>
-                      <td><RaporBadge badge={r[4]} label={r[3]} /></td>
-                      <td className="admin-table td--muted">{r[5]}</td>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      {['Ad soyad', 'Üretilen', 'Arşivlenen', 'Oran', 'Son aktivite'].map(h => <th key={h}>{h}</th>)}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(data.tablo || []).map((r, i) => (
+                      <tr key={i}>
+                        <td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td>
+                        <td><RaporBadge badge={r[4]} label={r[3]} /></td>
+                        <td className="admin-table td--muted">{r[5]}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 

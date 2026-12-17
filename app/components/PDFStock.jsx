@@ -1,10 +1,21 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef, memo } from 'react';
+import {
+  Archive,
+  Calendar,
+  Pill,
+  Download,
+  Loader2,
+  AlertTriangle,
+  FileText,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { Modal } from './ui/Modal'; // import { Modal } from '@/components/ui/Modal';
-import { Button } from './ui/Button'; // import { Button } from '@/components/ui/Button';
-import { Card, CardHeader, CardTitle, CardContent, CardActions } from './ui/Card'; // import { Card, CardHeader, CardTitle, CardContent, CardActions } from '@/components/ui/Card';
+import { Modal } from './ui/Modal';
+import { Button } from './ui/Button';
+import { Card, CardHeader, CardTitle, CardContent, CardActions } from './ui/Card';
+import { useToast } from './ui/Toast';
 import { buildDocDefinition, sanitizeFilename, downloadPDF } from '../utils/pdfUtils';
 
 // ============================================
@@ -27,18 +38,17 @@ function formatDate(dateStr) {
 // REUSABLE STATE CONTAINER COMPONENT
 // ============================================
 
-function StateContainer({ 
-  icon, 
-  title, 
-  description, 
-  variant = 'default', // 'default' | 'loading' | 'error' | 'empty'
-  onRetry 
+function StateContainer({
+  icon,
+  title,
+  description,
+  variant = 'default',
+  onRetry
 }) {
-  const getIcon = () => {
-    if (variant === 'loading') return '⏳';
-    if (variant === 'error') return '⚠️';
-    if (variant === 'empty') return '📄';
-    return icon || '📦';
+  const renderIcon = () => {
+    if (variant === 'error') return <AlertTriangle size={40} aria-hidden="true" />;
+    if (variant === 'empty') return <FileText size={40} aria-hidden="true" />;
+    return icon || <Archive size={40} aria-hidden="true" />;
   };
 
   const getTitle = () => {
@@ -62,7 +72,7 @@ function StateContainer({
           {variant === 'loading' ? (
             <div className="loading-spinner" />
           ) : (
-            <div className="state-icon">{getIcon()}</div>
+            <div className="state-icon">{renderIcon()}</div>
           )}
           <div className={`state-title ${variant === 'error' ? 'error-state-title' : ''}`}>
             {getTitle()}
@@ -83,21 +93,28 @@ function StateContainer({
 // PDF CARD COMPONENT (Memoized)
 // ============================================
 
-const PDFCard = memo(function PDFCard({ pdf, onDelete, onDownload, isDownloading }) {
+const PDFCard = memo(function PDFCard({ pdf, onDeleteRequest, onDownload, isDownloading }) {
   return (
     <Card variant="pdf" hoverable={true} className="relative">
       <button
         type="button"
         className="pdf-card-delete"
-        onClick={() => onDelete(pdf.id)}
+        onClick={() => onDeleteRequest(pdf.id)}
         title="Sil"
+        aria-label="Kaydı sil"
       >
-        ×
+        <X size={15} aria-hidden="true" />
       </button>
       <CardHeader>
         <div>
-          <CardTitle>📅 {formatDate(pdf.created_at)}</CardTitle>
-          <div className="pdf-card-product">🎯 {pdf.urun || 'Ürün belirtilmemiş'}</div>
+          <CardTitle className="ui-inline-icon">
+            <Calendar size={14} aria-hidden="true" />
+            <span>{formatDate(pdf.created_at)}</span>
+          </CardTitle>
+          <div className="pdf-card-product ui-inline-icon">
+            <Pill size={13} aria-hidden="true" />
+            <span>{pdf.urun || 'Ürün belirtilmemiş'}</span>
+          </div>
         </div>
       </CardHeader>
       <CardContent>
@@ -123,12 +140,12 @@ const PDFCard = memo(function PDFCard({ pdf, onDelete, onDownload, isDownloading
         >
           {isDownloading ? (
             <>
-              <span>⏳</span>
+              <Loader2 size={13} className="ui-spin" aria-hidden="true" />
               <span>Hazırlanıyor...</span>
             </>
           ) : (
             <>
-              <span>⬇️</span>
+              <Download size={14} aria-hidden="true" />
               <span>PDF İndir</span>
             </>
           )}
@@ -146,15 +163,16 @@ PDFCard.displayName = 'PDFCard';
 
 export default function PDFStock() {
   const { currentUser } = useAuth();
+  const { toast } = useToast();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [arsivList, setArsivList] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const [isDataLoaded, setIsDataLoaded] = useState(false);
-  
-  // Race condition prevention
+
   const requestIdRef = useRef(0);
   const abortControllerRef = useRef(null);
 
@@ -162,34 +180,31 @@ export default function PDFStock() {
 
   const loadPDFList = useCallback(async (force = false) => {
     if (!currentUser?.kullanici_id) return;
-    
     if (isDataLoaded && !force) return;
-    
-    // Cancel previous request
+
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
-    
+
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
-    
+
     const currentRequestId = ++requestIdRef.current;
-    
+
     setLoading(true);
     setError(null);
-    
+
     try {
       const res = await fetch(
         `/api/pdf/list?kullanici_id=${currentUser.kullanici_id}`,
         { signal: abortController.signal }
       );
-      
-      // Ignore if this is not the latest request
+
       if (currentRequestId !== requestIdRef.current) return;
-      
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Liste alınamadı');
-      
+
       setArsivList(data.data || []);
       setIsDataLoaded(true);
     } catch (err) {
@@ -206,29 +221,26 @@ export default function PDFStock() {
     }
   }, [currentUser, isDataLoaded]);
 
-  const deletePDF = useCallback(async (id) => {
-    if (!confirm('Bu kaydı silmek istediğinize emin misiniz?')) return;
-    if (!currentUser?.kullanici_id) return;
+  const confirmDeletePDF = useCallback(async () => {
+    const id = pendingDeleteId;
+    setPendingDeleteId(null);
+    if (!id || !currentUser?.kullanici_id) return;
 
-    // Local backup (no state)
     const currentList = [...arsivList];
-    
-    // Optimistic update
     setArsivList(prev => prev.filter(item => item.id !== id));
 
     try {
-      const res = await fetch(`/api/pdf/delete?id=${id}&kullanici_id=${currentUser.kullanici_id}`, { 
-        method: 'DELETE' 
+      const res = await fetch(`/api/pdf/delete?id=${id}&kullanici_id=${currentUser.kullanici_id}`, {
+        method: 'DELETE'
       });
       if (!res.ok) throw new Error('Silme işlemi başarısız');
+      toast.success('Kayıt arşivden silindi.');
     } catch (err) {
       console.error('PDF silinemedi:', err);
-      // Rollback using local backup
       setArsivList(currentList);
-      setError(err.message);
-      setTimeout(() => setError(null), 3000);
+      toast.error(err.message || 'Kayıt silinemedi.');
     }
-  }, [currentUser, arsivList]);
+  }, [pendingDeleteId, currentUser, arsivList, toast]);
 
   const handleDownload = useCallback(async (pdf) => {
     setDownloadingId(pdf.id);
@@ -238,12 +250,11 @@ export default function PDFStock() {
       await downloadPDF(docDef, fileName);
     } catch (err) {
       console.error('PDF indirilemedi:', err);
-      setError('PDF indirilemedi');
-      setTimeout(() => setError(null), 3000);
+      toast.error('PDF indirilemedi.');
     } finally {
       setDownloadingId(null);
     }
-  }, []);
+  }, [toast]);
 
   const openModal = useCallback(() => {
     setModalOpen(true);
@@ -252,8 +263,8 @@ export default function PDFStock() {
 
   const closeModal = useCallback(() => {
     setModalOpen(false);
+    setPendingDeleteId(null);
     setError(null);
-    // Cancel any pending request on close
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
@@ -268,7 +279,6 @@ export default function PDFStock() {
   useEffect(() => {
     if (!modalOpen) {
       setIsDataLoaded(false);
-      // Cancel pending requests when modal closes
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
         abortControllerRef.current = null;
@@ -284,7 +294,7 @@ export default function PDFStock() {
           className="pdf-stock-badge"
           onClick={openModal}
         >
-          <span>📦</span>
+          <Archive size={15} aria-hidden="true" />
           <span>CPR Arşivi</span>
           {arsivCount > 0 && (
             <span className="pdf-count">{arsivCount}</span>
@@ -295,7 +305,12 @@ export default function PDFStock() {
       <Modal
         isOpen={modalOpen}
         onClose={closeModal}
-        title="📦 CPR Arşivi"
+        title={
+          <span className="ui-inline-icon">
+            <Archive size={18} aria-hidden="true" />
+            <span>CPR Arşivi</span>
+          </span>
+        }
         size="large"
       >
         <div className="modal-content-wrapper">
@@ -310,12 +325,29 @@ export default function PDFStock() {
               <PDFCard
                 key={pdf.id}
                 pdf={pdf}
-                onDelete={deletePDF}
+                onDeleteRequest={setPendingDeleteId}
                 onDownload={handleDownload}
                 isDownloading={downloadingId === pdf.id}
               />
             ))
           )}
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={!!pendingDeleteId}
+        onClose={() => setPendingDeleteId(null)}
+        title="Kaydı Sil"
+        size="small"
+      >
+        <p className="ui-confirm-text">Bu arşiv kaydını silmek istediğinize emin misiniz?</p>
+        <div className="admin-form__actions">
+          <Button variant="ghost" size="small" onClick={() => setPendingDeleteId(null)}>
+            İptal
+          </Button>
+          <Button variant="primary" size="small" onClick={confirmDeletePDF}>
+            Sil
+          </Button>
         </div>
       </Modal>
     </>

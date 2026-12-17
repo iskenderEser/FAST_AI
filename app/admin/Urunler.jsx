@@ -1,13 +1,16 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { Sparkles, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
+import { useToast } from '../components/ui/Toast';
 
 export default function Urunler() {
   const { currentUser } = useAuth();
+  const { toast } = useToast();
   const isAdmin = currentUser?.rol === 'admin';
 
   const [urunler, setUrunler]               = useState([]);
@@ -72,8 +75,8 @@ export default function Urunler() {
   }
 
   async function handleAtcOner() {
-    if (!urunAdi.trim()) return setAtcOneri('⚠️ Önce ürün adını girin.');
-    if (!ozellikler.trim()) return setAtcOneri('⚠️ Önce ürün özelliklerini girin.');
+    if (!urunAdi.trim()) return setAtcOneri('Önce ürün adını girin.');
+    if (!ozellikler.trim()) return setAtcOneri('Önce ürün özelliklerini girin.');
     setAtcYukleniyor(true);
     setAtcOneri('');
     try {
@@ -87,18 +90,18 @@ export default function Urunler() {
         setAtcOneri(data.oneri);
         if (data.atc_kodu) setAtcKodu(data.atc_kodu);
       } else {
-        setAtcOneri('❌ Öneri alınamadı.');
+        setAtcOneri('Öneri alınamadı.');
       }
     } catch (e) {
-      setAtcOneri('❌ Hata oluştu.');
+      setAtcOneri('Hata oluştu.');
     }
     setAtcYukleniyor(false);
   }
 
   async function handleKaydet() {
     const firmaId = isAdmin ? seciliFirmaId : currentUser?.firma_id;
-    if (!firmaId) return setMsg('⚠️ Firma seçiniz.');
-    if (!urunAdi.trim() || !atcKodu) return setMsg('⚠️ Ürün adı ve ATC kodu zorunlu.');
+    if (!firmaId) return setMsg('Firma seçiniz.');
+    if (!urunAdi.trim() || !atcKodu) return setMsg('Ürün adı ve ATC kodu zorunlu.');
     setSaving(true);
     try {
       const body = {
@@ -117,15 +120,15 @@ export default function Urunler() {
       const res  = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = await res.json();
       if (data.success) {
-        setMsg('✅ Ürün kaydedildi.');
+        toast.success(editUrun ? 'Ürün güncellendi.' : 'Ürün kaydedildi.');
         setModalOpen(false);
         resetForm();
         loadUrunler();
       } else {
-        setMsg('❌ ' + data.error);
+        setMsg(data.error || 'İşlem başarısız.');
       }
     } catch (e) {
-      setMsg('❌ Hata oluştu.');
+      setMsg('Hata oluştu.');
     }
     setSaving(false);
   }
@@ -154,7 +157,7 @@ export default function Urunler() {
         setModalOpen(true);
       }
     } catch (e) {
-      setMsg('❌ Ürün detayı yüklenemedi.');
+      toast.error('Ürün detayı yüklenemedi.');
     }
   }
 
@@ -205,28 +208,30 @@ export default function Urunler() {
       {loading ? (
         <div className="admin-panel__loading">Yükleniyor...</div>
       ) : (
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>Ürün Adı</th>
-              <th>ATC Kodu</th>
-              <th>Kullanım</th>
-              <th className="admin-table th--right">İşlem</th>
-            </tr>
-          </thead>
-          <tbody>
-            {urunler.map(u => (
-              <tr key={u.id}>
-                <td className="admin-table td--bold">{u.urun_adi}</td>
-                <td><span className="admin-badge admin-badge--atc">{u.atc_kodu}</span></td>
-                <td className="admin-table td--muted">{u.kullanim_sekli || '—'}</td>
-                <td className="admin-table td--right">
-                  <Button variant="ghost" size="small" onClick={() => handleDuzenle(u)}>Düzenle</Button>
-                </td>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Ürün Adı</th>
+                <th>ATC Kodu</th>
+                <th>Farmasötik Form</th>
+                <th className="admin-table th--right">İşlem</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {urunler.map(u => (
+                <tr key={u.id}>
+                  <td className="admin-table td--bold">{u.urun_adi}</td>
+                  <td><span className="admin-badge admin-badge--atc">{u.atc_kodu}</span></td>
+                  <td className="admin-table td--muted">{u.kullanim_sekli || '—'}</td>
+                  <td className="admin-table td--right">
+                    <Button variant="ghost" size="small" onClick={() => handleDuzenle(u)}>Düzenle</Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <Modal
@@ -279,7 +284,14 @@ export default function Urunler() {
               />
             </div>
             <Button variant="ghost" size="small" onClick={handleAtcOner} disabled={atcYukleniyor}>
-              {atcYukleniyor ? '⏳' : '🤖 AI Öner'}
+              {atcYukleniyor ? (
+                <Loader2 size={14} className="ui-spin" aria-hidden="true" />
+              ) : (
+                <>
+                  <Sparkles size={14} aria-hidden="true" />
+                  <span>AI Öner</span>
+                </>
+              )}
             </Button>
           </div>
           {atcOneri && <div className="admin-atc-oneri">{atcOneri}</div>}

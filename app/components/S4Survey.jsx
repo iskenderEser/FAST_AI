@@ -1,8 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { AlertTriangle, ClipboardList, Loader2 } from 'lucide-react';
 import { Accordion } from './ui/Accordion';
 import { Button } from './ui/Button';
+import { useToast } from './ui/Toast';
 
 const S4_STORAGE_KEY = 'fast_s4_selections';
 const S4_RESULT_KEY  = 'fast_s4_result';
@@ -25,6 +27,7 @@ const GROUP_LABELS = {
 const GROUP_KEYS = ['T', 'A', 'C', 'E'];
 
 export default function S4Survey({ onStyleCalculated }) {
+  const { toast } = useToast();
   const [questions, setQuestions]     = useState({ T: [], A: [], C: [], E: [] });
   const [loading, setLoading]         = useState(true);
   const [selections, setSelections]   = useState({});
@@ -116,7 +119,7 @@ export default function S4Survey({ onStyleCalculated }) {
     const totalCE = c.C + c.E;
 
     if (totalTA === 0 || totalCE === 0) {
-      alert('⚠️ Lütfen her iki eksenden de (T/A ve C/E) en az birer ifade işaretleyiniz.');
+      toast.warning('Lütfen her iki eksenden de (T/A ve C/E) en az birer ifade işaretleyiniz.');
       return;
     }
 
@@ -148,13 +151,23 @@ export default function S4Survey({ onStyleCalculated }) {
   // RENDER
   // ============================================
   if (loading) {
-    return <div className="s4-loading-state">⏳ S4 soruları yükleniyor...</div>;
+    return (
+      <div className="s4-loading-state ui-inline-icon">
+        <Loader2 size={15} className="ui-spin" aria-hidden="true" />
+        <span>S4 soruları yükleniyor...</span>
+      </div>
+    );
   }
 
   return (
     <div className="s4-test-wrapper">
       <Accordion
-        title="📋 FAST S4 Survey"
+        title={
+          <span className="ui-inline-icon">
+            <ClipboardList size={16} aria-hidden="true" />
+            <span>FAST S4 Survey</span>
+          </span>
+        }
         variant="s4"
         defaultOpen={true}
         counterBadge={`T: ${counts.T}/15 | A: ${counts.A}/15 | C: ${counts.C}/15 | E: ${counts.E}/15`}
@@ -165,7 +178,10 @@ export default function S4Survey({ onStyleCalculated }) {
           </p>
 
           {limitMsg && (
-            <div className="s4-limit-message">⚠️ {limitMsg}</div>
+            <div className="s4-limit-message ui-inline-icon">
+              <AlertTriangle size={15} aria-hidden="true" />
+              <span>{limitMsg}</span>
+            </div>
           )}
 
           {result ? (
