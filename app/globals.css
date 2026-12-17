@@ -29,9 +29,32 @@
 }
 
 .admin-header__logo {
-  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-lg);
   font-weight: 600;
   color: var(--color-danger);
+}
+
+.admin-header__panel-title {
+  font-size: var(--font-base);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.brand-logo {
+  display: block;
+  width: auto;
+  object-fit: contain;
+}
+
+.brand-logo--header {
+  height: 24px;
+}
+
+.brand-logo--login {
+  height: 30px;
 }
 
 .admin-header__subtitle {
@@ -890,7 +913,9 @@ body {
 }
 
 .logo {
-  font-size: 18px;
+  display: flex;
+  align-items: center;
+  font-size: var(--font-lg);
   font-weight: 600;
   color: var(--color-danger);
 }

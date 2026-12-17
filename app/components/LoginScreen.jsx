@@ -432,7 +432,9 @@ function getDeviceFingerprint() {
     <div id="loginScreen" className="min-h-screen flex items-center justify-center">
       <div className="login-container w-full max-w-md mx-auto px-4 sm:px-6">
         <div className="login-header">
-          <h1 className="font-bold">🔐 FAST AI</h1>
+          <h1 className="font-bold">
+            <img src="/fast_logo.svg" alt="FAST AI" className="brand-logo brand-logo--login" />
+          </h1>
           {showPWABanner && <PWABanner />}
         </div>
 

@@ -26,8 +26,8 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
   },
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: "/fast_favicon.svg",
+    apple: "/fast_favicon.svg",
   },
 };
 

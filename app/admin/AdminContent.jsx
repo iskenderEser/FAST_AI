@@ -28,7 +28,10 @@ export default function AdminContent() {
 
       <div className="admin-header">
         <div>
-          <div className="admin-header__logo">🧠 FAST AI — {baslik}</div>
+          <div className="admin-header__logo">
+            <img src="/fast_logo.svg" alt="FAST AI" className="brand-logo brand-logo--header" />
+            <span className="admin-header__panel-title">— {baslik}</span>
+          </div>
           <div className="admin-header__subtitle">{currentUser?.ad_soyad || currentUser?.rol}</div>
         </div>
         <Button variant="ghost" size="small" onClick={logout}>Çıkış</Button>

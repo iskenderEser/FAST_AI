@@ -45,7 +45,9 @@ function Header({ initials, userName, firmName, onProfileToggle, onLogout, profi
   return (
     <div className="main-header">
       <div>
-        <div className="logo">🧠 FAST AI</div>
+        <div className="logo">
+          <img src="/fast_logo.svg" alt="FAST AI" className="brand-logo brand-logo--header" />
+        </div>
         <div className="logo-subtitle">Tanıtımın Verimliliğini Destekler</div>
       </div>
       <div className="header-actions">
