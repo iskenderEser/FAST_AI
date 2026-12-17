@@ -68,8 +68,8 @@
 
 ## 3. Tasarım Kararı Sonrası Uygulanacak Gelişim Alanları
 
-- [ ] **Rakip ve ürün doz bilgilerinin yapay zekâ kullanım sınırının netleştirilmesi:** Yapay zekânın kendi bilgisinden rakip doz/mg karşılaştırması eklemesinin korunup korunmayacağının veya yalnızca girilen onaylı ürün bilgileriyle sınırlandırılıp sınırlandırılmayacağının kararlaştırılıp uygulanması.
-  - **Yapılan işlem:** AI üretim yapıyor. Açık kaynak farmakoloji sitesi bulunması lazım.
+- [x] ✅ **Rakip ve ürün doz bilgilerinin yapay zekâ kullanım sınırının netleştirilmesi:** Yapay zekânın kendi bilgisinden rakip doz/mg karşılaştırması eklemesinin korunup korunmayacağının veya yalnızca girilen onaylı ürün bilgileriyle sınırlandırılıp sınırlandırılmayacağının kararlaştırılıp uygulanması.
+  - **Yapılan işlem:** `lib/openFdaClient.js` servisi oluşturularak `/api/cpr/convert` akışına bağlandı; girilen Türkçe etken madde (INN çevirisiyle) ve seçili HL7 farmasötik forma ait somut pozoloji verisi `openFDA`'da bulunduğunda yapay zekânın bu resmî referansa bağlı kalması sağlandı. `openFDA`'da ilgili form bulunamadığında, somut doz metni çıkmadığında veya servis zaman aşımına uğradığında akış kesilmeyerek yapay zekânın serbest üretim yapması korundu.
 
 - [x] ✅ **Raporlarda bugünkü çalışmaların gösterim kuralı:** Günlük, haftalık ve aylık raporların bir önceki gün sonunda mı biteceği yoksa aynı gün yapılan üretimleri anlık olarak kapsayıp kapsamayacağının kararlaştırılıp uygulanması.
   - **Yapılan işlem:** Günlük ve periyodik raporların anlık değil, tamamlanmış önceki gün/dönem esasına göre çalışması kuralı doğrulandı; mevcut yapı bu kuralla uyumlu olduğundan kod değişikliği yapılmadı.

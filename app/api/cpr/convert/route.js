@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { generateText } from '@/lib/aiClient'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
-import { buildRakipBilgisi } from '@/lib/farmasotikFormlar'
+import { resolveRakipBilgisiWithOpenFda } from '@/lib/openFdaClient'
 
 export async function POST(request) {
   try {
@@ -68,8 +68,8 @@ export async function POST(request) {
 
     const ozelliklerStr = Array.isArray(ozellikler) ? ozellikler.join(', ') : (ozellikler || '')
 
-    // Rakip bilgisi — ad, etken madde ve farmasötik form
-    const rakipBilgisi = buildRakipBilgisi({ rakip, rakip_etken, rakip_form })
+    // Rakip bilgisi — ad, etken madde ve seçili farmasötik forma göre openFDA doğrulaması (eşleşme yoksa AI serbest mod)
+    const { rakipBilgisi } = await resolveRakipBilgisiWithOpenFda({ rakip, rakip_etken, rakip_form })
 
     const sablonDegiskenleri = {
       urun,
