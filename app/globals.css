@@ -2885,29 +2885,75 @@ body {
 
 .ui-combo__trigger {
   height: var(--control-height);
+  padding: 0 var(--control-padding-x);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
   text-align: left;
-  cursor: pointer;
+  cursor: text;
 }
 
+.ui-combo__trigger:focus-within,
 .ui-combo__trigger--open {
   border-color: var(--accent);
   box-shadow: var(--shadow-focus);
 }
 
-.ui-combo__trigger--placeholder {
-  color: var(--text-label);
+.ui-combo__trigger--disabled {
+  background: var(--surface-page);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.ui-combo__input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
 }
 
 .ui-combo__value {
-  flex: 1;
-  min-width: 0;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text-strong);
+  font-size: var(--font-md);
+  pointer-events: none;
+}
+
+.ui-combo__input {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: var(--sans);
+  font-size: var(--font-md);
+  color: var(--text-strong);
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.ui-combo__input::placeholder {
+  color: var(--text-label);
+  opacity: 1;
+}
+
+.ui-combo__input--readonly {
+  cursor: pointer;
+  caret-color: transparent;
+}
+
+.ui-combo__input:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
 }
 
 .ui-combo__icons {
@@ -2923,6 +2969,9 @@ body {
   justify-content: center;
   width: 18px;
   height: 18px;
+  padding: 0;
+  border: none;
+  background: transparent;
   border-radius: var(--radius-full);
   font-size: 14px;
   line-height: 1;
@@ -2934,6 +2983,22 @@ body {
 .ui-combo__clear:hover {
   background: var(--border-subtle);
   color: var(--text-strong);
+}
+
+.ui-combo__chevron-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ui-combo__chevron-btn:disabled {
+  cursor: not-allowed;
 }
 
 .ui-combo__chevron {
@@ -2955,50 +3020,6 @@ body {
   box-shadow: var(--shadow-md);
   overflow: hidden;
   font-family: var(--sans);
-}
-
-.ui-combo__search-wrap {
-  position: relative;
-  padding: 6px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface-page);
-}
-
-.ui-combo__search {
-  width: 100%;
-  height: 30px;
-  padding: 4px 26px 4px 8px;
-  border: 1px solid var(--border-input);
-  border-radius: var(--radius-control);
-  background: var(--bg);
-  font-family: var(--sans);
-  font-size: var(--font-sm);
-  color: var(--text-strong);
-  outline: none;
-  box-sizing: border-box;
-}
-
-.ui-combo__search:focus {
-  border-color: var(--accent);
-  box-shadow: var(--shadow-focus);
-}
-
-.ui-combo__search-clear {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 2px 4px;
-}
-
-.ui-combo__search-clear:hover {
-  color: var(--text-strong);
 }
 
 .ui-combo__list {

@@ -35,8 +35,8 @@ export function SearchableSelect({
   const [menuStyle, setMenuStyle] = useState(null);
 
   const triggerRef = useRef(null);
+  const inputRef = useRef(null);
   const menuRef = useRef(null);
-  const searchInputRef = useRef(null);
   const optionRefs = useRef([]);
 
   const currentVal = value !== undefined && value !== null ? String(value) : '';
@@ -70,7 +70,7 @@ export function SearchableSelect({
     const spaceAbove = rect.top - margin;
     const openUpward = spaceBelow < 240 && spaceAbove > spaceBelow;
     const availableHeight = openUpward ? spaceAbove - gap : spaceBelow - gap;
-    const maxListHeight = Math.max(120, Math.min(260, availableHeight - (searchable ? 46 : 8)));
+    const maxListHeight = Math.max(120, Math.min(260, availableHeight - 8));
 
     const width = Math.min(Math.max(rect.width, 200), viewportWidth - margin * 2);
     let left = rect.left;
@@ -95,14 +95,14 @@ export function SearchableSelect({
         maxListHeight: `${maxListHeight}px`,
       });
     }
-  }, [searchable]);
+  }, []);
 
   const closeMenu = useCallback((returnFocus = false) => {
     setOpen(false);
     setQuery('');
     setActiveIndex(-1);
     if (returnFocus) {
-      triggerRef.current?.focus();
+      inputRef.current?.focus();
     }
   }, []);
 
@@ -125,24 +125,41 @@ export function SearchableSelect({
 
   const handleClear = useCallback(
     (e) => {
+      e.preventDefault();
       e.stopPropagation();
       if (disabled) return;
+      if (open && searchable && query) {
+        setQuery('');
+        setActiveIndex(0);
+        inputRef.current?.focus();
+        return;
+      }
       onChange?.('');
       setQuery('');
-      triggerRef.current?.focus();
+      inputRef.current?.focus();
     },
-    [disabled, onChange]
+    [disabled, open, searchable, query, onChange]
+  );
+
+  const handleChevronToggle = useCallback(
+    (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (disabled) return;
+      if (open) {
+        closeMenu(true);
+      } else {
+        openMenu();
+        inputRef.current?.focus();
+      }
+    },
+    [disabled, open, closeMenu, openMenu]
   );
 
   useEffect(() => {
     if (!open) return;
 
     updateMenuPosition();
-    const frameId = requestAnimationFrame(() => {
-      if (searchable) {
-        searchInputRef.current?.focus();
-      }
-    });
 
     function handlePointerDown(e) {
       if (
@@ -176,14 +193,13 @@ export function SearchableSelect({
     window.addEventListener('scroll', handleReposition, true);
 
     return () => {
-      cancelAnimationFrame(frameId);
       document.removeEventListener('keydown', handleEscapeCapture, true);
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('touchstart', handlePointerDown);
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
     };
-  }, [open, searchable, updateMenuPosition, closeMenu]);
+  }, [open, updateMenuPosition, closeMenu]);
 
   useEffect(() => {
     if (!open) return;
@@ -222,7 +238,12 @@ export function SearchableSelect({
       if (disabled) return;
 
       if (!open) {
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+        if (
+          e.key === 'ArrowDown' ||
+          e.key === 'ArrowUp' ||
+          e.key === 'Enter' ||
+          (!searchable && e.key === ' ')
+        ) {
           e.preventDefault();
           openMenu();
         }
@@ -247,19 +268,31 @@ export function SearchableSelect({
         closeMenu(false);
       }
     },
-    [disabled, open, openMenu, closeMenu, moveHighlight, activeIndex, filtered, handleSelect]
+    [disabled, open, searchable, openMenu, closeMenu, moveHighlight, activeIndex, filtered, handleSelect]
   );
 
-  const triggerText = selectedOption
+  const selectedLabel = selectedOption
     ? (selectedOption.displayLabel || selectedOption.label)
-    : placeholder;
+    : '';
+
+  const inputPlaceholder = open
+    ? (selectedLabel || (searchable ? (searchPlaceholder || placeholder) : placeholder))
+    : (selectedLabel ? '' : placeholder);
+
+  const showClear =
+    !disabled &&
+    ((open && searchable && query.length > 0) || (clearable && Boolean(currentVal)));
+
+  const clearTitle = open && searchable && query.length > 0
+    ? 'Aramayı temizle'
+    : 'Seçimi temizle';
 
   const triggerClasses = [
     'ui-control',
     'ui-combo__trigger',
     open ? 'ui-combo__trigger--open' : '',
+    disabled ? 'ui-combo__trigger--disabled' : '',
     error ? 'ui-control--error' : '',
-    !selectedOption ? 'ui-combo__trigger--placeholder' : '',
     triggerClassName,
   ]
     .filter(Boolean)
@@ -281,39 +314,7 @@ export function SearchableSelect({
               left: menuStyle.left,
               width: menuStyle.width,
             }}
-            onKeyDown={handleKeyDown}
           >
-            {searchable && (
-              <div className="ui-combo__search-wrap">
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  className="ui-combo__search"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setActiveIndex(0);
-                  }}
-                  placeholder={searchPlaceholder}
-                  aria-label={searchPlaceholder}
-                  autoComplete="off"
-                />
-                {query && (
-                  <button
-                    type="button"
-                    className="ui-combo__search-clear"
-                    onClick={() => {
-                      setQuery('');
-                      searchInputRef.current?.focus();
-                    }}
-                    aria-label="Aramayı temizle"
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-            )}
-
             <div
               id={listboxId}
               role="listbox"
@@ -347,6 +348,7 @@ export function SearchableSelect({
                       return (
                         <div
                           key={`${opt.value}-${currentIdx}`}
+                          id={`${listboxId}-opt-${currentIdx}`}
                           ref={(node) => {
                             optionRefs.current[currentIdx] = node;
                           }}
@@ -378,42 +380,94 @@ export function SearchableSelect({
 
   const comboEl = (
     <div className="ui-combo">
-      <button
+      <div
         ref={triggerRef}
-        id={controlId}
-        type="button"
-        role="combobox"
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        aria-controls={open ? listboxId : undefined}
-        disabled={disabled}
         className={triggerClasses}
-        onClick={() => (open ? closeMenu(false) : openMenu())}
-        onKeyDown={handleKeyDown}
+        onMouseDown={(e) => {
+          if (disabled) return;
+          if (e.target !== inputRef.current) {
+            e.preventDefault();
+            inputRef.current?.focus();
+          }
+        }}
+        onClick={() => {
+          if (disabled) return;
+          if (!searchable) {
+            if (open) closeMenu(false);
+            else openMenu();
+            return;
+          }
+          if (!open) {
+            openMenu();
+          }
+        }}
       >
-        <span className="ui-combo__value">{triggerText}</span>
+        <div className="ui-combo__input-wrap">
+          {!open && selectedLabel && (
+            <span className="ui-combo__value">{selectedLabel}</span>
+          )}
+          <input
+            ref={inputRef}
+            id={controlId}
+            type="text"
+            role="combobox"
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            aria-autocomplete={searchable ? 'list' : 'none'}
+            aria-controls={open ? listboxId : undefined}
+            aria-activedescendant={
+              open && activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined
+            }
+            disabled={disabled}
+            readOnly={!searchable}
+            autoComplete="off"
+            className={`ui-combo__input${!searchable ? ' ui-combo__input--readonly' : ''}`}
+            value={open && searchable ? query : ''}
+            placeholder={inputPlaceholder}
+            onChange={(e) => {
+              if (!searchable || disabled) return;
+              setQuery(e.target.value);
+              setActiveIndex(0);
+              if (!open) {
+                openMenu();
+              }
+            }}
+            onKeyDown={handleKeyDown}
+          />
+        </div>
+
         <span className="ui-combo__icons">
-          {clearable && currentVal && !disabled && (
-            <span
-              role="button"
+          {showClear && (
+            <button
+              type="button"
               tabIndex={-1}
               className="ui-combo__clear"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={handleClear}
-              title="Seçimi temizle"
-              aria-label="Seçimi temizle"
+              onMouseDown={handleClear}
+              onClick={(e) => e.stopPropagation()}
+              title={clearTitle}
+              aria-label={clearTitle}
             >
               ×
-            </span>
+            </button>
           )}
-          <span
-            className={`ui-combo__chevron${open ? ' ui-combo__chevron--open' : ''}`}
-            aria-hidden="true"
+          <button
+            type="button"
+            tabIndex={-1}
+            disabled={disabled}
+            className="ui-combo__chevron-btn"
+            onMouseDown={handleChevronToggle}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={open ? 'Listeyi kapat' : 'Listeyi aç'}
           >
-            ▾
-          </span>
+            <span
+              className={`ui-combo__chevron${open ? ' ui-combo__chevron--open' : ''}`}
+              aria-hidden="true"
+            >
+              ▾
+            </span>
+          </button>
         </span>
-      </button>
+      </div>
       {popover}
     </div>
   );
