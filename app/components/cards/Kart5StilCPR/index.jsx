@@ -19,6 +19,7 @@ export default function Kart5StilCPR() {
   const {
     loading,
     btnState,
+    audioState,
     savingStyle,
     modal,
     seciliNedenler,
@@ -29,6 +30,7 @@ export default function Kart5StilCPR() {
     textareaRefs,
     setCprTexts,
     handleConvert,
+    handleToggleAudio,
     handleSaveAndDownload,
     toggleNeden,
     handleModalGonder,
@@ -71,6 +73,8 @@ export default function Kart5StilCPR() {
               onTextChange={(e) => handleTextChange(style.id, e.target.value)}
               onSave={() => handleSaveAndDownload(style.id)}
               isSaving={isSaving(style.id)}
+              audioState={audioState[style.id]}
+              onToggleAudio={() => handleToggleAudio(style.id)}
               textareaRef={el => textareaRefs.current[style.id] = el}
             />
           ))}

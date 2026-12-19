@@ -35,6 +35,7 @@ export function useStyleCPR() {
 
   const [loading, setLoading] = useState({ activist: false, reflector: false, theorist: false, pragmatist: false });
   const [btnState, setBtnState] = useState({ activist: 'idle', reflector: 'idle', theorist: 'idle', pragmatist: 'idle' });
+  const [audioState, setAudioState] = useState({ activist: 'idle', reflector: 'idle', theorist: 'idle', pragmatist: 'idle' });
   const [savingStyle, setSavingStyle] = useState(null);
   const [modal, setModal] = useState({ open: false, styleId: null, targetIds: [] });
   const [seciliNedenler, setSeciliNedenler] = useState([]);
@@ -44,6 +45,36 @@ export function useStyleCPR() {
   const manuelDuzenlendi = useRef({});
   const textareaRefs = useRef({});
   const unarchivedRef = useRef({ ...EMPTY_FEEDBACK_MAP });
+  const activeAudioRef = useRef({ audio: null, styleId: null });
+  const audioCacheRef = useRef({});
+  const audioReqIdRef = useRef(0);
+
+  const stopActiveAudio = useCallback(() => {
+    audioReqIdRef.current += 1;
+    const current = activeAudioRef.current;
+    if (current.audio) {
+      current.audio.onended = null;
+      current.audio.onerror = null;
+      current.audio.pause();
+      current.audio.currentTime = 0;
+    }
+    setAudioState({ activist: 'idle', reflector: 'idle', theorist: 'idle', pragmatist: 'idle' });
+    activeAudioRef.current = { audio: null, styleId: null };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (activeAudioRef.current.audio) {
+        activeAudioRef.current.audio.onended = null;
+        activeAudioRef.current.audio.onerror = null;
+        activeAudioRef.current.audio.pause();
+      }
+      Object.values(audioCacheRef.current).forEach(entry => {
+        if (entry?.url) URL.revokeObjectURL(entry.url);
+      });
+      audioCacheRef.current = {};
+    };
+  }, []);
 
   const kartAcik = selectedUrun && selectedClaimText && learningStyles.length > 0;
   const visibleStyles = learningStyles.length > 0
@@ -68,18 +99,20 @@ export function useStyleCPR() {
   const prevUrun = useRef(selectedUrun?.id);
   useEffect(() => {
     if (prevUrun.current && prevUrun.current !== selectedUrun?.id) {
+      stopActiveAudio();
       tumArsivlenmemisleriTetikle();
     }
     prevUrun.current = selectedUrun?.id;
-  }, [selectedUrun?.id, tumArsivlenmemisleriTetikle]);
+  }, [selectedUrun?.id, stopActiveAudio, tumArsivlenmemisleriTetikle]);
 
   const prevClaim = useRef(selectedClaimText);
   useEffect(() => {
     if (prevClaim.current && prevClaim.current !== selectedClaimText) {
+      stopActiveAudio();
       tumArsivlenmemisleriTetikle();
     }
     prevClaim.current = selectedClaimText;
-  }, [selectedClaimText, tumArsivlenmemisleriTetikle]);
+  }, [selectedClaimText, stopActiveAudio, tumArsivlenmemisleriTetikle]);
 
   const prevStylesRef = useRef(learningStyles);
   useEffect(() => {
@@ -116,6 +149,10 @@ export function useStyleCPR() {
     if (!kartAcik) {
       toast.warning('Önce ürün, hasta şikayeti ve öğrenme stili seçmelisiniz.');
       return;
+    }
+
+    if (activeAudioRef.current.styleId === styleId) {
+      stopActiveAudio();
     }
 
     // Yalnızca aynı stilde daha önce üretilmiş ve arşivlenmemiş bir CPR üzerine yeniden üretim yapılıyorsa sor
@@ -293,6 +330,82 @@ export function useStyleCPR() {
     }
   }, [seciliNedenler, modal.targetIds]);
 
+  const handleToggleAudio = useCallback(async (styleId) => {
+    const text = (cprTexts[styleId] || '').trim();
+    if (!text) return;
+
+    if (activeAudioRef.current.styleId === styleId && audioState[styleId] === 'playing') {
+      stopActiveAudio();
+      return;
+    }
+
+    stopActiveAudio();
+    const reqId = audioReqIdRef.current;
+
+    const playFromUrl = async (objectUrl) => {
+      const audio = new Audio(objectUrl);
+      activeAudioRef.current = { audio, styleId };
+      audio.onended = () => {
+        if (activeAudioRef.current.audio === audio) {
+          activeAudioRef.current = { audio: null, styleId: null };
+          setAudioState(prev => ({ ...prev, [styleId]: 'idle' }));
+        }
+      };
+      audio.onerror = () => {
+        if (activeAudioRef.current.audio === audio) {
+          activeAudioRef.current = { audio: null, styleId: null };
+          setAudioState(prev => ({ ...prev, [styleId]: 'idle' }));
+          toast.error('Ses oynatılamadı.');
+        }
+      };
+      setAudioState(prev => ({ ...prev, [styleId]: 'playing' }));
+      await audio.play();
+    };
+
+    const cached = audioCacheRef.current[styleId];
+    if (cached && cached.text === text && cached.url) {
+      try {
+        await playFromUrl(cached.url);
+        return;
+      } catch {
+        URL.revokeObjectURL(cached.url);
+        delete audioCacheRef.current[styleId];
+      }
+    }
+
+    setAudioState(prev => ({ ...prev, [styleId]: 'loading' }));
+    try {
+      const res = await fetch('/api/cpr/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error || 'Ses üretilemedi.');
+      }
+
+      const blob = await res.blob();
+      if (reqId !== audioReqIdRef.current) return;
+
+      const prevCached = audioCacheRef.current[styleId];
+      if (prevCached?.url) {
+        URL.revokeObjectURL(prevCached.url);
+      }
+      const objectUrl = URL.createObjectURL(blob);
+      audioCacheRef.current[styleId] = { text, url: objectUrl };
+
+      await playFromUrl(objectUrl);
+    } catch (err) {
+      console.error('CPR seslendirme hatası:', err);
+      if (reqId === audioReqIdRef.current) {
+        setAudioState(prev => ({ ...prev, [styleId]: 'idle' }));
+      }
+      toast.error(err?.message || 'CPR seslendirilirken bir hata oluştu.');
+    }
+  }, [cprTexts, audioState, stopActiveAudio, toast]);
+
   const closeModal = useCallback(() => {
     setModal({ open: false, styleId: null, targetIds: [] });
     setSeciliNedenler([]);
@@ -301,6 +414,7 @@ export function useStyleCPR() {
   return {
     loading,
     btnState,
+    audioState,
     savingStyle,
     modal,
     seciliNedenler,
@@ -313,6 +427,7 @@ export function useStyleCPR() {
     manuelDuzenlendi,
     setCprTexts,
     handleConvert,
+    handleToggleAudio,
     handleSaveAndDownload,
     toggleNeden,
     handleModalGonder,

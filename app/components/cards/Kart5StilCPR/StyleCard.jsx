@@ -1,6 +1,6 @@
 'use client';
 
-import { Flame, Eye, Compass, Wrench, Loader2, Check, AlertCircle, FileDown } from 'lucide-react';
+import { Flame, Eye, Compass, Wrench, Loader2, Check, AlertCircle, FileDown, Volume2, Square } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { Pill } from '../../ui/Pill';
 import { Card, CardHeader, CardTitle, CardContent, CardActions } from '../../ui/Card';
@@ -22,6 +22,8 @@ export function StyleCard({
   onTextChange,
   onSave,
   isSaving,
+  audioState = 'idle',
+  onToggleAudio,
   textareaRef
 }) {
   const BadgeIcon = STYLE_ICONS[style.id] || Flame;
@@ -96,6 +98,29 @@ export function StyleCard({
       </CardContent>
       {cprText && (
         <CardActions>
+          <Button
+            variant={audioState === 'playing' ? 'secondary' : 'ghost'}
+            size="small"
+            onClick={onToggleAudio}
+            disabled={audioState === 'loading'}
+          >
+            {audioState === 'loading' ? (
+              <>
+                <Loader2 size={13} className="ui-spin" aria-hidden="true" />
+                <span>Seslendiriliyor...</span>
+              </>
+            ) : audioState === 'playing' ? (
+              <>
+                <Square size={12} aria-hidden="true" />
+                <span>Durdur</span>
+              </>
+            ) : (
+              <>
+                <Volume2 size={14} aria-hidden="true" />
+                <span>Dinle</span>
+              </>
+            )}
+          </Button>
           <Button variant="primary" size="small" onClick={onSave} disabled={isSaving}>
             {isSaving ? (
               <>
