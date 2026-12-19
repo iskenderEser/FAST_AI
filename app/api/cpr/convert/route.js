@@ -3,6 +3,7 @@ import { generateText } from '@/lib/aiClient'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { resolveRakipBilgisiWithOpenFda } from '@/lib/openFdaClient'
+import { formatCprAsThreeParagraphs } from '@/lib/cprParagraphFormatter'
 
 export async function POST(request) {
   try {
@@ -86,10 +87,11 @@ export async function POST(request) {
       (_, anahtar) => String(sablonDegiskenleri[anahtar] ?? '')
     )
 
-    const cpr = await generateText(finalPrompt, {
+    const rawCpr = await generateText(finalPrompt, {
       temperature: 0.3,
       maxOutputTokens: 1000
     })
+    const cpr = formatCprAsThreeParagraphs(rawCpr, { urun })
 
     // Her CPR üretiminde otomatik log — arsivlendi: false olarak başlar
     const { data: feedbackData, error: feedbackError } = await supabase

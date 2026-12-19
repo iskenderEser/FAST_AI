@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { Accordion } from '../../ui/Accordion'; // import { Accordion } from '@/components/ui/Accordion';
 import { StyleCard } from './StyleCard'; // import { StyleCard } from '@/components/cards/Kart5StilCPR/StyleCard.jsx'; 
 import { FeedbackModal } from './FeedbackModal'; // import { FeedbackModal } from '@/components/cards/Kart5StilCPR/FeedbackModal.jsx';
@@ -33,6 +34,12 @@ export default function Kart5StilCPR() {
     handleModalGonder,
     closeModal,
   } = useStyleCPR();
+
+  useEffect(() => {
+    visibleStyles.forEach((style) => {
+      autoResize(textareaRefs, style.id);
+    });
+  }, [cprTexts, visibleStyles, textareaRefs]);
 
   const handleTextChange = (styleId, value) => {
     setCprTexts(prev => ({ ...prev, [styleId]: value }));
