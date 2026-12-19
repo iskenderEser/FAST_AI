@@ -14,6 +14,13 @@ const EMPTY_FEEDBACK_MAP = {
   pragmatist: null,
 };
 
+const createIdleAudioState = () => ({
+  activist: { status: 'idle', voice: null },
+  reflector: { status: 'idle', voice: null },
+  theorist: { status: 'idle', voice: null },
+  pragmatist: { status: 'idle', voice: null },
+});
+
 export function useStyleCPR() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
@@ -35,7 +42,7 @@ export function useStyleCPR() {
 
   const [loading, setLoading] = useState({ activist: false, reflector: false, theorist: false, pragmatist: false });
   const [btnState, setBtnState] = useState({ activist: 'idle', reflector: 'idle', theorist: 'idle', pragmatist: 'idle' });
-  const [audioState, setAudioState] = useState({ activist: 'idle', reflector: 'idle', theorist: 'idle', pragmatist: 'idle' });
+  const [audioState, setAudioState] = useState(createIdleAudioState);
   const [savingStyle, setSavingStyle] = useState(null);
   const [modal, setModal] = useState({ open: false, styleId: null, targetIds: [] });
   const [seciliNedenler, setSeciliNedenler] = useState([]);
@@ -45,7 +52,7 @@ export function useStyleCPR() {
   const manuelDuzenlendi = useRef({});
   const textareaRefs = useRef({});
   const unarchivedRef = useRef({ ...EMPTY_FEEDBACK_MAP });
-  const activeAudioRef = useRef({ audio: null, styleId: null });
+  const activeAudioRef = useRef({ audio: null, styleId: null, voice: null });
   const audioCacheRef = useRef({});
   const audioReqIdRef = useRef(0);
 
@@ -58,8 +65,8 @@ export function useStyleCPR() {
       current.audio.pause();
       current.audio.currentTime = 0;
     }
-    setAudioState({ activist: 'idle', reflector: 'idle', theorist: 'idle', pragmatist: 'idle' });
-    activeAudioRef.current = { audio: null, styleId: null };
+    setAudioState(createIdleAudioState());
+    activeAudioRef.current = { audio: null, styleId: null, voice: null };
   }, []);
 
   useEffect(() => {
@@ -330,55 +337,61 @@ export function useStyleCPR() {
     }
   }, [seciliNedenler, modal.targetIds]);
 
-  const handleToggleAudio = useCallback(async (styleId) => {
+  const handleToggleAudio = useCallback(async (styleId, voiceKey = 'efe') => {
+    const voice = voiceKey === 'ela' ? 'ela' : 'efe';
     const text = (cprTexts[styleId] || '').trim();
     if (!text) return;
 
-    if (activeAudioRef.current.styleId === styleId && audioState[styleId] === 'playing') {
+    if (
+      activeAudioRef.current.styleId === styleId &&
+      activeAudioRef.current.voice === voice &&
+      audioState[styleId]?.status === 'playing'
+    ) {
       stopActiveAudio();
       return;
     }
 
     stopActiveAudio();
     const reqId = audioReqIdRef.current;
+    const cacheKey = `${styleId}:${voice}`;
 
     const playFromUrl = async (objectUrl) => {
       const audio = new Audio(objectUrl);
-      activeAudioRef.current = { audio, styleId };
+      activeAudioRef.current = { audio, styleId, voice };
       audio.onended = () => {
         if (activeAudioRef.current.audio === audio) {
-          activeAudioRef.current = { audio: null, styleId: null };
-          setAudioState(prev => ({ ...prev, [styleId]: 'idle' }));
+          activeAudioRef.current = { audio: null, styleId: null, voice: null };
+          setAudioState(prev => ({ ...prev, [styleId]: { status: 'idle', voice: null } }));
         }
       };
       audio.onerror = () => {
         if (activeAudioRef.current.audio === audio) {
-          activeAudioRef.current = { audio: null, styleId: null };
-          setAudioState(prev => ({ ...prev, [styleId]: 'idle' }));
+          activeAudioRef.current = { audio: null, styleId: null, voice: null };
+          setAudioState(prev => ({ ...prev, [styleId]: { status: 'idle', voice: null } }));
           toast.error('Ses oynatılamadı.');
         }
       };
-      setAudioState(prev => ({ ...prev, [styleId]: 'playing' }));
+      setAudioState(prev => ({ ...prev, [styleId]: { status: 'playing', voice } }));
       await audio.play();
     };
 
-    const cached = audioCacheRef.current[styleId];
+    const cached = audioCacheRef.current[cacheKey];
     if (cached && cached.text === text && cached.url) {
       try {
         await playFromUrl(cached.url);
         return;
       } catch {
         URL.revokeObjectURL(cached.url);
-        delete audioCacheRef.current[styleId];
+        delete audioCacheRef.current[cacheKey];
       }
     }
 
-    setAudioState(prev => ({ ...prev, [styleId]: 'loading' }));
+    setAudioState(prev => ({ ...prev, [styleId]: { status: 'loading', voice } }));
     try {
       const res = await fetch('/api/cpr/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, voice }),
       });
 
       if (!res.ok) {
@@ -389,18 +402,18 @@ export function useStyleCPR() {
       const blob = await res.blob();
       if (reqId !== audioReqIdRef.current) return;
 
-      const prevCached = audioCacheRef.current[styleId];
+      const prevCached = audioCacheRef.current[cacheKey];
       if (prevCached?.url) {
         URL.revokeObjectURL(prevCached.url);
       }
       const objectUrl = URL.createObjectURL(blob);
-      audioCacheRef.current[styleId] = { text, url: objectUrl };
+      audioCacheRef.current[cacheKey] = { text, url: objectUrl };
 
       await playFromUrl(objectUrl);
     } catch (err) {
       console.error('CPR seslendirme hatası:', err);
       if (reqId === audioReqIdRef.current) {
-        setAudioState(prev => ({ ...prev, [styleId]: 'idle' }));
+        setAudioState(prev => ({ ...prev, [styleId]: { status: 'idle', voice: null } }));
       }
       toast.error(err?.message || 'CPR seslendirilirken bir hata oluştu.');
     }

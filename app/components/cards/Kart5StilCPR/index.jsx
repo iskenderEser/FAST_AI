@@ -74,7 +74,7 @@ export default function Kart5StilCPR() {
               onSave={() => handleSaveAndDownload(style.id)}
               isSaving={isSaving(style.id)}
               audioState={audioState[style.id]}
-              onToggleAudio={() => handleToggleAudio(style.id)}
+              onToggleAudio={(voiceKey) => handleToggleAudio(style.id, voiceKey)}
               textareaRef={el => textareaRefs.current[style.id] = el}
             />
           ))}

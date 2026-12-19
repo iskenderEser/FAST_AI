@@ -12,6 +12,11 @@ const STYLE_ICONS = {
   pragmatist: Wrench,
 };
 
+const VOICE_OPTIONS = [
+  { key: 'ela', label: "Elâ'dan Dinle", stopLabel: 'Durdur (Elâ)' },
+  { key: 'efe', label: "Efe'den Dinle", stopLabel: 'Durdur (Efe)' },
+];
+
 export function StyleCard({
   style,
   isActive,
@@ -22,11 +27,12 @@ export function StyleCard({
   onTextChange,
   onSave,
   isSaving,
-  audioState = 'idle',
+  audioState = { status: 'idle', voice: null },
   onToggleAudio,
   textareaRef
 }) {
   const BadgeIcon = STYLE_ICONS[style.id] || Flame;
+  const isAnyAudioLoading = audioState?.status === 'loading';
 
   const renderBtnContent = () => {
     switch (btnState) {
@@ -98,29 +104,37 @@ export function StyleCard({
       </CardContent>
       {cprText && (
         <CardActions>
-          <Button
-            variant={audioState === 'playing' ? 'secondary' : 'ghost'}
-            size="small"
-            onClick={onToggleAudio}
-            disabled={audioState === 'loading'}
-          >
-            {audioState === 'loading' ? (
-              <>
-                <Loader2 size={13} className="ui-spin" aria-hidden="true" />
-                <span>Seslendiriliyor...</span>
-              </>
-            ) : audioState === 'playing' ? (
-              <>
-                <Square size={12} aria-hidden="true" />
-                <span>Durdur</span>
-              </>
-            ) : (
-              <>
-                <Volume2 size={14} aria-hidden="true" />
-                <span>Dinle</span>
-              </>
-            )}
-          </Button>
+          {VOICE_OPTIONS.map(({ key, label, stopLabel }) => {
+            const isThisVoiceLoading = audioState?.status === 'loading' && audioState?.voice === key;
+            const isThisVoicePlaying = audioState?.status === 'playing' && audioState?.voice === key;
+
+            return (
+              <Button
+                key={key}
+                variant={isThisVoicePlaying ? 'secondary' : 'ghost'}
+                size="small"
+                onClick={() => onToggleAudio?.(key)}
+                disabled={isAnyAudioLoading}
+              >
+                {isThisVoiceLoading ? (
+                  <>
+                    <Loader2 size={13} className="ui-spin" aria-hidden="true" />
+                    <span>Seslendiriliyor...</span>
+                  </>
+                ) : isThisVoicePlaying ? (
+                  <>
+                    <Square size={12} aria-hidden="true" />
+                    <span>{stopLabel}</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 size={14} aria-hidden="true" />
+                    <span>{label}</span>
+                  </>
+                )}
+              </Button>
+            );
+          })}
           <Button variant="primary" size="small" onClick={onSave} disabled={isSaving}>
             {isSaving ? (
               <>
