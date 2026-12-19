@@ -83,6 +83,7 @@ export default function Kart5StilCPR() {
 
       <FeedbackModal
         isOpen={modal.open}
+        styleId={modal.styleId}
         onClose={closeModal}
         onSend={handleModalGonder}
         selectedReasons={seciliNedenler}

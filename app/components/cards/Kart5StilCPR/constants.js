@@ -8,15 +8,15 @@ export const STYLES = [
 ];
 
 export const NEDENLER = [
-  { key: 'cpr_stile_uygun_degil', label: 'CPR stile uygun değildi' },
-  { key: 'cpr_cok_uzun',          label: 'CPR çok uzundu' },
-  { key: 'cpr_cok_kisa',          label: 'CPR çok kısaydı' },
-  { key: 'cpr_klise',             label: 'CPR klişe geldi, özgün değildi' },
-  { key: 'hasta_sesi_yansimaadi', label: "Hasta sesi CPR'a yansımadı" },
-  { key: 'yanlis_urun',           label: 'Yanlış ürün seçtim' },
-  { key: 'yanlis_claim',          label: 'Yanlış claim seçtim' },
-  { key: 'yanlis_stil',           label: 'Yanlış stil seçtim' },
-  { key: 'rakip_hatali',          label: 'Rakip bilgisini hatalı girdim' },
+  { key: 'cpr_stile_uygun_degil', label: 'CPR stile uygun değildi',        group: 'sistem' },
+  { key: 'cpr_cok_uzun',          label: 'CPR çok uzundu',                 group: 'sistem' },
+  { key: 'cpr_cok_kisa',          label: 'CPR çok kısaydı',                group: 'sistem' },
+  { key: 'cpr_klise',             label: 'CPR klişe geldi, özgün değildi', group: 'sistem' },
+  { key: 'hasta_sesi_yansimaadi', label: "Hasta sesi CPR'a yansımadı",     group: 'sistem' },
+  { key: 'yanlis_urun',           label: 'Yanlış ürün seçtim',             group: 'kullanici' },
+  { key: 'yanlis_claim',          label: 'Yanlış claim seçtim',            group: 'kullanici' },
+  { key: 'yanlis_stil',           label: 'Yanlış stil seçtim',             group: 'kullanici' },
+  { key: 'rakip_hatali',          label: 'Rakip bilgisini hatalı girdim',  group: 'kullanici' },
 ];
 
 export const STYLE_LABELS = {
