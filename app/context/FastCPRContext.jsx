@@ -1,14 +1,13 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
-import { useToast } from '../components/ui/Toast';
 
 const FastCPRContext = createContext(null);
 
 export function FastCPRProvider({ children }) {
+
   const { currentUser } = useAuth();
-  const { toast } = useToast();
 
   // ─── Ürün Listesi ───────────────────────────────────────────────
   const [urunler, setUrunler] = useState([]);
@@ -26,20 +25,18 @@ export function FastCPRProvider({ children }) {
   const [posologyOptions, setPosologyOptions] = useState([]);
   const [posology, setPosology] = useState('');
 
-  // ─── Claim & Problem Havuzu ─────────────────────────────────────
+  // ─── Claim Listesi ──────────────────────────────────────────────
   const [claims, setClaims] = useState([]);
-  const [problems, setProblems] = useState([]);
-  const [claimPoolMeta, setClaimPoolMeta] = useState({
-    approvedCount: 0,
-    maxClaims: 15,
-    canSuggestMore: false,
-  });
-  const [suggestingClaims, setSuggestingClaims] = useState(false);
 
-  // ─── Seçili Claim & Problem ─────────────────────────────────────
+  // ─── Problem Listesi ────────────────────────────────────────────
+  const [problems, setProblems] = useState([]);
+
+  // ─── Seçili Claim ───────────────────────────────────────────────
   const [selectedClaim, setSelectedClaim]         = useState('');
   const [selectedClaimText, setSelectedClaimText] = useState('');
-  const [selectedProblem, setSelectedProblem]     = useState('');
+
+  // ─── Seçili Problem ─────────────────────────────────────────────
+  const [selectedProblem, setSelectedProblem] = useState('');
 
   // ─── Rakip ──────────────────────────────────────────────────────
   const [selectedRakip, setSelectedRakip]           = useState('');
@@ -59,6 +56,9 @@ export function FastCPRProvider({ children }) {
     activist: null, reflector: null, theorist: null, pragmatist: null
   });
 
+  // ────────────────────────────────────────────────────────────────
+  // Uygulama açılırken ürün listesini ve farmasötik formları çek
+  // ────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!currentUser) return;
     async function loadUrunler() {
@@ -85,6 +85,9 @@ export function FastCPRProvider({ children }) {
     loadFarmasotikFormlar();
   }, [currentUser]);
 
+  // ────────────────────────────────────────────────────────────────
+  // Ürün seçilince detay + claim + problem listesini çek
+  // ────────────────────────────────────────────────────────────────
   async function handleUrunSelect(urunId) {
     if (!urunId) {
       setSelectedUrun(null);
@@ -93,7 +96,6 @@ export function FastCPRProvider({ children }) {
       setPosology('');
       setClaims([]);
       setProblems([]);
-      setClaimPoolMeta({ approvedCount: 0, maxClaims: 15, canSuggestMore: false });
       setSelectedClaim('');
       setSelectedClaimText('');
       setSelectedProblem('');
@@ -116,16 +118,11 @@ export function FastCPRProvider({ children }) {
         setPosologyOptions(u.pozoloji  || []);
         setPosology(u.pozoloji?.[0]    || '');
 
-        const contentRes  = await fetch(`/api/cpr/get-content?atc=${encodeURIComponent(u.atc_kodu || '')}&urun_id=${encodeURIComponent(u.id)}`);
+        const contentRes  = await fetch(`/api/cpr/get-content?atc=${u.atc_kodu}`);
         const contentData = await contentRes.json();
         if (contentData.success) {
           setClaims(contentData.claims   || []);
           setProblems(contentData.problems || []);
-          setClaimPoolMeta({
-            approvedCount: contentData.approvedCount ?? 0,
-            maxClaims: contentData.maxClaims ?? 15,
-            canSuggestMore: Boolean(contentData.canSuggestMore),
-          });
         }
       }
 
@@ -137,19 +134,21 @@ export function FastCPRProvider({ children }) {
       setSelectedRakipForm('');
       setCprTexts({ activist: '', reflector: '', theorist: '', pragmatist: '' });
       setFeedbackIds({ activist: null, reflector: null, theorist: null, pragmatist: null });
+
     } catch (err) {
       console.error('Ürün detayı yüklenemedi:', err);
     }
   }
 
+  // ────────────────────────────────────────────────────────────────
+  // Claim seçilince — aynı sira numarasına sahip problem'i eşleştir
+  // ────────────────────────────────────────────────────────────────
   function handleClaimChange(claimText) {
     setSelectedClaim(claimText);
     setSelectedClaimText(claimText);
 
     const seciliClaim = claims.find(c => c.claim === claimText);
-    if (seciliClaim?.problem) {
-      setSelectedProblem(seciliClaim.problem);
-    } else if (seciliClaim && seciliClaim.sira !== undefined && seciliClaim.sira !== null) {
+    if (seciliClaim && seciliClaim.sira !== undefined && seciliClaim.sira !== null) {
       const eslesenProblem = problems.find(p => Number(p.sira) === Number(seciliClaim.sira));
       setSelectedProblem(eslesenProblem?.problem || '');
     } else {
@@ -157,102 +156,16 @@ export function FastCPRProvider({ children }) {
     }
   }
 
-  const handleSuggestMoreClaims = useCallback(async () => {
-    if (!selectedUrun?.id || suggestingClaims) return;
-    setSuggestingClaims(true);
-    try {
-      const res = await fetch('/api/cpr/suggest-claims', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          urun_id: selectedUrun.id,
-          existing_claims: claims.map(c => c.claim),
-          rakip: selectedRakip,
-          rakip_etken: selectedRakipEtken,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data?.error || 'Yeni şikâyet önerilemedi.');
-      }
-
-      setClaimPoolMeta({
-        approvedCount: data.approvedCount ?? claimPoolMeta.approvedCount,
-        maxClaims: data.maxClaims ?? 15,
-        canSuggestMore: Boolean(data.canSuggestMore),
-      });
-
-      if (data.saturated) {
-        toast.info(data.message || 'Bu ürün için şikâyet havuzu doygunluğa ulaştı.');
-        return;
-      }
-
-      const newItems = Array.isArray(data.candidates) ? data.candidates : [];
-      if (newItems.length === 0) {
-        toast.warning('Farklı bir şikâyet önerisi üretilemedi.');
-        return;
-      }
-
-      setClaims(prev => {
-        const existingSet = new Set(prev.map(p => String(p.claim || '').toLocaleLowerCase('tr-TR').trim()));
-        const filtered = newItems
-          .filter(item => !existingSet.has(String(item.claim || '').toLocaleLowerCase('tr-TR').trim()))
-          .map((item, idx) => ({
-            sira: prev.length + idx + 1,
-            claim: item.claim,
-            problem: item.problem,
-            endikasyon: item.endikasyon || '',
-            isCandidate: true,
-          }));
-        return [...filtered, ...prev];
-      });
-
-      // İlk üretilen yeni öneriyi seçili hale getir ki kullanıcı tek adımda görsün
-      const firstNew = newItems[0];
-      if (firstNew?.claim) {
-        setSelectedClaim(firstNew.claim);
-        setSelectedClaimText(firstNew.claim);
-        setSelectedProblem(firstNew.problem || '');
-      }
-      toast.success(`${newItems.length} yeni hasta şikâyeti önerisi listeye eklendi.`);
-    } catch (err) {
-      console.error('Yeni şikâyet önerme hatası:', err);
-      toast.error(err?.message || 'Yeni hasta şikâyeti üretilemedi.');
-    } finally {
-      setSuggestingClaims(false);
-    }
-  }, [selectedUrun?.id, suggestingClaims, claims, selectedRakip, selectedRakipEtken, claimPoolMeta.approvedCount, toast]);
-
-  // CPR üretildiğinde seçili aday şikâyeti onaylı duruma geçir ve sayacı güncelle
-  const markSelectedClaimApproved = useCallback((claimText) => {
-    if (!claimText) return;
-    setClaims(prev => {
-      let promoted = false;
-      const updated = prev.map(item => {
-        if (item.claim === claimText && item.isCandidate) {
-          promoted = true;
-          return { ...item, isCandidate: false };
-        }
-        return item;
-      });
-      if (promoted) {
-        setClaimPoolMeta(meta => {
-          const nextCount = Math.min(meta.maxClaims || 15, (meta.approvedCount || 0) + 1);
-          return {
-            ...meta,
-            approvedCount: nextCount,
-            canSuggestMore: nextCount < (meta.maxClaims || 15),
-          };
-        });
-      }
-      return updated;
-    });
-  }, []);
-
+  // ────────────────────────────────────────────────────────────────
+  // Rakip
+  // ────────────────────────────────────────────────────────────────
   function handleRakipChange(value) {
     setSelectedRakip(value);
   }
 
+  // ────────────────────────────────────────────────────────────────
+  // Öğrenme Stili — manuel toggle
+  // ────────────────────────────────────────────────────────────────
   function handleLearningStyleToggle(styleId) {
     setLearningStyles(prev =>
       prev.includes(styleId)
@@ -261,6 +174,9 @@ export function FastCPRProvider({ children }) {
     );
   }
 
+  // ────────────────────────────────────────────────────────────────
+  // Öğrenme Stili — hepsini seç / kaldır
+  // ────────────────────────────────────────────────────────────────
   function handleToggleAll(allStyles) {
     if (learningStyles.length === allStyles.length) {
       setLearningStyles([]);
@@ -269,36 +185,43 @@ export function FastCPRProvider({ children }) {
     }
   }
 
+  // ────────────────────────────────────────────────────────────────
+  // Öğrenme Stili — LSA testi sonucu otomatik hesaplama
+  // ────────────────────────────────────────────────────────────────
   function handleLSAStyleCalculated(stilAdi, styleToId) {
     const styleId = styleToId[stilAdi];
     if (!styleId) return;
     setLearningStyles([styleId]);
   }
 
+  // ────────────────────────────────────────────────────────────────
+  // Context Value
+  // ────────────────────────────────────────────────────────────────
   const value = {
+    // Ürün
     urunler,
     farmasotikFormlar,
     selectedUrun,
     handleUrunSelect,
 
+    // Kullanım & Pozoloji
     usageType,
     setUsageType,
     posologyOptions,
     posology,
     setPosology,
 
+    // Claim
     claims,
     selectedClaim,
     selectedClaimText,
     handleClaimChange,
-    claimPoolMeta,
-    suggestingClaims,
-    handleSuggestMoreClaims,
-    markSelectedClaimApproved,
 
+    // Problem
     problems,
     selectedProblem,
 
+    // Rakip
     selectedRakip,
     handleRakipChange,
     selectedRakipEtken,
@@ -306,14 +229,17 @@ export function FastCPRProvider({ children }) {
     selectedRakipForm,
     setSelectedRakipForm,
 
+    // Öğrenme Stili
     learningStyles,
     handleLearningStyleToggle,
     handleToggleAll,
     handleLSAStyleCalculated,
 
+    // CPR Metinleri
     cprTexts,
     setCprTexts,
 
+    // Feedback (stil bazlı)
     feedbackIds,
     setFeedbackIds,
   };

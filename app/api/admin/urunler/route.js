@@ -1,12 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { NextResponse } from 'next/server'
-import { formatEtkenMaddeKubTr } from '@/lib/etkenMaddeUtils'
-
-function isMissingColumnError(err) {
-  const msg = String(err?.message || '')
-  return err?.code === '42703' || err?.code === 'PGRST204' || /etken_madde|endikasyonlar/i.test(msg)
-}
 
 export async function POST(request) {
   try {
@@ -16,8 +10,6 @@ export async function POST(request) {
     const {
       firma_id,
       urun_adi,
-      etken_madde,
-      endikasyonlar,
       atc_kodu,
       kullanim_sekli,
       pozoloji,
@@ -35,41 +27,24 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: 'Başka bir firmaya ürün ekleyemezsiniz' }, { status: 403 })
     }
 
-    const normalizedEtken = formatEtkenMaddeKubTr(etken_madde || '')
-    const normalizedEndikasyonlar = Array.isArray(endikasyonlar)
-      ? endikasyonlar.map((s) => String(s || '').trim()).filter(Boolean)
-      : []
-
-    const basePayload = {
-      firma_id: hedefFirmaId,
-      urun_adi,
-      atc_kodu,
-      kullanim_sekli:          kullanim_sekli || '',
-      pozoloji:                pozoloji       || [],
-      ozellikler:              ozellikler     || [],
-      kullanim_sekli_editable: false,
-      pozoloji_editable:       false,
-      ozellikler_editable:     false,
-      avantaj_editable:        false,
-      fayda_editable:          false,
-      aktif:                   aktif !== undefined ? aktif : true,
-    }
-
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from('urunler')
       .insert({
-        ...basePayload,
-        etken_madde: normalizedEtken,
-        endikasyonlar: normalizedEndikasyonlar,
+        firma_id: hedefFirmaId,
+        urun_adi,
+        atc_kodu,
+        kullanim_sekli:          kullanim_sekli || '',
+        pozoloji:                pozoloji       || [],
+        ozellikler:              ozellikler     || [],
+        kullanim_sekli_editable: false,
+        pozoloji_editable:       false,
+        ozellikler_editable:     false,
+        avantaj_editable:        false,
+        fayda_editable:          false,
+        aktif:                   aktif !== undefined ? aktif : true
       })
       .select()
       .single()
-
-    if (error && isMissingColumnError(error)) {
-      const retry = await supabase.from('urunler').insert(basePayload).select().single()
-      data = retry.data
-      error = retry.error
-    }
 
     if (error) throw error
     return NextResponse.json({ success: true, data })
@@ -107,8 +82,6 @@ export async function PATCH(request) {
     const {
       firma_id,
       urun_adi,
-      etken_madde,
-      endikasyonlar,
       atc_kodu,
       kullanim_sekli,
       pozoloji,
@@ -129,28 +102,12 @@ export async function PATCH(request) {
     if (ozellikler     !== undefined) updateData.ozellikler     = ozellikler
     if (aktif          !== undefined) updateData.aktif          = aktif
 
-    const extendedUpdateData = { ...updateData }
-    if (etken_madde !== undefined) {
-      extendedUpdateData.etken_madde = formatEtkenMaddeKubTr(etken_madde)
-    }
-    if (endikasyonlar !== undefined) {
-      extendedUpdateData.endikasyonlar = Array.isArray(endikasyonlar)
-        ? endikasyonlar.map((s) => String(s || '').trim()).filter(Boolean)
-        : []
-    }
-
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from('urunler')
-      .update(extendedUpdateData)
+      .update(updateData)
       .eq('id', id)
       .select()
       .single()
-
-    if (error && isMissingColumnError(error)) {
-      const retry = await supabase.from('urunler').update(updateData).eq('id', id).select().single()
-      data = retry.data
-      error = retry.error
-    }
 
     if (error) throw error
     return NextResponse.json({ success: true, data })

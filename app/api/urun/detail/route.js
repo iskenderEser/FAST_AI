@@ -16,7 +16,7 @@ export async function GET(request) {
 
     const { data, error } = await supabase
       .from('urunler')
-      .select('*')
+      .select('id, firma_id, atc_kodu, urun_adi, kullanim_sekli, pozoloji, ozellikler, kullanim_sekli_editable, pozoloji_editable, ozellikler_editable, avantaj_editable, fayda_editable')
       .eq('id', id)
       .eq('aktif', true)
       .single()
@@ -27,14 +27,8 @@ export async function GET(request) {
       return NextResponse.json({ success: false, error: 'Bu ürüne erişim yetkiniz yok' }, { status: 403 })
     }
 
-    return NextResponse.json({
-      success: true,
-      urun: {
-        ...data,
-        etken_madde: data.etken_madde || '',
-        endikasyonlar: Array.isArray(data.endikasyonlar) ? data.endikasyonlar : [],
-      },
-    })
+    return NextResponse.json({ success: true, urun: data })
+
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })
   }

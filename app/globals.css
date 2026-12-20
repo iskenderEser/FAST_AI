@@ -323,35 +323,6 @@
   color: var(--color-primary);
 }
 
-.admin-form__hint {
-  margin-top: 6px;
-  padding: 7px 10px;
-  border-radius: var(--radius-md);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-input);
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--text-secondary);
-}
-
-.admin-form__hint svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--color-primary);
-}
-
-.admin-form__hint code {
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: #eef2ff;
-  color: var(--color-primary);
-  font-family: var(--mono);
-  font-size: 11px;
-}
-
 /* ============================================
    ADMIN PANEL — RAPORLAR
    ============================================ */
@@ -2704,51 +2675,8 @@ body {
   gap: var(--space-2);
 }
 
-.kart3-grid4 {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.kart3-claim-header,
-.kart3-competitor-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.kart3-format-tip {
-  font-size: 11px;
-  color: var(--text-label);
-}
-
-.kart3-format-tip code {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--color-info-surface);
-  color: var(--color-primary);
-  font-family: var(--mono);
-  font-size: 11px;
-}
-
-.kart3-same-ing-warning {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 11px;
-  border-radius: var(--radius-md);
-  background: var(--color-warning-bg);
-  border: 1px solid var(--color-warning-border);
-  color: var(--color-warning);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
 @media (max-width: 600px) {
-  .kart3-grid3,
-  .kart3-grid4 {
+  .kart3-grid3 {
     grid-template-columns: 1fr;
   }
   .kart3-grid2 {

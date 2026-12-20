@@ -18,7 +18,7 @@ export async function GET(request) {
 
     let query = supabase
       .from('urunler')
-      .select('*')
+      .select('id, atc_kodu, urun_adi, kullanim_sekli, firma_id')
       .eq('aktif', true)
       .order('urun_adi', { ascending: true })
 
@@ -29,17 +29,7 @@ export async function GET(request) {
     const { data, error } = await query
     if (error) throw error
 
-    const urunler = (data || []).map((u) => ({
-      id: u.id,
-      atc_kodu: u.atc_kodu,
-      urun_adi: u.urun_adi,
-      etken_madde: u.etken_madde || '',
-      endikasyonlar: Array.isArray(u.endikasyonlar) ? u.endikasyonlar : [],
-      kullanim_sekli: u.kullanim_sekli,
-      firma_id: u.firma_id,
-    }))
-
-    return NextResponse.json({ success: true, urunler })
+    return NextResponse.json({ success: true, urunler: data })
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })
   }
