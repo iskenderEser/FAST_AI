@@ -4,6 +4,8 @@ import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { resolveRakipBilgisiWithOpenFda } from '@/lib/openFdaClient'
 import { formatCprAsThreeParagraphs } from '@/lib/cprParagraphFormatter'
+import { formatEtkenMaddeKubTr } from '@/lib/etkenMaddeUtils'
+import { recordSelectedProductClaim } from '@/lib/urunClaimsService'
 
 export async function POST(request) {
   try {
@@ -14,9 +16,18 @@ export async function POST(request) {
       kullanici_id,
       firma_id,
       urun_id,
-      stil, urun, ozellikler, claim, problem,
-      kullanim_sekli, pozoloji,
-      rakip, rakip_etken, rakip_form
+      stil,
+      urun,
+      etken_madde,
+      endikasyonlar,
+      ozellikler,
+      claim,
+      problem,
+      kullanim_sekli,
+      pozoloji,
+      rakip,
+      rakip_etken,
+      rakip_form
     } = await request.json()
 
     if (auth.user.rol !== 'admin') {
@@ -34,7 +45,7 @@ export async function POST(request) {
 
     const { data: urunKaydi } = await supabase
       .from('urunler')
-      .select('id, firma_id')
+      .select('*')
       .eq('id', urun_id)
       .eq('aktif', true)
       .single()
@@ -67,13 +78,28 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Prompt bulunamadı' }, { status: 404 })
     }
 
-    const ozelliklerStr = Array.isArray(ozellikler) ? ozellikler.join(', ') : (ozellikler || '')
+    const ozelliklerKaynak = Array.isArray(urunKaydi.ozellikler) && urunKaydi.ozellikler.length > 0
+      ? urunKaydi.ozellikler
+      : ozellikler
+    const ozelliklerStr = Array.isArray(ozelliklerKaynak)
+      ? ozelliklerKaynak.join(' | ')
+      : (ozelliklerKaynak || '')
 
-    // Rakip bilgisi — ad, etken madde ve seçili farmasötik forma göre openFDA doğrulaması (eşleşme yoksa AI serbest mod)
+    const urunEtkenNorm = formatEtkenMaddeKubTr(urunKaydi.etken_madde || etken_madde || '')
+    const urunEndikasyonList = Array.isArray(urunKaydi.endikasyonlar) && urunKaydi.endikasyonlar.length > 0
+      ? urunKaydi.endikasyonlar
+      : (Array.isArray(endikasyonlar) ? endikasyonlar : [])
+    const endikasyonlarStr = urunEndikasyonList.length > 0
+      ? urunEndikasyonList.join(' | ')
+      : (problem || 'Ürün özellikleriyle uyumlu onaylı endikasyonlar')
+
+    // Rakip bilgisi — ad, etken madde (düz boşluklu kombinasyon dahil) ve seçili farmasötik forma göre openFDA doğrulaması
     const { rakipBilgisi } = await resolveRakipBilgisiWithOpenFda({ rakip, rakip_etken, rakip_form })
 
     const sablonDegiskenleri = {
       urun,
+      etken_madde:    urunEtkenNorm || 'Belirtilmedi (ürün özelliklerinden esas al)',
+      endikasyonlar:  endikasyonlarStr,
       ozellikler:     ozelliklerStr,
       claim,
       problem,
@@ -83,7 +109,7 @@ export async function POST(request) {
     }
 
     const finalPrompt = data.prompt_text.replace(
-      /\{(urun|ozellikler|claim|problem|kullanim_sekli|pozoloji|rakip_bilgisi)\}/g,
+      /\{(urun|etken_madde|endikasyonlar|ozellikler|claim|problem|kullanim_sekli|pozoloji|rakip_bilgisi)\}/g,
       (_, anahtar) => String(sablonDegiskenleri[anahtar] ?? '')
     )
 
@@ -91,7 +117,15 @@ export async function POST(request) {
       temperature: 0.3,
       maxOutputTokens: 1000
     })
-    const cpr = formatCprAsThreeParagraphs(rawCpr, { urun })
+    const cpr = formatCprAsThreeParagraphs(rawCpr, { urun, rakip_etken })
+
+    // Sahada seçilen hasta şikâyetini (yeni AI önerisiyse 15 sınırına kadar kalıcı olarak, mevcutsa secim_sayisi+1) kaydet
+    await recordSelectedProductClaim({
+      urun_id: urunKaydi.id,
+      atc_kodu: urunKaydi.atc_kodu || '',
+      claim,
+      problem,
+    })
 
     // Her CPR üretiminde otomatik log — arsivlendi: false olarak başlar
     const { data: feedbackData, error: feedbackError } = await supabase
@@ -100,12 +134,12 @@ export async function POST(request) {
         kullanici_id: aktifKullaniciId,
         firma_id:     aktifFirmaId,
         urun_id,
-        prompt_id:   data.id,
+        prompt_id:    data.id,
         stil,
         claim,
         uretilen_cpr: cpr,
-        arsivlendi:  false,
-        nedenler:    null
+        arsivlendi:   false,
+        nedenler:     null
       })
       .select('id')
       .single()
@@ -120,7 +154,6 @@ export async function POST(request) {
       prompt_id:   data.id,
       feedback_id: feedbackData?.id ?? null
     })
-
   } catch (err) {
     console.error('API HATA:', err.message)
     return NextResponse.json({ error: err.message }, { status: 500 })

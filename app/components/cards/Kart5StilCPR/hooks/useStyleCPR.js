@@ -38,6 +38,7 @@ export function useStyleCPR() {
     setCprTexts,
     feedbackIds,
     setFeedbackIds,
+    markSelectedClaimApproved,
   } = useFastCPR();
 
   const [loading, setLoading] = useState({ activist: false, reflector: false, theorist: false, pragmatist: false });
@@ -185,6 +186,8 @@ export function useStyleCPR() {
           urun_id: selectedUrun?.id,
           stil: styleId,
           urun: selectedUrun.urun_adi,
+          etken_madde: selectedUrun.etken_madde || '',
+          endikasyonlar: selectedUrun.endikasyonlar || [],
           ozellikler: selectedUrun.ozellikler,
           claim: selectedClaimText,
           problem: selectedProblem || selectedClaimText,
@@ -199,6 +202,7 @@ export function useStyleCPR() {
       if (!data.success) throw new Error(data.error);
       const yeniFeedbackId = data.feedback_id ?? null;
       setCprTexts(prev => ({ ...prev, [styleId]: data.cpr }));
+      markSelectedClaimApproved?.(selectedClaimText);
       unarchivedRef.current[styleId] = yeniFeedbackId;
       setFeedbackIds(prev => ({ ...prev, [styleId]: yeniFeedbackId }));
       cprUretildi.current = true;
@@ -228,6 +232,7 @@ export function useStyleCPR() {
     selectedRakipForm,
     setCprTexts,
     setFeedbackIds,
+    markSelectedClaimApproved,
     acFeedbackModali,
     toast,
   ]);
