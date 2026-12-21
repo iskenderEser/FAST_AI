@@ -150,21 +150,27 @@ function CompetitorSection({
   return (
     <>
       <div className="ui-divider" />
-      <label className="ui-field__label">Rakip Ürün Bilgileri</label>
+      <div className="kart3-rakip-header">
+        <label className="ui-field__label">Rakip Ürün Bilgileri</label>
+        <span className="kart3-rakip-hint">
+          Kombine etken maddeleri tire (-) ile yazın:{' '}
+          <code className="kart3-rakip-hint__code">amoksisilin-klavulanik asit</code>
+        </span>
+      </div>
       <div className="kart3-grid3">
         <TextInput
           label="Ürün Adı"
           labelVariant="subtle"
           value={selectedRakip}
           onChange={(e) => onRakipChange(e.target.value)}
-          placeholder="Örn: Duocid"
+          placeholder="Örn: Augmentin"
         />
         <TextInput
           label="Etken Madde"
           labelVariant="subtle"
           value={selectedRakipEtken}
           onChange={(e) => onEtkenChange(e.target.value)}
-          placeholder="Örn: ampisilin+sulbaktam"
+          placeholder="Örn: amoksisilin-klavulanik asit"
         />
         <SearchableSelect
           label="Farmasötik Form"

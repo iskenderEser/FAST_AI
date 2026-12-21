@@ -3537,6 +3537,34 @@ body {
   cursor: default;
 }
 
+.kart3-rakip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.kart3-rakip-header .ui-field__label {
+  margin-bottom: 0;
+}
+
+.kart3-rakip-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.kart3-rakip-hint__code {
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: #eef2ff;
+  color: var(--color-primary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+
 
 
 

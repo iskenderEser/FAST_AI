@@ -151,7 +151,7 @@ export async function POST(request) {
     const ozelliklerStr = Array.isArray(ozellikler) ? ozellikler.join(', ') : (ozellikler || '')
 
     // Rakip bilgisi — ad, etken madde ve seçili farmasötik forma göre openFDA doğrulaması
-    const { rakipBilgisi } = await resolveRakipBilgisiWithOpenFda({ rakip, rakip_etken, rakip_form })
+    const { rakipBilgisi, trMolecules } = await resolveRakipBilgisiWithOpenFda({ rakip, rakip_etken, rakip_form })
 
     const sablonDegiskenleri = {
       urun,
@@ -172,7 +172,7 @@ export async function POST(request) {
       temperature: 0.3,
       maxOutputTokens: 1000,
     })
-    const cpr = formatCprAsThreeParagraphs(rawCpr, { urun })
+    const cpr = formatCprAsThreeParagraphs(rawCpr, { urun, rakipMolecules: trMolecules })
     const parts = extractCprParts(cpr)
 
     // Kalite geri bildirim takibi için üretim logu (arsivlendi: false olarak başlar)
