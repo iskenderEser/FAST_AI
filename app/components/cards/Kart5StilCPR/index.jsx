@@ -2,9 +2,10 @@
 
 import { useEffect } from 'react';
 import { Accordion } from '../../ui/Accordion'; // import { Accordion } from '@/components/ui/Accordion';
-import { StyleCard } from './StyleCard'; // import { StyleCard } from '@/components/cards/Kart5StilCPR/StyleCard.jsx'; 
-import { FeedbackModal } from './FeedbackModal'; // import { FeedbackModal } from '@/components/cards/Kart5StilCPR/FeedbackModal.jsx';
-import { WarningBanner } from './WarningBanner'; // import { WarningBanner } from '@/components/cards/Kart5StilCPR/WarningBanner.jsx';
+import { StyleCard } from './StyleCard';
+import { FeedbackModal } from './FeedbackModal';
+import { HazirPdfModal } from './HazirPdfModal';
+import { WarningBanner } from './WarningBanner';
 import { useStyleCPR } from './hooks/useStyleCPR'; // import { useStyleCPR } from '@/components/cards/Kart5StilCPR/hooks/useStyleCPR';
 
 function autoResize(textareaRefs, styleId) {
@@ -22,6 +23,7 @@ export default function Kart5StilCPR() {
     audioState,
     savingStyle,
     modal,
+    hazirPdfModal,
     seciliNedenler,
     modalLoading,
     cprTexts,
@@ -30,6 +32,8 @@ export default function Kart5StilCPR() {
     textareaRefs,
     setCprTexts,
     handleConvert,
+    handleHazirPdfEvet,
+    handleHazirPdfHayir,
     handleToggleAudio,
     handleSaveAndDownload,
     toggleNeden,
@@ -89,6 +93,14 @@ export default function Kart5StilCPR() {
         selectedReasons={seciliNedenler}
         onToggleReason={toggleNeden}
         isLoading={modalLoading}
+      />
+
+      <HazirPdfModal
+        isOpen={hazirPdfModal.open}
+        styleId={hazirPdfModal.styleId}
+        pdfRecord={hazirPdfModal.pdfRecord}
+        onAccept={handleHazirPdfEvet}
+        onDecline={handleHazirPdfHayir}
       />
     </Accordion>
   );

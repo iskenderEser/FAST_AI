@@ -3,7 +3,44 @@ import { generateText } from '@/lib/aiClient'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { resolveRakipBilgisiWithOpenFda } from '@/lib/openFdaClient'
-import { formatCprAsThreeParagraphs } from '@/lib/cprParagraphFormatter'
+import { formatCprAsThreeParagraphs, extractCprParts } from '@/lib/cprParagraphFormatter'
+
+async function generateArkaPlanAtcClaim({
+  hastaSikayeti,
+  atcKodu4,
+  atcAciklama,
+  etkenMadde,
+  endikasyonlar,
+}) {
+  const endikasyonStr = Array.isArray(endikasyonlar)
+    ? endikasyonlar.filter(Boolean).join('; ')
+    : ''
+
+  const prompt = `Sen deneyimli bir poliklinik hekimisin.
+Hastanın günlük dilde söylediği aşağıdaki HASTA ŞİKÂYETİNİ, hekimin belleğinde doğrudan karşılığı olan KISA VE DOĞAL BİR MEDİKAL KLİNİK TABLO İFADESİNE (atc_claims) çevir.
+
+4. SEVİYE ATC GRUBU: ${atcKodu4}${atcAciklama ? ` — ${atcAciklama}` : ''}
+${etkenMadde ? `ETKEN MADDE: ${etkenMadde}` : ''}
+${endikasyonStr ? `ONAYLI POLİKLİNİK ENDİKASYONLARI: ${endikasyonStr}` : ''}
+HASTA ŞİKÂYETİ: "${hastaSikayeti}"
+
+KESİN KURALLAR:
+1. Yalnızca 5-12 kelimelik tek bir medikal klinik durum/tablo tamlaması yaz (Örn: "Akut bakteriyel tonsillofarenjite bağlı şiddetli yutkunma ağrısı" veya "Hareketle şiddetlenen akut mekanik bel ağrısı").
+2. Ürün adı, ilaç adı, doz bilgisi, tırnak işareti, başlık veya tam soru cümlesi YAZMA.
+3. Onaylı endikasyon çerçevesinin dışına çıkma; poliklinik hekiminin doğal tıbbi dilini kullan.
+
+Sadece tek satır medikal klinik tablo ifadesi:`
+
+  const raw = await generateText(prompt, {
+    temperature: 0.2,
+    maxOutputTokens: 120,
+  })
+
+  return String(raw || '')
+    .replace(/\r?\n/g, ' ')
+    .replace(/^["'“”«»\-*•\s]+|["'“”«».\s]+$/g, '')
+    .trim()
+}
 
 export async function POST(request) {
   try {
@@ -14,9 +51,18 @@ export async function POST(request) {
       kullanici_id,
       firma_id,
       urun_id,
-      stil, urun, ozellikler, claim, problem,
-      kullanim_sekli, pozoloji,
-      rakip, rakip_etken, rakip_form
+      stil,
+      urun,
+      ozellikler,
+      claim,
+      problem,
+      hasta_sikayeti,
+      atc_claim,
+      kullanim_sekli,
+      pozoloji,
+      rakip,
+      rakip_etken,
+      rakip_form,
     } = await request.json()
 
     if (auth.user.rol !== 'admin') {
@@ -34,7 +80,7 @@ export async function POST(request) {
 
     const { data: urunKaydi } = await supabase
       .from('urunler')
-      .select('id, firma_id')
+      .select('id, firma_id, atc_kodu, atc_kodu_4, etken_madde, endikasyonlar')
       .eq('id', urun_id)
       .eq('aktif', true)
       .single()
@@ -47,7 +93,10 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: 'Bu ürüne erişim yetkiniz yok' }, { status: 403 })
     }
 
-    if (!stil || !urun || !claim || !problem || !kullanim_sekli || !pozoloji) {
+    const isAtc4 = Boolean(urunKaydi.atc_kodu_4)
+    const secilenHastaSikayeti = String(hasta_sikayeti || problem || claim || '').trim()
+
+    if (!stil || !urun || !secilenHastaSikayeti || !kullanim_sekli || !pozoloji) {
       return NextResponse.json({ error: 'Eksik parametre' }, { status: 400 })
     }
 
@@ -67,16 +116,48 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Prompt bulunamadı' }, { status: 404 })
     }
 
+    // 4. Seviye ATC akışında:
+    // - Kullanıcı ekranda Hasta Şikâyetini (atc_problems) seçti
+    // - DB'de kayıtlı onaylı atc_claim varsa onu kullan (0 ek üretim), yoksa arka planda yeni atc_claim oluştur
+    // - NOT: Veritabanına (atc_problems / atc_claims) kayıt BU AŞAMADA YAPILMAZ; yalnızca PDF Olarak Kaydet aşamasında yapılır.
+    let promptHastaSikayeti = claim || secilenHastaSikayeti
+    let promptMedikalKarsilik = problem || secilenHastaSikayeti
+    let cozumlenenAtcClaim = String(atc_claim || '').trim()
+
+    if (isAtc4) {
+      promptHastaSikayeti = secilenHastaSikayeti
+
+      if (!cozumlenenAtcClaim) {
+        let atcAciklama = ''
+        const { data: atc4Row } = await supabase
+          .from('atc_kodlari')
+          .select('aciklama')
+          .eq('kod', urunKaydi.atc_kodu_4)
+          .maybeSingle()
+        if (atc4Row?.aciklama) atcAciklama = atc4Row.aciklama
+
+        cozumlenenAtcClaim = await generateArkaPlanAtcClaim({
+          hastaSikayeti: secilenHastaSikayeti,
+          atcKodu4: urunKaydi.atc_kodu_4,
+          atcAciklama,
+          etkenMadde: urunKaydi.etken_madde,
+          endikasyonlar: urunKaydi.endikasyonlar,
+        })
+      }
+
+      promptMedikalKarsilik = cozumlenenAtcClaim || secilenHastaSikayeti
+    }
+
     const ozelliklerStr = Array.isArray(ozellikler) ? ozellikler.join(', ') : (ozellikler || '')
 
-    // Rakip bilgisi — ad, etken madde ve seçili farmasötik forma göre openFDA doğrulaması (eşleşme yoksa AI serbest mod)
+    // Rakip bilgisi — ad, etken madde ve seçili farmasötik forma göre openFDA doğrulaması
     const { rakipBilgisi } = await resolveRakipBilgisiWithOpenFda({ rakip, rakip_etken, rakip_form })
 
     const sablonDegiskenleri = {
       urun,
       ozellikler:     ozelliklerStr,
-      claim,
-      problem,
+      claim:          promptHastaSikayeti,
+      problem:        promptMedikalKarsilik,
       kullanim_sekli,
       pozoloji,
       rakip_bilgisi:  rakipBilgisi,
@@ -89,23 +170,24 @@ export async function POST(request) {
 
     const rawCpr = await generateText(finalPrompt, {
       temperature: 0.3,
-      maxOutputTokens: 1000
+      maxOutputTokens: 1000,
     })
     const cpr = formatCprAsThreeParagraphs(rawCpr, { urun })
+    const parts = extractCprParts(cpr)
 
-    // Her CPR üretiminde otomatik log — arsivlendi: false olarak başlar
+    // Kalite geri bildirim takibi için üretim logu (arsivlendi: false olarak başlar)
     const { data: feedbackData, error: feedbackError } = await supabase
       .from('cpr_feedback')
       .insert({
         kullanici_id: aktifKullaniciId,
         firma_id:     aktifFirmaId,
         urun_id,
-        prompt_id:   data.id,
+        prompt_id:    data.id,
         stil,
-        claim,
+        claim:        promptHastaSikayeti,
         uretilen_cpr: cpr,
-        arsivlendi:  false,
-        nedenler:    null
+        arsivlendi:   false,
+        nedenler:     null,
       })
       .select('id')
       .single()
@@ -115,12 +197,14 @@ export async function POST(request) {
     }
 
     return NextResponse.json({
-      success:     true,
+      success:        true,
       cpr,
-      prompt_id:   data.id,
-      feedback_id: feedbackData?.id ?? null
+      hasta_sikayeti: promptHastaSikayeti,
+      atc_claim:      isAtc4 ? cozumlenenAtcClaim : (promptHastaSikayeti || ''),
+      parts,
+      prompt_id:      data.id,
+      feedback_id:    feedbackData?.id ?? null,
     })
-
   } catch (err) {
     console.error('API HATA:', err.message)
     return NextResponse.json({ error: err.message }, { status: 500 })

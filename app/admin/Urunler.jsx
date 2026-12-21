@@ -27,6 +27,7 @@ export default function Urunler() {
   const [etkenMadde, setEtkenMadde]         = useState('');
   const [endikasyonlar, setEndikasyonlar]   = useState('');
   const [atcKodu, setAtcKodu]               = useState('');
+  const [eskiAtc2, setEskiAtc2]             = useState('');
   const [atcOneri, setAtcOneri]             = useState('');
   const [atcYukleniyor, setAtcYukleniyor]   = useState(false);
   const [kullanim, setKullanim]             = useState('');
@@ -54,9 +55,9 @@ export default function Urunler() {
 
   async function loadAtcKodlari() {
     try {
-      const res  = await fetch('/api/admin/atc-kodlari');
+      const res  = await fetch('/api/admin/atc-kodlari?seviye=4');
       const data = await res.json();
-      if (data.success) setAtcKodlari(data.data);
+      if (data.success) setAtcKodlari(data.data || []);
     } catch (e) {}
   }
 
@@ -78,21 +79,37 @@ export default function Urunler() {
 
   async function handleAtcOner() {
     if (!urunAdi.trim()) return setAtcOneri('Önce ürün adını girin.');
-    if (!ozellikler.trim()) return setAtcOneri('Önce ürün özelliklerini girin.');
+    if (!etkenMadde.trim() && !endikasyonlar.trim() && !ozellikler.trim()) {
+      return setAtcOneri('Önce Etken Madde, Onaylı Endikasyonlar veya Özellikler alanlarından en az birini girin.');
+    }
     setAtcYukleniyor(true);
     setAtcOneri('');
     try {
       const res  = await fetch('/api/admin/atc-suggest', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ urun_adi: urunAdi, ozellikler })
+        body: JSON.stringify({
+          urun_adi: urunAdi,
+          etken_madde: etkenMadde,
+          endikasyonlar,
+          ozellikler,
+        })
       });
       const data = await res.json();
-      if (data.success) {
+      if (data.success && data.atc_kodu_4) {
         setAtcOneri(data.oneri);
-        if (data.atc_kodu) setAtcKodu(data.atc_kodu);
+        setAtcKodlari(prev => {
+          if (prev.some(k => k.kod === data.atc_kodu_4)) return prev;
+          return [...prev, {
+            kod: data.atc_kodu_4,
+            aciklama: data.atc_adi_4 || data.atc_kodu_4,
+            seviye: 4,
+            ust_kod: data.ust_kod || data.atc_kodu_4.slice(0, 3),
+          }].sort((a, b) => a.kod.localeCompare(b.kod));
+        });
+        setAtcKodu(data.atc_kodu_4);
       } else {
-        setAtcOneri('Öneri alınamadı.');
+        setAtcOneri(data.error || 'Öneri alınamadı.');
       }
     } catch (e) {
       setAtcOneri('Hata oluştu.');
@@ -103,15 +120,18 @@ export default function Urunler() {
   async function handleKaydet() {
     const firmaId = isAdmin ? seciliFirmaId : currentUser?.firma_id;
     if (!firmaId) return setMsg('Firma seçiniz.');
-    if (!urunAdi.trim() || !atcKodu) return setMsg('Ürün adı ve ATC kodu zorunlu.');
+    if (!urunAdi.trim() || !atcKodu) return setMsg('Ürün adı ve 4. seviye ATC kodu zorunlu.');
     setSaving(true);
     try {
+      const seciliAtcKaydi = atcKodlari.find(a => a.kod === atcKodu);
       const body = {
         firma_id:       firmaId,
         urun_adi:       urunAdi.trim(),
         etken_madde:    etkenMadde.trim(),
         endikasyonlar:  endikasyonlar.split('\n').map(s => s.trim()).filter(Boolean),
-        atc_kodu:       atcKodu,
+        atc_kodu_4:     atcKodu,
+        atc_adi_4:      seciliAtcKaydi?.aciklama || '',
+        atc_kodu:       atcKodu.slice(0, 3),
         kullanim_sekli: kullanim,
         pozoloji:       pozoloji.split('\n').map(s => s.trim()).filter(Boolean),
         ozellikler:     ozellikler.split('\n').map(s => s.trim()).filter(Boolean),
@@ -140,7 +160,7 @@ export default function Urunler() {
   function resetForm() {
     setSeciliFirmaId('');
     setUrunAdi(''); setEtkenMadde(''); setEndikasyonlar('');
-    setAtcKodu(''); setAtcOneri('');
+    setAtcKodu(''); setEskiAtc2(''); setAtcOneri('');
     setKullanim(''); setPozoloji(''); setOzellikler('');
     setEditUrun(null); setMsg('');
   }
@@ -156,7 +176,9 @@ export default function Urunler() {
         setUrunAdi(d.urun_adi);
         setEtkenMadde(d.etken_madde || '');
         setEndikasyonlar((d.endikasyonlar || []).join('\n'));
-        setAtcKodu(d.atc_kodu);
+        setAtcKodu(d.atc_kodu_4 || '');
+        setEskiAtc2(d.atc_kodu || '');
+        setAtcOneri('');
         setKullanim(d.kullanim_sekli || '');
         setPozoloji((d.pozoloji || []).join('\n'));
         setOzellikler((d.ozellikler || []).join('\n'));
@@ -229,7 +251,11 @@ export default function Urunler() {
               {urunler.map(u => (
                 <tr key={u.id}>
                   <td className="admin-table td--bold">{u.urun_adi}</td>
-                  <td><span className="admin-badge admin-badge--atc">{u.atc_kodu}</span></td>
+                  <td>
+                    <span className="admin-badge admin-badge--atc">
+                      {u.atc_kodu_4 || u.atc_kodu}
+                    </span>
+                  </td>
                   <td className="admin-table td--muted">{u.kullanim_sekli || '—'}</td>
                   <td className="admin-table td--right">
                     <Button variant="ghost" size="small" onClick={() => handleDuzenle(u)}>Düzenle</Button>
@@ -305,15 +331,15 @@ export default function Urunler() {
         </div>
 
         <div className="admin-form__group">
-          <label className="admin-form__label">ATC Kodu (2. Seviye) *</label>
+          <label className="admin-form__label">ATC Kodu (4. Seviye) *</label>
           <div className="admin-form__row admin-form__row--center">
             <div className="admin-form__flex">
               <SearchableSelect
                 value={atcKodu}
                 onChange={setAtcKodu}
                 options={atcOptions}
-                placeholder="Seçiniz..."
-                searchPlaceholder="ATC kodu veya tedavi alanı ara..."
+                placeholder="AI Öner ile bulun veya seçin..."
+                searchPlaceholder="4. seviye ATC kodu veya alt grup ara..."
                 preserveLegacyValue={false}
               />
             </div>
@@ -328,6 +354,11 @@ export default function Urunler() {
               )}
             </Button>
           </div>
+          {!atcKodu && eskiAtc2 && (
+            <div className="admin-form__hint">
+              Mevcut 2. seviye kod: {eskiAtc2} — 4. seviye ATC kodunu tanımlamak için &quot;AI Öner&quot; butonuna tıklayın.
+            </div>
+          )}
           {atcOneri && <div className="admin-atc-oneri">{atcOneri}</div>}
         </div>
 

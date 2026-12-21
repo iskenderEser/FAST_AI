@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { useAuth } from '../../../../context/AuthContext';
 import { useFastCPR } from '../../../../context/FastCPRContext';
 import { useToast } from '../../../ui/Toast';
-import { buildDocDefinition, sanitizeFilename, downloadPDF } from '../../../../utils/pdfUtils';
+import { buildDocDefinition, sanitizeFilename, downloadPDF, openPDF } from '../../../../utils/pdfUtils';
 import { STYLES, STYLE_LABELS } from '../constants';
 
 const EMPTY_FEEDBACK_MAP = {
@@ -27,6 +27,10 @@ export function useStyleCPR() {
   const {
     learningStyles,
     selectedUrun,
+    selectedSikayetObj,
+    setSelectedSikayetObj,
+    setDbSikayetItems,
+    setAiSikayetItems,
     selectedClaimText,
     selectedProblem,
     usageType,
@@ -45,6 +49,8 @@ export function useStyleCPR() {
   const [audioState, setAudioState] = useState(createIdleAudioState);
   const [savingStyle, setSavingStyle] = useState(null);
   const [modal, setModal] = useState({ open: false, styleId: null, targetIds: [] });
+  const [hazirPdfModal, setHazirPdfModal] = useState({ open: false, styleId: null, pdfRecord: null });
+  const [cprMetaByStyle, setCprMetaByStyle] = useState({});
   const [seciliNedenler, setSeciliNedenler] = useState([]);
   const [modalLoading, setModalLoading] = useState(false);
 
@@ -152,12 +158,7 @@ export function useStyleCPR() {
     prevRakip.current = selectedRakip;
   }, [selectedRakip, tumArsivlenmemisleriTetikle]);
 
-  const handleConvert = useCallback(async (styleId) => {
-    if (!kartAcik) {
-      toast.warning('Önce ürün, hasta şikayeti ve öğrenme stili seçmelisiniz.');
-      return;
-    }
-
+  const runConvertGeneration = useCallback(async (styleId) => {
     if (activeAudioRef.current.styleId === styleId) {
       stopActiveAudio();
     }
@@ -176,6 +177,12 @@ export function useStyleCPR() {
     setLoading(prev => ({ ...prev, [styleId]: true }));
     setBtnState(prev => ({ ...prev, [styleId]: 'loading' }));
     try {
+      const isAtc4 = Boolean(selectedUrun?.atc_kodu_4);
+      const hastaSikayeti = isAtc4
+        ? (selectedSikayetObj?.problem || selectedProblem || selectedClaimText)
+        : selectedClaimText;
+      const mevcutAtcClaim = isAtc4 ? (selectedSikayetObj?.claim || '') : '';
+
       const response = await fetch('/api/cpr/convert', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -188,6 +195,8 @@ export function useStyleCPR() {
           ozellikler: selectedUrun.ozellikler,
           claim: selectedClaimText,
           problem: selectedProblem || selectedClaimText,
+          hasta_sikayeti: hastaSikayeti,
+          atc_claim: mevcutAtcClaim,
           kullanim_sekli: usageType,
           pozoloji: posology,
           rakip: selectedRakip,
@@ -198,7 +207,25 @@ export function useStyleCPR() {
       const data = await response.json();
       if (!data.success) throw new Error(data.error);
       const yeniFeedbackId = data.feedback_id ?? null;
+
+      // Aynı hasta şikâyeti için başka bir stil daha üretilirse aynı atc_claim bellekten yeniden kullanılsın (DB'ye henüz yazılmaz)
+      if (isAtc4 && data.atc_claim && (!selectedSikayetObj?.claim)) {
+        setSelectedSikayetObj(prev =>
+          prev && prev.problem === hastaSikayeti
+            ? { ...prev, claim: data.atc_claim }
+            : prev
+        );
+      }
+
       setCprTexts(prev => ({ ...prev, [styleId]: data.cpr }));
+      setCprMetaByStyle(prev => ({
+        ...prev,
+        [styleId]: {
+          hasta_sikayeti: data.hasta_sikayeti || hastaSikayeti,
+          atc_claim: data.atc_claim || mevcutAtcClaim,
+          parts: data.parts || null,
+        },
+      }));
       unarchivedRef.current[styleId] = yeniFeedbackId;
       setFeedbackIds(prev => ({ ...prev, [styleId]: yeniFeedbackId }));
       cprUretildi.current = true;
@@ -214,11 +241,12 @@ export function useStyleCPR() {
       setLoading(prev => ({ ...prev, [styleId]: false }));
     }
   }, [
-    kartAcik,
     cprTexts,
     feedbackIds,
     currentUser,
     selectedUrun,
+    selectedSikayetObj,
+    setSelectedSikayetObj,
     selectedClaimText,
     selectedProblem,
     usageType,
@@ -229,21 +257,123 @@ export function useStyleCPR() {
     setCprTexts,
     setFeedbackIds,
     acFeedbackModali,
+    stopActiveAudio,
     toast,
   ]);
 
-  const handleSaveAndDownload = useCallback(async () => {
+  const handleConvert = useCallback(async (styleId) => {
+    if (!kartAcik) {
+      toast.warning('Önce ürün, hasta şikayeti ve öğrenme stili seçmelisiniz.');
+      return;
+    }
+
+    const aktifSikayet = selectedProblem || selectedClaimText;
+    if (selectedUrun?.id && aktifSikayet) {
+      try {
+        const checkRes = await fetch('/api/pdf/check-match', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            urun_id: selectedUrun.id,
+            hasta_sikayeti: aktifSikayet,
+            stil_kodu: styleId,
+            rakip_urun: selectedRakip,
+            rakip_etken: selectedRakipEtken,
+          }),
+        });
+        const checkData = await checkRes.json();
+        if (checkData?.success && checkData?.found && checkData?.pdfRecord) {
+          setHazirPdfModal({
+            open: true,
+            styleId,
+            pdfRecord: checkData.pdfRecord,
+          });
+          return;
+        }
+      } catch (err) {
+        console.error('Hazır PDF kontrolü yapılamadı:', err);
+      }
+    }
+
+    await runConvertGeneration(styleId);
+  }, [
+    kartAcik,
+    selectedUrun,
+    selectedProblem,
+    selectedClaimText,
+    selectedRakip,
+    selectedRakipEtken,
+    runConvertGeneration,
+    toast,
+  ]);
+
+  const handleHazirPdfEvet = useCallback(async () => {
+    const { styleId, pdfRecord } = hazirPdfModal;
+    setHazirPdfModal({ open: false, styleId: null, pdfRecord: null });
+    if (!pdfRecord) return;
+
+    const stilEtiket = (STYLE_LABELS[styleId] || styleId || '').toLocaleLowerCase('tr-TR');
+    const eslesenCprItem = Array.isArray(pdfRecord.stil_cprlar)
+      ? pdfRecord.stil_cprlar.find(item => {
+          const s = String(item?.stil_kodu || item?.stil || '').toLocaleLowerCase('tr-TR');
+          return s === String(styleId || '').toLocaleLowerCase('tr-TR') || s === stilEtiket;
+        }) || pdfRecord.stil_cprlar[0]
+      : null;
+
+    if (styleId && eslesenCprItem?.cpr) {
+      setCprTexts(prev => ({ ...prev, [styleId]: eslesenCprItem.cpr }));
+      unarchivedRef.current[styleId] = null;
+      setFeedbackIds(prev => ({ ...prev, [styleId]: null }));
+    }
+
+    const docDef = buildDocDefinition({
+      ...pdfRecord,
+      tarih: pdfRecord.created_at
+        ? new Date(pdfRecord.created_at).toLocaleString('tr-TR')
+        : new Date().toLocaleString('tr-TR'),
+    });
+    const fileName = sanitizeFilename(`FAST_CPR_${pdfRecord.urun || 'Rapor'}.pdf`);
+    await openPDF(docDef, fileName);
+  }, [hazirPdfModal, setCprTexts, setFeedbackIds]);
+
+  const handleHazirPdfHayir = useCallback(async () => {
+    const { styleId } = hazirPdfModal;
+    setHazirPdfModal({ open: false, styleId: null, pdfRecord: null });
+    if (styleId) {
+      await runConvertGeneration(styleId);
+    }
+  }, [hazirPdfModal, runConvertGeneration]);
+
+  const handleSaveAndDownload = useCallback(async (targetStyleId) => {
     if (!selectedUrun) {
       toast.warning('Önce bir ürün seçiniz.');
       return;
     }
-    const aktifStiller = learningStyles.filter(id => cprTexts[id] && cprTexts[id].trim() !== '');
+
+    const aktifStiller = targetStyleId && cprTexts[targetStyleId]?.trim()
+      ? [targetStyleId]
+      : learningStyles.filter(id => cprTexts[id] && cprTexts[id].trim() !== '');
+
     if (aktifStiller.length === 0) {
       toast.warning('En az bir CPR üretilmelidir.');
       return;
     }
 
+    const birincilStil = aktifStiller[0];
+    const stilMeta = cprMetaByStyle[birincilStil] || null;
+    const hastaSikayeti =
+      stilMeta?.hasta_sikayeti ||
+      selectedSikayetObj?.problem ||
+      selectedProblem ||
+      selectedClaimText ||
+      '';
+    const atcClaimMetni =
+      stilMeta?.atc_claim ||
+      selectedSikayetObj?.claim ||
+      '';
+
     const stilCprlar = aktifStiller.map(id => ({
+      stil_kodu: id,
       stil: STYLE_LABELS[id] || id,
       cpr: cprTexts[id],
     }));
@@ -259,52 +389,123 @@ export function useStyleCPR() {
     const pdfData = {
       tarih: new Date().toLocaleString('tr-TR'),
       urun: selectedUrun?.urun_adi || '',
-      tedavi_alani: selectedUrun?.atc_kodu || '',
+      tedavi_alani: selectedUrun?.atc_kodu_4 || selectedUrun?.atc_kodu || '',
+      atc_kodu_4: selectedUrun?.atc_kodu_4 || '',
       kullanim_sekli: usageType || '',
       pozoloji: posology || '',
-      claim: selectedClaimText || '',
+      claim: hastaSikayeti,
+      hasta_sikayeti: hastaSikayeti,
+      rakip_urun: selectedRakip || '',
+      rakip_etken: selectedRakipEtken || '',
+      rakip_form: selectedRakipForm || '',
       ogrenme_stili: aktifStiller.map(id => STYLE_LABELS[id] || id).join(', '),
       stil_cprlar: stilCprlar,
     };
 
-    const docDef = buildDocDefinition(pdfData);
-    const fileName = sanitizeFilename(`FAST_CPR_${pdfData.urun || 'Rapor'}.pdf`);
-    await downloadPDF(docDef, fileName);
-
     if (!currentUser?.kullanici_id) return;
-    setSavingStyle(true);
+    setSavingStyle(birincilStil);
     try {
       const res = await fetch('/api/pdf/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           kullanici_id: currentUser.kullanici_id,
+          firma_id: currentUser.firma_id,
+          urun_id: selectedUrun.id,
+          atc_kodu_4: selectedUrun.atc_kodu_4 || '',
+          hasta_sikayeti: hastaSikayeti,
+          atc_claim: atcClaimMetni,
+          stil_kodu: birincilStil,
+          rakip_urun: selectedRakip || '',
+          rakip_etken: selectedRakipEtken || '',
+          rakip_form: selectedRakipForm || '',
+          parts: stilMeta?.parts || null,
           feedback_ids: arsivlenecekFeedbackIdler,
           feedback_id: arsivlenecekFeedbackIdler[0] ?? null,
           ...pdfData,
         })
       });
       const result = await res.json();
-      if (result.success) {
-        aktifStiller.forEach(id => {
-          unarchivedRef.current[id] = null;
-        });
-        setFeedbackIds(prev => {
-          const next = { ...prev };
-          aktifStiller.forEach(id => { next[id] = null; });
-          return next;
-        });
-        toast.success('PDF indirildi ve arşive eklendi.');
-        cprUretildi.current = false;
-        manuelDuzenlendi.current = {};
+      if (!result.success) {
+        throw new Error(result.error || 'PDF kaydedilemedi');
       }
+
+      // Onaylanan hasta şikâyetini yerel havuz durumuna da anında yansıt (yenilemeye gerek kalmadan DB listesinde görünsün)
+      if (result.havuz_kaydi) {
+        const hk = result.havuz_kaydi;
+        const normKey = String(hk.problem || '').trim().toLocaleLowerCase('tr-TR');
+        setDbSikayetItems(prev => {
+          const varMi = prev.some(
+            item => String(item.problem || '').trim().toLocaleLowerCase('tr-TR') === normKey
+          );
+          if (varMi) {
+            return prev.map(item =>
+              String(item.problem || '').trim().toLocaleLowerCase('tr-TR') === normKey
+                ? { ...item, sira: hk.sira, claim: hk.claim, secim_sayisi: hk.secim_sayisi, kaynak: 'db' }
+                : item
+            );
+          }
+          return [...prev, {
+            sira: hk.sira,
+            problem: hk.problem,
+            claim: hk.claim,
+            secim_sayisi: hk.secim_sayisi || 1,
+            kaynak: 'db',
+          }];
+        });
+        setAiSikayetItems(prev =>
+          prev.filter(item => String(item.problem || '').trim().toLocaleLowerCase('tr-TR') !== normKey)
+        );
+        setSelectedSikayetObj(prev =>
+          prev && String(prev.problem || '').trim().toLocaleLowerCase('tr-TR') === normKey
+            ? { ...prev, sira: hk.sira, claim: hk.claim, kaynak: 'db' }
+            : prev
+        );
+      }
+
+      aktifStiller.forEach(id => {
+        unarchivedRef.current[id] = null;
+      });
+      setFeedbackIds(prev => {
+        const next = { ...prev };
+        aktifStiller.forEach(id => { next[id] = null; });
+        return next;
+      });
+
+      const docDef = buildDocDefinition(pdfData);
+      const fileName = sanitizeFilename(`FAST_CPR_${pdfData.urun || 'Rapor'}_${birincilStil}.pdf`);
+      await downloadPDF(docDef, fileName);
+
+      toast.success('Onaylı CPR kaydedildi ve PDF indirildi.');
+      cprUretildi.current = false;
+      manuelDuzenlendi.current = {};
     } catch (err) {
       console.error('PDF kaydedilemedi:', err);
-      toast.error('PDF arşive kaydedilemedi.');
+      toast.error(err?.message || 'PDF kaydedilemedi.');
     } finally {
       setSavingStyle(null);
     }
-  }, [selectedUrun, learningStyles, cprTexts, usageType, posology, selectedClaimText, currentUser, feedbackIds, setFeedbackIds, toast]);
+  }, [
+    selectedUrun,
+    learningStyles,
+    cprTexts,
+    cprMetaByStyle,
+    selectedSikayetObj,
+    setDbSikayetItems,
+    setAiSikayetItems,
+    setSelectedSikayetObj,
+    selectedProblem,
+    selectedClaimText,
+    selectedRakip,
+    selectedRakipEtken,
+    selectedRakipForm,
+    usageType,
+    posology,
+    currentUser,
+    feedbackIds,
+    setFeedbackIds,
+    toast,
+  ]);
 
   const toggleNeden = useCallback((key) => {
     setSeciliNedenler(prev => {
@@ -430,9 +631,11 @@ export function useStyleCPR() {
     audioState,
     savingStyle,
     modal,
+    hazirPdfModal,
     seciliNedenler,
     modalLoading,
     cprTexts,
+    cprMetaByStyle,
     kartAcik,
     visibleStyles,
     textareaRefs,
@@ -440,6 +643,8 @@ export function useStyleCPR() {
     manuelDuzenlendi,
     setCprTexts,
     handleConvert,
+    handleHazirPdfEvet,
+    handleHazirPdfHayir,
     handleToggleAudio,
     handleSaveAndDownload,
     toggleNeden,

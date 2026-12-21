@@ -18,7 +18,7 @@ export async function GET(request) {
 
     let query = supabase
       .from('urunler')
-      .select('id, atc_kodu, urun_adi, kullanim_sekli, firma_id')
+      .select('id, atc_kodu, atc_kodu_4, urun_adi, kullanim_sekli, firma_id')
       .eq('aktif', true)
       .order('urun_adi', { ascending: true })
 

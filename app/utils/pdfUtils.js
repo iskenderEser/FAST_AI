@@ -104,9 +104,13 @@ export function buildDocDefinition(pdf) {
   // Product Information Section
   addSectionTitle(content, 'Ürün Bilgileri');
   addTextField(content, 'Ürün', pdf.urun);
-  addTextField(content, 'Tedavi Alanı', pdf.tedavi_alani);
+  addTextField(content, 'Tedavi Alanı', pdf.atc_kodu_4 || pdf.tedavi_alani);
   addTextField(content, 'Kullanım Şekli', pdf.kullanim_sekli);
   addTextField(content, 'Pozoloji', pdf.pozoloji);
+  if (pdf.rakip_urun || pdf.rakip_etken) {
+    const rakipOzet = [pdf.rakip_urun, pdf.rakip_etken, pdf.rakip_form].filter(Boolean).join(' — ');
+    addTextField(content, 'Rakip Ürün', rakipOzet);
+  }
   addSpacer(content);
 
   // Doctor Profile Section
@@ -114,9 +118,9 @@ export function buildDocDefinition(pdf) {
   addTextField(content, 'Öğrenme Stili', pdf.ogrenme_stili);
   addSpacer(content);
 
-  // Patient Claim Section
-  addSectionTitle(content, 'Hasta Şikayeti (Claim)');
-  content.push({ text: pdf.claim || '—', style: 'cprText' });
+  // Patient Complaint Section
+  addSectionTitle(content, 'Hasta Şikayeti');
+  content.push({ text: pdf.hasta_sikayeti || pdf.claim || '—', style: 'cprText' });
   addSpacer(content);
 
   // Style-Based CPRs Section
@@ -181,5 +185,19 @@ export function sanitizeFilename(filename, maxLength = 100) {
 
 export async function downloadPDF(docDefinition, fileName) {
   const pdfDoc = pdfMake.createPdf(docDefinition);
+  await pdfDoc.download(fileName);
+}
+
+export async function openPDF(docDefinition, fileName = 'FAST_CPR_Rapor.pdf') {
+  const pdfDoc = pdfMake.createPdf(docDefinition);
+  if (typeof pdfDoc.open === 'function') {
+    try {
+      await pdfDoc.open();
+      return;
+    } catch {
+      await pdfDoc.download(fileName);
+      return;
+    }
+  }
   await pdfDoc.download(fileName);
 }

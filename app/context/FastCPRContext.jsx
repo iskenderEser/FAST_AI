@@ -25,11 +25,13 @@ export function FastCPRProvider({ children }) {
   const [posologyOptions, setPosologyOptions] = useState([]);
   const [posology, setPosology] = useState('');
 
-  // ─── Claim Listesi ──────────────────────────────────────────────
-  const [claims, setClaims] = useState([]);
-
-  // ─── Problem Listesi ────────────────────────────────────────────
-  const [problems, setProblems] = useState([]);
+  // ─── Claim / Hasta Şikâyeti Havuzu (4. Seviye ATC + Geriye Uyum) ─
+  const [claims, setClaims]                       = useState([]);
+  const [problems, setProblems]                   = useState([]);
+  const [dbSikayetItems, setDbSikayetItems]       = useState([]);
+  const [aiSikayetItems, setAiSikayetItems]       = useState([]);
+  const [sikayetLoading, setSikayetLoading]       = useState(false);
+  const [selectedSikayetObj, setSelectedSikayetObj] = useState(null);
 
   // ─── Seçili Claim ───────────────────────────────────────────────
   const [selectedClaim, setSelectedClaim]         = useState('');
@@ -85,8 +87,34 @@ export function FastCPRProvider({ children }) {
     loadFarmasotikFormlar();
   }, [currentUser]);
 
+  async function fetchYeniSikayetOnerileri(urunObj, haricMetinler = []) {
+    if (!urunObj?.atc_kodu_4) return [];
+    setSikayetLoading(true);
+    try {
+      const res = await fetch('/api/cpr/suggest-problems', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          atc_kodu_4: urunObj.atc_kodu_4,
+          urun_id: urunObj.id,
+          haric_tut: haricMetinler,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.suggestions)) {
+        setAiSikayetItems(data.suggestions);
+        return data.suggestions;
+      }
+    } catch (err) {
+      console.error('Yeni hasta şikâyeti önerileri alınamadı:', err);
+    } finally {
+      setSikayetLoading(false);
+    }
+    return [];
+  }
+
   // ────────────────────────────────────────────────────────────────
-  // Ürün seçilince detay + claim + problem listesini çek
+  // Ürün seçilince detay + 4. seviye ATC hasta şikâyeti listesini çek
   // ────────────────────────────────────────────────────────────────
   async function handleUrunSelect(urunId) {
     if (!urunId) {
@@ -96,6 +124,9 @@ export function FastCPRProvider({ children }) {
       setPosology('');
       setClaims([]);
       setProblems([]);
+      setDbSikayetItems([]);
+      setAiSikayetItems([]);
+      setSelectedSikayetObj(null);
       setSelectedClaim('');
       setSelectedClaimText('');
       setSelectedProblem('');
@@ -108,6 +139,20 @@ export function FastCPRProvider({ children }) {
     }
 
     try {
+      setSelectedClaim('');
+      setSelectedClaimText('');
+      setSelectedProblem('');
+      setSelectedSikayetObj(null);
+      setDbSikayetItems([]);
+      setAiSikayetItems([]);
+      setClaims([]);
+      setProblems([]);
+      setSelectedRakip('');
+      setSelectedRakipEtken('');
+      setSelectedRakipForm('');
+      setCprTexts({ activist: '', reflector: '', theorist: '', pragmatist: '' });
+      setFeedbackIds({ activist: null, reflector: null, theorist: null, pragmatist: null });
+
       const detayRes  = await fetch(`/api/urun/detail?id=${urunId}`);
       const detayData = await detayRes.json();
 
@@ -118,36 +163,70 @@ export function FastCPRProvider({ children }) {
         setPosologyOptions(u.pozoloji  || []);
         setPosology(u.pozoloji?.[0]    || '');
 
-        const contentRes  = await fetch(`/api/cpr/get-content?atc=${u.atc_kodu}`);
-        const contentData = await contentRes.json();
-        if (contentData.success) {
-          setClaims(contentData.claims   || []);
+        if (u.atc_kodu_4) {
+          // 4. Seviye ATC akışı: önce DB'deki onaylı atc_problems kayıtlarına bak (0 token)
+          const contentRes  = await fetch(`/api/cpr/get-content?atc4=${encodeURIComponent(u.atc_kodu_4)}`);
+          const contentData = await contentRes.json();
+          const kayitliItems = contentData.success ? (contentData.items || []) : [];
+          setDbSikayetItems(kayitliItems);
           setProblems(contentData.problems || []);
+          setClaims(contentData.claims || []);
+
+          // Day 1: DB'de henüz 0 onaylı kayıt varsa otomatik 5 hasta şikâyeti üret
+          if (kayitliItems.length === 0) {
+            await fetchYeniSikayetOnerileri(u, []);
+          }
+        } else {
+          // Henüz 4. seviye ATC tanımlanmamış eski ürünlerde mevcut 2. seviye yedek akış
+          const contentRes  = await fetch(`/api/cpr/get-content?atc=${encodeURIComponent(u.atc_kodu)}`);
+          const contentData = await contentRes.json();
+          if (contentData.success) {
+            setClaims(contentData.claims || []);
+            setProblems(contentData.problems || []);
+          }
         }
       }
-
-      setSelectedClaim('');
-      setSelectedClaimText('');
-      setSelectedProblem('');
-      setSelectedRakip('');
-      setSelectedRakipEtken('');
-      setSelectedRakipForm('');
-      setCprTexts({ activist: '', reflector: '', theorist: '', pragmatist: '' });
-      setFeedbackIds({ activist: null, reflector: null, theorist: null, pragmatist: null });
-
     } catch (err) {
       console.error('Ürün detayı yüklenemedi:', err);
     }
   }
 
   // ────────────────────────────────────────────────────────────────
-  // Claim seçilince — aynı sira numarasına sahip problem'i eşleştir
+  // Kullanıcı "Yeni Şikâyet Üret / Yeniden Üret" tıkladığında yeni 5 öneri al
   // ────────────────────────────────────────────────────────────────
-  function handleClaimChange(claimText) {
-    setSelectedClaim(claimText);
-    setSelectedClaimText(claimText);
+  async function handleYeniSikayetUret() {
+    if (!selectedUrun?.atc_kodu_4 || sikayetLoading) return;
+    const haricMetinler = [
+      ...dbSikayetItems.map(i => i.problem),
+      ...aiSikayetItems.map(i => i.problem),
+    ];
+    // Mevcut seçim bir AI önerisiyse temizle
+    if (selectedSikayetObj?.kaynak === 'ai') {
+      setSelectedSikayetObj(null);
+      setSelectedClaim('');
+      setSelectedClaimText('');
+      setSelectedProblem('');
+    }
+    await fetchYeniSikayetOnerileri(selectedUrun, haricMetinler);
+  }
 
-    const seciliClaim = claims.find(c => c.claim === claimText);
+  // ────────────────────────────────────────────────────────────────
+  // Hasta Şikâyeti seçilince — 4. seviye ATC modunda problem + (varsa onaylı claim) eşleştir
+  // ────────────────────────────────────────────────────────────────
+  function handleClaimChange(secilenDeger) {
+    setSelectedClaim(secilenDeger);
+
+    if (selectedUrun?.atc_kodu_4) {
+      const birlesikListe = [...aiSikayetItems, ...dbSikayetItems];
+      const bulunan = birlesikListe.find(item => item.problem === secilenDeger) || null;
+      setSelectedSikayetObj(bulunan);
+      setSelectedProblem(bulunan?.problem || secilenDeger || '');
+      setSelectedClaimText(bulunan?.claim || bulunan?.problem || secilenDeger || '');
+      return;
+    }
+
+    setSelectedClaimText(secilenDeger);
+    const seciliClaim = claims.find(c => c.claim === secilenDeger);
     if (seciliClaim && seciliClaim.sira !== undefined && seciliClaim.sira !== null) {
       const eslesenProblem = problems.find(p => Number(p.sira) === Number(seciliClaim.sira));
       setSelectedProblem(eslesenProblem?.problem || '');
@@ -211,10 +290,19 @@ export function FastCPRProvider({ children }) {
     posology,
     setPosology,
 
-    // Claim
+    // Claim & 4. Seviye ATC Hasta Şikâyeti Havuzu
     claims,
+    dbSikayetItems,
+    aiSikayetItems,
+    sikayetLoading,
+    selectedSikayetObj,
+    setDbSikayetItems,
+    setAiSikayetItems,
+    setSelectedSikayetObj,
+    handleYeniSikayetUret,
     selectedClaim,
     selectedClaimText,
+    setSelectedClaimText,
     handleClaimChange,
 
     // Problem

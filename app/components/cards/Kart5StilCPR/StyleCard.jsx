@@ -95,9 +95,12 @@ export function StyleCard({
         <div className="textarea-wrapper">
           <textarea
             ref={textareaRef}
-            className="styled-cpr-area styled-cpr-area--full"
+            className="styled-cpr-area styled-cpr-area--full styled-cpr-area--locked"
             value={cprText}
-            onChange={onTextChange}
+            readOnly
+            onCopy={(e) => e.preventDefault()}
+            onCut={(e) => e.preventDefault()}
+            onContextMenu={(e) => e.preventDefault()}
             placeholder="CPR Üret butonuna basın."
           />
         </div>
@@ -144,7 +147,7 @@ export function StyleCard({
             ) : (
               <>
                 <FileDown size={14} aria-hidden="true" />
-                <span>PDF İndir & Arşivle</span>
+                <span>PDF Olarak Kaydet</span>
               </>
             )}
           </Button>

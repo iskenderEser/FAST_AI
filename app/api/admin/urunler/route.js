@@ -13,6 +13,8 @@ export async function POST(request) {
       etken_madde,
       endikasyonlar,
       atc_kodu,
+      atc_kodu_4,
+      atc_adi_4,
       kullanim_sekli,
       pozoloji,
       ozellikler,
@@ -20,13 +22,37 @@ export async function POST(request) {
     } = await request.json()
 
     const hedefFirmaId = auth.user.rol === 'admin' ? firma_id : (firma_id || auth.user.firma_id)
+    const temizAtc4 = String(atc_kodu_4 || '').trim().toUpperCase()
 
-    if (!urun_adi || !atc_kodu || !hedefFirmaId) {
-      return NextResponse.json({ error: 'Ürün adı, ATC kodu ve firma zorunlu' }, { status: 400 })
+    if (!urun_adi || !temizAtc4 || !hedefFirmaId) {
+      return NextResponse.json({ error: 'Ürün adı, 4. seviye ATC kodu ve firma zorunlu' }, { status: 400 })
     }
+
+    if (!/^[A-Z]\d{2}[A-Z]{2}$/.test(temizAtc4)) {
+      return NextResponse.json({ error: 'ATC kodu 4. seviye (5 karakter, örn: J01FA) olmalıdır' }, { status: 400 })
+    }
+
+    const ustAtc2 = (atc_kodu && /^[A-Z]\d{2}$/.test(String(atc_kodu).trim().toUpperCase()))
+      ? String(atc_kodu).trim().toUpperCase()
+      : temizAtc4.slice(0, 3)
 
     if (auth.user.rol === 'yonetici' && hedefFirmaId !== auth.user.firma_id) {
       return NextResponse.json({ success: false, error: 'Başka bir firmaya ürün ekleyemezsiniz' }, { status: 403 })
+    }
+
+    const { data: mevcutAtc4 } = await supabase
+      .from('atc_kodlari')
+      .select('kod')
+      .eq('kod', temizAtc4)
+      .maybeSingle()
+
+    if (!mevcutAtc4) {
+      await supabase.from('atc_kodlari').insert({
+        kod: temizAtc4,
+        aciklama: String(atc_adi_4 || `${temizAtc4} Alt Grubu`).trim(),
+        seviye: 4,
+        ust_kod: ustAtc2,
+      })
     }
 
     const { data, error } = await supabase
@@ -36,7 +62,8 @@ export async function POST(request) {
         urun_adi,
         etken_madde:             (etken_madde || '').trim(),
         endikasyonlar:           Array.isArray(endikasyonlar) ? endikasyonlar : [],
-        atc_kodu,
+        atc_kodu:                ustAtc2,
+        atc_kodu_4:              temizAtc4,
         kullanim_sekli:          kullanim_sekli || '',
         pozoloji:                pozoloji       || [],
         ozellikler:              ozellikler     || [],
@@ -89,6 +116,8 @@ export async function PATCH(request) {
       etken_madde,
       endikasyonlar,
       atc_kodu,
+      atc_kodu_4,
+      atc_adi_4,
       kullanim_sekli,
       pozoloji,
       ozellikler,
@@ -104,7 +133,32 @@ export async function PATCH(request) {
     if (urun_adi       !== undefined) updateData.urun_adi       = urun_adi
     if (etken_madde    !== undefined) updateData.etken_madde    = (etken_madde || '').trim()
     if (endikasyonlar  !== undefined) updateData.endikasyonlar  = Array.isArray(endikasyonlar) ? endikasyonlar : []
-    if (atc_kodu       !== undefined) updateData.atc_kodu       = atc_kodu
+
+    if (atc_kodu_4 !== undefined) {
+      const temizAtc4 = String(atc_kodu_4 || '').trim().toUpperCase()
+      if (!/^[A-Z]\d{2}[A-Z]{2}$/.test(temizAtc4)) {
+        return NextResponse.json({ error: 'ATC kodu 4. seviye (5 karakter, örn: J01FA) olmalıdır' }, { status: 400 })
+      }
+      const ustAtc2 = temizAtc4.slice(0, 3)
+      const { data: mevcutAtc4 } = await supabase
+        .from('atc_kodlari')
+        .select('kod')
+        .eq('kod', temizAtc4)
+        .maybeSingle()
+
+      if (!mevcutAtc4) {
+        await supabase.from('atc_kodlari').insert({
+          kod: temizAtc4,
+          aciklama: String(atc_adi_4 || `${temizAtc4} Alt Grubu`).trim(),
+          seviye: 4,
+          ust_kod: ustAtc2,
+        })
+      }
+      updateData.atc_kodu_4 = temizAtc4
+      updateData.atc_kodu   = ustAtc2
+    } else if (atc_kodu !== undefined) {
+      updateData.atc_kodu = atc_kodu
+    }
     if (kullanim_sekli !== undefined) updateData.kullanim_sekli = kullanim_sekli
     if (pozoloji       !== undefined) updateData.pozoloji       = pozoloji
     if (ozellikler     !== undefined) updateData.ozellikler     = ozellikler
