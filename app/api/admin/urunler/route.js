@@ -10,6 +10,8 @@ export async function POST(request) {
     const {
       firma_id,
       urun_adi,
+      etken_madde,
+      endikasyonlar,
       atc_kodu,
       kullanim_sekli,
       pozoloji,
@@ -32,6 +34,8 @@ export async function POST(request) {
       .insert({
         firma_id: hedefFirmaId,
         urun_adi,
+        etken_madde:             (etken_madde || '').trim(),
+        endikasyonlar:           Array.isArray(endikasyonlar) ? endikasyonlar : [],
         atc_kodu,
         kullanim_sekli:          kullanim_sekli || '',
         pozoloji:                pozoloji       || [],
@@ -82,6 +86,8 @@ export async function PATCH(request) {
     const {
       firma_id,
       urun_adi,
+      etken_madde,
+      endikasyonlar,
       atc_kodu,
       kullanim_sekli,
       pozoloji,
@@ -96,6 +102,8 @@ export async function PATCH(request) {
     }
     if (auth.user.rol === 'admin' && firma_id)  updateData.firma_id = firma_id
     if (urun_adi       !== undefined) updateData.urun_adi       = urun_adi
+    if (etken_madde    !== undefined) updateData.etken_madde    = (etken_madde || '').trim()
+    if (endikasyonlar  !== undefined) updateData.endikasyonlar  = Array.isArray(endikasyonlar) ? endikasyonlar : []
     if (atc_kodu       !== undefined) updateData.atc_kodu       = atc_kodu
     if (kullanim_sekli !== undefined) updateData.kullanim_sekli = kullanim_sekli
     if (pozoloji       !== undefined) updateData.pozoloji       = pozoloji

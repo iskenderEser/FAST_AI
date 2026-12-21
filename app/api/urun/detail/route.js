@@ -16,7 +16,7 @@ export async function GET(request) {
 
     const { data, error } = await supabase
       .from('urunler')
-      .select('id, firma_id, atc_kodu, urun_adi, kullanim_sekli, pozoloji, ozellikler, kullanim_sekli_editable, pozoloji_editable, ozellikler_editable, avantaj_editable, fayda_editable')
+      .select('id, firma_id, atc_kodu, urun_adi, etken_madde, endikasyonlar, kullanim_sekli, pozoloji, ozellikler, kullanim_sekli_editable, pozoloji_editable, ozellikler_editable, avantaj_editable, fayda_editable')
       .eq('id', id)
       .eq('aktif', true)
       .single()

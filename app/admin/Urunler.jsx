@@ -24,6 +24,8 @@ export default function Urunler() {
 
   const [seciliFirmaId, setSeciliFirmaId]   = useState('');
   const [urunAdi, setUrunAdi]               = useState('');
+  const [etkenMadde, setEtkenMadde]         = useState('');
+  const [endikasyonlar, setEndikasyonlar]   = useState('');
   const [atcKodu, setAtcKodu]               = useState('');
   const [atcOneri, setAtcOneri]             = useState('');
   const [atcYukleniyor, setAtcYukleniyor]   = useState(false);
@@ -107,6 +109,8 @@ export default function Urunler() {
       const body = {
         firma_id:       firmaId,
         urun_adi:       urunAdi.trim(),
+        etken_madde:    etkenMadde.trim(),
+        endikasyonlar:  endikasyonlar.split('\n').map(s => s.trim()).filter(Boolean),
         atc_kodu:       atcKodu,
         kullanim_sekli: kullanim,
         pozoloji:       pozoloji.split('\n').map(s => s.trim()).filter(Boolean),
@@ -135,7 +139,8 @@ export default function Urunler() {
 
   function resetForm() {
     setSeciliFirmaId('');
-    setUrunAdi(''); setAtcKodu(''); setAtcOneri('');
+    setUrunAdi(''); setEtkenMadde(''); setEndikasyonlar('');
+    setAtcKodu(''); setAtcOneri('');
     setKullanim(''); setPozoloji(''); setOzellikler('');
     setEditUrun(null); setMsg('');
   }
@@ -149,6 +154,8 @@ export default function Urunler() {
         setEditUrun(d);
         setSeciliFirmaId(d.firma_id || '');
         setUrunAdi(d.urun_adi);
+        setEtkenMadde(d.etken_madde || '');
+        setEndikasyonlar((d.endikasyonlar || []).join('\n'));
         setAtcKodu(d.atc_kodu);
         setKullanim(d.kullanim_sekli || '');
         setPozoloji((d.pozoloji || []).join('\n'));
@@ -257,6 +264,33 @@ export default function Urunler() {
         <div className="admin-form__group">
           <label className="admin-form__label">Ürün Adı *</label>
           <input className="admin-form__input" value={urunAdi} onChange={e => setUrunAdi(e.target.value)} placeholder="Zoramisin, Fluzon..." />
+        </div>
+
+        <div className="admin-form__group">
+          <label className="admin-form__label">Etken Madde</label>
+          <input
+            className="admin-form__input"
+            value={etkenMadde}
+            onChange={e => setEtkenMadde(e.target.value)}
+            placeholder="Örn: azitromisin veya amoksisilin-klavulanik asit"
+          />
+          <div className="admin-form__hint">
+            Tek etken maddeyi düz yazın; kombine ürünlerde etken maddeleri tire (-) ile ayırın.
+          </div>
+        </div>
+
+        <div className="admin-form__group">
+          <label className="admin-form__label">Onaylı Endikasyonlar (her satır bir endikasyon)</label>
+          <textarea
+            className="admin-form__textarea"
+            value={endikasyonlar}
+            onChange={e => setEndikasyonlar(e.target.value)}
+            placeholder={'Akut bakteriyel tonsillofarenjit\nAkut bakteriyel sinüzit...'}
+            rows={3}
+          />
+          <div className="admin-form__hint">
+            Ürünün KÜB&apos;ünde yer alan ve poliklinikte tanıtımı yapılan endikasyonları her satıra bir adet yazın.
+          </div>
         </div>
 
         <div className="admin-form__group">

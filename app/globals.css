@@ -234,6 +234,13 @@
   margin-bottom: var(--space-1);
 }
 
+.admin-form__hint {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
 .admin-form__input {
   width: 100%;
   padding: var(--space-2) 10px;
