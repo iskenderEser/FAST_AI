@@ -9,7 +9,6 @@ export async function GET(request) {
 
     const { searchParams } = new URL(request.url)
     const type       = searchParams.get('type')
-    const atc_kodu   = searchParams.get('atc')
     const atc_kodu_4 = searchParams.get('atc4')
 
     // S4 soruları
@@ -87,25 +86,6 @@ export async function GET(request) {
         problems: problems || [],
         claims: claims || [],
       })
-    }
-
-    // ATC içerikleri
-    if (atc_kodu) {
-      const { data: claims } = await supabase
-        .from('atc_claims')
-        .select('sira, claim')
-        .eq('atc_kodu', atc_kodu)
-        .eq('aktif', true)
-        .order('sira')
-
-      const { data: problems } = await supabase
-        .from('atc_problems')
-        .select('sira, problem')
-        .eq('atc_kodu', atc_kodu)
-        .eq('aktif', true)
-        .order('sira')
-
-      return NextResponse.json({ success: true, claims, problems })
     }
 
     return NextResponse.json({ error: 'Geçersiz parametre' }, { status: 400 })

@@ -93,7 +93,13 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: 'Bu ürüne erişim yetkiniz yok' }, { status: 403 })
     }
 
-    const isAtc4 = Boolean(urunKaydi.atc_kodu_4)
+    if (!urunKaydi.atc_kodu_4) {
+      return NextResponse.json(
+        { error: 'Bu ürün için 4. seviye ATC kodu tanımlanmamış.' },
+        { status: 400 }
+      )
+    }
+
     const secilenHastaSikayeti = String(hasta_sikayeti || problem || claim || '').trim()
 
     if (!stil || !urun || !secilenHastaSikayeti || !kullanim_sekli || !pozoloji) {
@@ -116,37 +122,32 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Prompt bulunamadı' }, { status: 404 })
     }
 
-    // 4. Seviye ATC akışında:
+    // 4. Seviye ATC akışı:
     // - Kullanıcı ekranda Hasta Şikâyetini (atc_problems) seçti
     // - DB'de kayıtlı onaylı atc_claim varsa onu kullan (0 ek üretim), yoksa arka planda yeni atc_claim oluştur
     // - NOT: Veritabanına (atc_problems / atc_claims) kayıt BU AŞAMADA YAPILMAZ; yalnızca PDF Olarak Kaydet aşamasında yapılır.
-    let promptHastaSikayeti = claim || secilenHastaSikayeti
-    let promptMedikalKarsilik = problem || secilenHastaSikayeti
+    const promptHastaSikayeti = secilenHastaSikayeti
     let cozumlenenAtcClaim = String(atc_claim || '').trim()
 
-    if (isAtc4) {
-      promptHastaSikayeti = secilenHastaSikayeti
+    if (!cozumlenenAtcClaim) {
+      let atcAciklama = ''
+      const { data: atc4Row } = await supabase
+        .from('atc_kodlari')
+        .select('aciklama')
+        .eq('kod', urunKaydi.atc_kodu_4)
+        .maybeSingle()
+      if (atc4Row?.aciklama) atcAciklama = atc4Row.aciklama
 
-      if (!cozumlenenAtcClaim) {
-        let atcAciklama = ''
-        const { data: atc4Row } = await supabase
-          .from('atc_kodlari')
-          .select('aciklama')
-          .eq('kod', urunKaydi.atc_kodu_4)
-          .maybeSingle()
-        if (atc4Row?.aciklama) atcAciklama = atc4Row.aciklama
-
-        cozumlenenAtcClaim = await generateArkaPlanAtcClaim({
-          hastaSikayeti: secilenHastaSikayeti,
-          atcKodu4: urunKaydi.atc_kodu_4,
-          atcAciklama,
-          etkenMadde: urunKaydi.etken_madde,
-          endikasyonlar: urunKaydi.endikasyonlar,
-        })
-      }
-
-      promptMedikalKarsilik = cozumlenenAtcClaim || secilenHastaSikayeti
+      cozumlenenAtcClaim = await generateArkaPlanAtcClaim({
+        hastaSikayeti: secilenHastaSikayeti,
+        atcKodu4: urunKaydi.atc_kodu_4,
+        atcAciklama,
+        etkenMadde: urunKaydi.etken_madde,
+        endikasyonlar: urunKaydi.endikasyonlar,
+      })
     }
+
+    const promptMedikalKarsilik = cozumlenenAtcClaim || secilenHastaSikayeti
 
     const ozelliklerStr = Array.isArray(ozellikler) ? ozellikler.join(', ') : (ozellikler || '')
 
@@ -200,7 +201,7 @@ export async function POST(request) {
       success:        true,
       cpr,
       hasta_sikayeti: promptHastaSikayeti,
-      atc_claim:      isAtc4 ? cozumlenenAtcClaim : (promptHastaSikayeti || ''),
+      atc_claim:      cozumlenenAtcClaim,
       parts,
       prompt_id:      data.id,
       feedback_id:    feedbackData?.id ?? null,

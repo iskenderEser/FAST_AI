@@ -20,7 +20,7 @@ function ProductDetailsSection({ selectedUrun, usageType, posology }) {
     <>
       <div className="ui-divider" />
       <div className="kart3-grid3">
-        <ReadonlyField label="Tedavi Alanı" value={selectedUrun.atc_kodu_4 || selectedUrun.atc_kodu} />
+        <ReadonlyField label="Tedavi Alanı" value={selectedUrun.atc_kodu_4 || 'Tanımlanmadı'} />
         <ReadonlyField label="Farmasötik Form" value={usageType} />
         <ReadonlyField label="Pozoloji" value={posology} />
       </div>
@@ -34,7 +34,6 @@ function ProductDetailsSection({ selectedUrun, usageType, posology }) {
 
 function ClaimSection({
   selectedUrun,
-  claims,
   dbSikayetItems,
   aiSikayetItems,
   sikayetLoading,
@@ -42,29 +41,37 @@ function ClaimSection({
   selectedClaim,
   onClaimChange,
 }) {
-  const isAtc4Mode = Boolean(selectedUrun?.atc_kodu_4);
+  const hasAtc4 = Boolean(selectedUrun?.atc_kodu_4);
 
   const claimOptions = useMemo(() => {
-    if (isAtc4Mode) {
-      const seen = new Set();
-      const opts = [];
-      for (const item of [...aiSikayetItems, ...dbSikayetItems]) {
-        const key = item.problem.toLocaleLowerCase('tr-TR');
-        if (seen.has(key)) continue;
-        seen.add(key);
-        opts.push({
-          value: item.problem,
-          label: item.problem,
-          group: item.kaynak === 'ai' && dbSikayetItems.length > 0 ? 'Yeni AI Önerileri' : undefined,
-        });
-      }
-      return opts;
+    if (!hasAtc4) return [];
+    const seen = new Set();
+    const opts = [];
+    for (const item of [...aiSikayetItems, ...dbSikayetItems]) {
+      const key = item.problem.toLocaleLowerCase('tr-TR');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      opts.push({
+        value: item.problem,
+        label: item.problem,
+        group: item.kaynak === 'ai' && dbSikayetItems.length > 0 ? 'Yeni AI Önerileri' : undefined,
+      });
     }
-    return claims.map((c) => ({ value: c.claim, label: c.claim }));
-  }, [isAtc4Mode, aiSikayetItems, dbSikayetItems, claims]);
+    return opts;
+  }, [hasAtc4, aiSikayetItems, dbSikayetItems]);
 
   if (!selectedUrun) return null;
-  if (!isAtc4Mode && !claims.length) return null;
+
+  if (!hasAtc4) {
+    return (
+      <>
+        <div className="ui-divider" />
+        <div className="ui-preview ui-preview--warm">
+          Bu ürün için henüz 4. seviye ATC kodu tanımlanmamış. Lütfen Yönetici Paneli &gt; Ürünler ekranından 4. seviye ATC kodunu kaydedin.
+        </div>
+      </>
+    );
+  }
 
   const butonEtiketi = dbSikayetItems.length === 0 && aiSikayetItems.length > 0
     ? 'Yeniden Üret'
@@ -75,26 +82,24 @@ function ClaimSection({
       <div className="ui-divider" />
       <div className="kart3-sikayet-header">
         <label className="ui-field__label">Hasta Şikayeti</label>
-        {isAtc4Mode && (
-          <Button
-            variant="ghost"
-            size="small"
-            onClick={onYeniSikayetUret}
-            disabled={sikayetLoading}
-          >
-            {sikayetLoading ? (
-              <>
-                <Loader2 size={14} className="ui-spin" aria-hidden="true" />
-                <span>Üretiliyor...</span>
-              </>
-            ) : (
-              <>
-                <Sparkles size={14} aria-hidden="true" />
-                <span>{butonEtiketi}</span>
-              </>
-            )}
-          </Button>
-        )}
+        <Button
+          variant="ghost"
+          size="small"
+          onClick={onYeniSikayetUret}
+          disabled={sikayetLoading}
+        >
+          {sikayetLoading ? (
+            <>
+              <Loader2 size={14} className="ui-spin" aria-hidden="true" />
+              <span>Üretiliyor...</span>
+            </>
+          ) : (
+            <>
+              <Sparkles size={14} aria-hidden="true" />
+              <span>{butonEtiketi}</span>
+            </>
+          )}
+        </Button>
       </div>
 
       <SearchableSelect
@@ -205,7 +210,6 @@ export default function Kart3TedaviUrun() {
     handleUrunSelect,
     usageType,
     posology,
-    claims,
     dbSikayetItems,
     aiSikayetItems,
     sikayetLoading,
@@ -223,7 +227,7 @@ export default function Kart3TedaviUrun() {
       urunler.map((u) => ({
         value: String(u.id),
         label: u.urun_adi,
-        searchText: `${u.urun_adi} ${u.atc_kodu_4 || ''} ${u.atc_kodu || ''}`,
+        searchText: `${u.urun_adi} ${u.atc_kodu_4 || ''}`,
       })),
     [urunler]
   );
@@ -256,7 +260,6 @@ export default function Kart3TedaviUrun() {
 
         <ClaimSection
           selectedUrun={selectedUrun}
-          claims={claims}
           dbSikayetItems={dbSikayetItems}
           aiSikayetItems={aiSikayetItems}
           sikayetLoading={sikayetLoading}

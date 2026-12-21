@@ -176,14 +176,6 @@ export function FastCPRProvider({ children }) {
           if (kayitliItems.length === 0) {
             await fetchYeniSikayetOnerileri(u, []);
           }
-        } else {
-          // Henüz 4. seviye ATC tanımlanmamış eski ürünlerde mevcut 2. seviye yedek akış
-          const contentRes  = await fetch(`/api/cpr/get-content?atc=${encodeURIComponent(u.atc_kodu)}`);
-          const contentData = await contentRes.json();
-          if (contentData.success) {
-            setClaims(contentData.claims || []);
-            setProblems(contentData.problems || []);
-          }
         }
       }
     } catch (err) {
@@ -211,28 +203,15 @@ export function FastCPRProvider({ children }) {
   }
 
   // ────────────────────────────────────────────────────────────────
-  // Hasta Şikâyeti seçilince — 4. seviye ATC modunda problem + (varsa onaylı claim) eşleştir
+  // Hasta Şikâyeti seçilince — 4. seviye ATC problem + (varsa onaylı claim) eşleştir
   // ────────────────────────────────────────────────────────────────
   function handleClaimChange(secilenDeger) {
     setSelectedClaim(secilenDeger);
-
-    if (selectedUrun?.atc_kodu_4) {
-      const birlesikListe = [...aiSikayetItems, ...dbSikayetItems];
-      const bulunan = birlesikListe.find(item => item.problem === secilenDeger) || null;
-      setSelectedSikayetObj(bulunan);
-      setSelectedProblem(bulunan?.problem || secilenDeger || '');
-      setSelectedClaimText(bulunan?.claim || bulunan?.problem || secilenDeger || '');
-      return;
-    }
-
-    setSelectedClaimText(secilenDeger);
-    const seciliClaim = claims.find(c => c.claim === secilenDeger);
-    if (seciliClaim && seciliClaim.sira !== undefined && seciliClaim.sira !== null) {
-      const eslesenProblem = problems.find(p => Number(p.sira) === Number(seciliClaim.sira));
-      setSelectedProblem(eslesenProblem?.problem || '');
-    } else {
-      setSelectedProblem('');
-    }
+    const birlesikListe = [...aiSikayetItems, ...dbSikayetItems];
+    const bulunan = birlesikListe.find(item => item.problem === secilenDeger) || null;
+    setSelectedSikayetObj(bulunan);
+    setSelectedProblem(bulunan?.problem || secilenDeger || '');
+    setSelectedClaimText(bulunan?.claim || bulunan?.problem || secilenDeger || '');
   }
 
   // ────────────────────────────────────────────────────────────────
