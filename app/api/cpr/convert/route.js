@@ -42,6 +42,25 @@ Sadece tek satır medikal klinik tablo ifadesi:`
     .trim()
 }
 
+// v4: Ajan yalnızca etkiyi yazar; hasta şikâyeti burada eklenerek Claim cümlesi tamamlanır.
+function claimCumlesiKur(hastaSikayeti, hamEtki) {
+  const sikayet = String(hastaSikayeti || '')
+    .trim()
+    .replace(/^["'“”«»\s]+|["'“”«».\s]+$/g, '')
+
+  let etki = String(hamEtki || '').replace(/\s+/g, ' ').trim()
+
+  // Ajan cümlenin tamamını yazdıysa yalnızca etki kısmını al
+  const bolunmus = etki.split(/diyen hastalarınız\s*,?/i)
+  if (bolunmus.length > 1) etki = bolunmus[bolunmus.length - 1]
+
+  etki = etki.replace(/^["'“”«»….\s]+|["'“”«»….\s]+$/g, '')
+  if (!etki) throw new Error('Etki üretilemedi, lütfen tekrar deneyin.')
+
+  etki = etki.charAt(0).toLocaleLowerCase('tr-TR') + etki.slice(1)
+  return `"${sikayet}" diyen hastalarınız, ${etki}.`
+}
+
 export async function POST(request) {
   try {
     const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
@@ -113,7 +132,7 @@ export async function POST(request) {
 
     const { data, error } = await supabase
       .from('cpr_prompts')
-      .select('id, prompt_text')
+      .select('id, prompt_text, versiyon')
       .eq('stil', stil)
       .eq('aktif', true)
       .single()
@@ -156,6 +175,7 @@ export async function POST(request) {
 
     const sablonDegiskenleri = {
       urun,
+      hasta_sikayeti: promptHastaSikayeti,
       ozellikler:     ozelliklerStr,
       claim:          promptHastaSikayeti,
       problem:        promptMedikalKarsilik,
@@ -165,7 +185,7 @@ export async function POST(request) {
     }
 
     const finalPrompt = data.prompt_text.replace(
-      /\{(urun|ozellikler|claim|problem|kullanim_sekli|pozoloji|rakip_bilgisi)\}/g,
+      /\{(urun|hasta_sikayeti|ozellikler|claim|problem|kullanim_sekli|pozoloji|rakip_bilgisi)\}/g,
       (_, anahtar) => String(sablonDegiskenleri[anahtar] ?? '')
     )
 
@@ -173,7 +193,9 @@ export async function POST(request) {
       temperature: 0.3,
       maxOutputTokens: 1000,
     })
-    const cpr = formatCprAsThreeParagraphs(rawCpr, { urun, rakipMolecules: trMolecules })
+    const cpr = data.versiyon === 'v4'
+      ? claimCumlesiKur(promptHastaSikayeti, rawCpr)
+      : formatCprAsThreeParagraphs(rawCpr, { urun, rakipMolecules: trMolecules })
     const parts = extractCprParts(cpr)
 
     // Kalite geri bildirim takibi için üretim logu (arsivlendi: false olarak başlar)
