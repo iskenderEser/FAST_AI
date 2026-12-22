@@ -157,10 +157,6 @@ function CompetitorSection({
       <div className="ui-divider" />
       <div className="kart3-rakip-header">
         <label className="ui-field__label">Rakip Ürün Bilgileri</label>
-        <span className="kart3-rakip-hint">
-          Kombine etken maddeleri tire (-) ile yazın:{' '}
-          <code className="kart3-rakip-hint__code">amoksisilin-klavulanik asit</code>
-        </span>
       </div>
       <div className="kart3-grid3">
         <TextInput
@@ -187,6 +183,9 @@ function CompetitorSection({
           searchPlaceholder="Form ara..."
         />
       </div>
+      <strong className="kart3-rakip-hint">
+        Kombine etken maddeleri aralarında tire &quot;-&quot; işareti ile yazın. Örnek &quot;<code className="kart3-rakip-hint__code">amoksisilin-klavulanik asit</code>&quot; gibi.
+      </strong>
       {(selectedRakip || selectedRakipEtken || selectedRakipForm) && (
         <div className="ui-preview ui-preview--warm">
           Rakip: <strong>{selectedRakip || 'Belirtilmedi'}</strong>

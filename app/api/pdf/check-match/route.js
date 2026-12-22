@@ -45,17 +45,7 @@ export async function POST(request) {
     const hedefRakipUrun = norm(rakip_urun)
     const hedefRakipEtken = norm(rakip_etken)
 
-    const { data: adaylar, error } = await supabase
-      .from('pdf_stock')
-      .select('*')
-      .eq('firma_id', urunKaydi.firma_id)
-      .eq('urun_id', urunKaydi.id)
-      .order('created_at', { ascending: false })
-      .limit(50)
-
-    if (error) throw error
-
-    const eslesen = (adaylar || []).find(row => {
+    function kayitEslesiyor(row) {
       // 1. Hasta şikâyeti eşleşmesi
       const rowSikayet = norm(row.hasta_sikayeti || row.claim)
       if (!rowSikayet || rowSikayet !== hedefSikayet) return false
@@ -79,17 +69,33 @@ export async function POST(request) {
         return hedefRakipUrun === rowRakipUrun
       }
       return hedefRakipEtken === rowRakipEtken
-    })
-
-    if (!eslesen) {
-      return NextResponse.json({ success: true, found: false })
     }
 
-    return NextResponse.json({
-      success: true,
-      found: true,
-      pdfRecord: eslesen,
-    })
+    const sayfaBoyutu = 100
+    let baslangic = 0
+    while (true) {
+      const { data: adaylar, error, count } = await supabase
+        .from('pdf_stock')
+        .select('*', { count: 'exact' })
+        .eq('kullanici_id', auth.user.kullanici_id)
+        .eq('urun_id', urunKaydi.id)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(baslangic, baslangic + sayfaBoyutu - 1)
+
+      if (error) throw error
+      if (!adaylar.length) break
+
+      const eslesenler = adaylar.filter(kayitEslesiyor).slice(0, 50)
+      if (eslesenler.length > 0) {
+        return NextResponse.json({ success: true, found: true, pdfRecord: eslesenler[0] })
+      }
+
+      baslangic += adaylar.length
+      if (baslangic >= count) break
+    }
+
+    return NextResponse.json({ success: true, found: false })
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })
   }

@@ -198,7 +198,6 @@ export async function POST(request) {
       .from('pdf_stock')
       .insert({
         kullanici_id,
-        firma_id:       cozumlenenFirmaId,
         urun_id:        urunKaydi?.id || urun_id || null,
         urun:           urun || urunKaydi?.urun_adi || '',
         tedavi_alani:   gecerliAtc4 || tedavi_alani || urunKaydi?.atc_kodu || '',

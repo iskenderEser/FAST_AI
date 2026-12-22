@@ -95,12 +95,10 @@ export function StyleCard({
         <div className="textarea-wrapper">
           <textarea
             ref={textareaRef}
-            className="styled-cpr-area styled-cpr-area--full styled-cpr-area--locked"
+            className="styled-cpr-area styled-cpr-area--full"
             value={cprText}
             readOnly
-            onCopy={(e) => e.preventDefault()}
             onCut={(e) => e.preventDefault()}
-            onContextMenu={(e) => e.preventDefault()}
             placeholder="CPR Üret butonuna basın."
           />
         </div>

@@ -3531,12 +3531,6 @@ body {
   line-height: 1.45;
 }
 
-.styled-cpr-area--locked {
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: default;
-}
-
 .kart3-rakip-header {
   display: flex;
   align-items: center;
