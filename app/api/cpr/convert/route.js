@@ -96,6 +96,19 @@ function propositionMetniKur(hamYanit, rakipMolecules) {
   return fixCombinationConjunctions(proposition, rakipMolecules)
 }
 
+// Recommendation yanıtındaki işaretleri, başlığı ve tırnakları temizler.
+function recommendationMetniKur(hamYanit, rakipMolecules) {
+  const recommendation = String(hamYanit || '')
+    .replace(/\*/g, '')
+    .replace(/^\s*RECOMMENDAT[İIiı]ON\s*:?/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^["“”«»]+|["“”«»]+$/g, '')
+    .trim()
+  if (!recommendation) throw new Error('Recommendation üretilemedi, lütfen tekrar deneyin.')
+  return fixCombinationConjunctions(recommendation, rakipMolecules)
+}
+
 function sablonuDoldur(sablon, degiskenler) {
   return sablon.replace(/\{(\w+)\}/g, (yer, anahtar) =>
     anahtar in degiskenler ? String(degiskenler[anahtar] ?? '') : yer
@@ -193,18 +206,21 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Prompt bulunamadı' }, { status: 404 })
     }
 
-    // v4'te Proposition ayrı prompttur (stil: proposition). Aktif kayıt yoksa yalnızca Claim üretilir.
+    // v4'te Proposition ve Recommendation ayrı prompttur (stil: proposition, recommendation).
+    // Aktif Proposition yoksa yalnızca Claim, aktif Recommendation yoksa Claim ve Proposition üretilir.
     const v4Mu = data.versiyon === 'v4'
     let propositionPromptu = ''
+    let recommendationPromptu = ''
     if (v4Mu) {
-      const { data: propositionKaydi, error: propositionError } = await supabase
+      const { data: bolumKayitlari, error: bolumError } = await supabase
         .from('cpr_prompts')
-        .select('prompt_text')
-        .eq('stil', 'proposition')
+        .select('stil, prompt_text')
+        .in('stil', ['proposition', 'recommendation'])
         .eq('aktif', true)
-        .maybeSingle()
-      if (propositionError) throw propositionError
-      propositionPromptu = propositionKaydi?.prompt_text || ''
+      if (bolumError) throw bolumError
+      const bolumPromptu = (bolum) => bolumKayitlari?.find((k) => k.stil === bolum)?.prompt_text || ''
+      propositionPromptu = bolumPromptu('proposition')
+      recommendationPromptu = bolumPromptu('recommendation')
     }
 
     // Rakip önce ürün havuzunda, yoksa TİTCK'daki KÜB'ünde aranır; beklememek için Claim yazılırken başlar.
@@ -278,16 +294,28 @@ export async function POST(request) {
     if (rakipIstegi) {
       const rakipSonucu = await rakipIstegi
       rakipKubKaynagi = rakipSonucu.kaynak
+      const rakipMolekulleri = extractCanonicalTrIngredients(rakipSonucu.etkenMadde)
+      const bolumDegiskenleri = {
+        ...sablonDegiskenleri,
+        claim_cumlesi: cpr,
+        endikasyon:    secilenEndikasyon.endikasyon,
+        rakip_bilgisi: rakipSonucu.rakipBilgisi,
+      }
       const rawProposition = await generateText(
-        sablonuDoldur(propositionPromptu, {
-          ...sablonDegiskenleri,
-          claim_cumlesi: cpr,
-          endikasyon:    secilenEndikasyon.endikasyon,
-          rakip_bilgisi: rakipSonucu.rakipBilgisi,
-        }),
+        sablonuDoldur(propositionPromptu, bolumDegiskenleri),
         { temperature: 0.3, maxOutputTokens: 1000 }
       )
-      cpr = `${cpr}\n\n${propositionMetniKur(rawProposition, extractCanonicalTrIngredients(rakipSonucu.etkenMadde))}`
+      const proposition = propositionMetniKur(rawProposition, rakipMolekulleri)
+      cpr = `${cpr}\n\n${proposition}`
+
+      // Recommendation, yazılan yararı andığı için Proposition'dan sonra üretilir
+      if (recommendationPromptu) {
+        const rawRecommendation = await generateText(
+          sablonuDoldur(recommendationPromptu, { ...bolumDegiskenleri, proposition_cumlesi: proposition }),
+          { temperature: 0.3, maxOutputTokens: 1000 }
+        )
+        cpr = `${cpr}\n\n${recommendationMetniKur(rawRecommendation, rakipMolekulleri)}`
+      }
     }
     const parts = extractCprParts(cpr)
 
