@@ -50,7 +50,7 @@ export async function GET(request) {
       const [{ data: problems, error: probErr }, { data: claims, error: claimErr }] = await Promise.all([
         supabase
           .from('atc_problems')
-          .select('id, sira, problem, secim_sayisi')
+          .select('id, sira, problem, endikasyon, secim_sayisi')
           .eq('atc_kodu', temizAtc4)
           .eq('aktif', true)
           .order('secim_sayisi', { ascending: false })
@@ -74,6 +74,7 @@ export async function GET(request) {
       const items = (problems || []).map(p => ({
         sira: p.sira,
         problem: p.problem,
+        endikasyon: p.endikasyon || '',
         claim: claimBySira.get(Number(p.sira)) || '',
         secim_sayisi: p.secim_sayisi ?? 1,
         kaynak: 'db',

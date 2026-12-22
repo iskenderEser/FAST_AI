@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { generateText } from '@/lib/aiClient'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
+import { getUrunEndikasyonlari, bulEndikasyon } from '@/lib/urunEndikasyon'
 import { resolveRakipBilgisiWithOpenFda } from '@/lib/openFdaClient'
 import { formatCprAsThreeParagraphs, extractCprParts } from '@/lib/cprParagraphFormatter'
 
@@ -10,18 +11,14 @@ async function generateArkaPlanAtcClaim({
   atcKodu4,
   atcAciklama,
   etkenMadde,
-  endikasyonlar,
+  endikasyon,
 }) {
-  const endikasyonStr = Array.isArray(endikasyonlar)
-    ? endikasyonlar.filter(Boolean).join('; ')
-    : ''
-
   const prompt = `Sen deneyimli bir poliklinik hekimisin.
 Hastanın günlük dilde söylediği aşağıdaki HASTA ŞİKÂYETİNİ, hekimin belleğinde doğrudan karşılığı olan KISA VE DOĞAL BİR MEDİKAL KLİNİK TABLO İFADESİNE (atc_claims) çevir.
 
 4. SEVİYE ATC GRUBU: ${atcKodu4}${atcAciklama ? ` — ${atcAciklama}` : ''}
 ${etkenMadde ? `ETKEN MADDE: ${etkenMadde}` : ''}
-${endikasyonStr ? `ONAYLI POLİKLİNİK ENDİKASYONLARI: ${endikasyonStr}` : ''}
+ŞİKÂYETİN ONAYLI ENDİKASYONU: ${endikasyon}
 HASTA ŞİKÂYETİ: "${hastaSikayeti}"
 
 KESİN KURALLAR:
@@ -40,6 +37,30 @@ Sadece tek satır medikal klinik tablo ifadesi:`
     .replace(/\r?\n/g, ' ')
     .replace(/^["'“”«»\-*•\s]+|["'“”«».\s]+$/g, '')
     .trim()
+}
+
+// Şikâyetin endikasyonunu bulur. Kayıtlı ad ürünün listesinde yoksa AI listeden birini seçer.
+async function cozumleEndikasyon({ satirlar, endikasyon, hastaSikayeti }) {
+  const kayitli = bulEndikasyon(satirlar, endikasyon)
+  if (kayitli) return kayitli
+  if (satirlar.length === 1) return satirlar[0]
+
+  const liste = satirlar.map((s, i) => `${i + 1}. ${s.endikasyon}`).join('\n')
+  const yanit = await generateText(
+    `Aşağıdaki hasta şikâyeti, listedeki endikasyonlardan en çok hangisine uyuyor?
+
+HASTA ŞİKÂYETİ: "${hastaSikayeti}"
+
+ENDİKASYONLAR:
+${liste}
+
+Yalnızca endikasyonun numarasını yaz:`,
+    { temperature: 0, maxOutputTokens: 10 }
+  )
+
+  const secilen = satirlar[Number(String(yanit).match(/\d+/)?.[0]) - 1]
+  if (!secilen) throw new Error('Hasta şikâyetinin endikasyonu belirlenemedi, lütfen tekrar deneyin.')
+  return secilen
 }
 
 // v4: Ajan yalnızca etkiyi yazar; hasta şikâyeti burada eklenerek Claim cümlesi tamamlanır.
@@ -77,8 +98,8 @@ export async function POST(request) {
       problem,
       hasta_sikayeti,
       atc_claim,
+      endikasyon,
       kullanim_sekli,
-      pozoloji,
       rakip,
       rakip_etken,
       rakip_form,
@@ -99,7 +120,7 @@ export async function POST(request) {
 
     const { data: urunKaydi } = await supabase
       .from('urunler')
-      .select('id, firma_id, atc_kodu, atc_kodu_4, etken_madde, endikasyonlar')
+      .select('id, firma_id, atc_kodu, atc_kodu_4, etken_madde')
       .eq('id', urun_id)
       .eq('aktif', true)
       .single()
@@ -121,13 +142,21 @@ export async function POST(request) {
 
     const secilenHastaSikayeti = String(hasta_sikayeti || problem || claim || '').trim()
 
-    if (!stil || !urun || !secilenHastaSikayeti || !kullanim_sekli || !pozoloji) {
+    if (!stil || !urun || !secilenHastaSikayeti || !kullanim_sekli) {
       return NextResponse.json({ error: 'Eksik parametre' }, { status: 400 })
     }
 
     const validStiller = ['activist', 'reflector', 'theorist', 'pragmatist']
     if (!validStiller.includes(stil)) {
       return NextResponse.json({ error: 'Geçersiz stil' }, { status: 400 })
+    }
+
+    const endikasyonSatirlari = await getUrunEndikasyonlari(urunKaydi.id)
+    if (endikasyonSatirlari.length === 0) {
+      return NextResponse.json(
+        { error: 'Bu ürün için endikasyon ve pozoloji tanımlanmamış.' },
+        { status: 400 }
+      )
     }
 
     const { data, error } = await supabase
@@ -146,6 +175,12 @@ export async function POST(request) {
     // - DB'de kayıtlı onaylı atc_claim varsa onu kullan (0 ek üretim), yoksa arka planda yeni atc_claim oluştur
     // - NOT: Veritabanına (atc_problems / atc_claims) kayıt BU AŞAMADA YAPILMAZ; yalnızca PDF Olarak Kaydet aşamasında yapılır.
     const promptHastaSikayeti = secilenHastaSikayeti
+    const secilenEndikasyon = await cozumleEndikasyon({
+      satirlar: endikasyonSatirlari,
+      endikasyon,
+      hastaSikayeti: secilenHastaSikayeti,
+    })
+    const pozoloji = secilenEndikasyon.pozoloji
     let cozumlenenAtcClaim = String(atc_claim || '').trim()
 
     if (!cozumlenenAtcClaim) {
@@ -162,7 +197,7 @@ export async function POST(request) {
         atcKodu4: urunKaydi.atc_kodu_4,
         atcAciklama,
         etkenMadde: urunKaydi.etken_madde,
-        endikasyonlar: urunKaydi.endikasyonlar,
+        endikasyon: secilenEndikasyon.endikasyon,
       })
     }
 
@@ -223,6 +258,8 @@ export async function POST(request) {
       success:        true,
       cpr,
       hasta_sikayeti: promptHastaSikayeti,
+      endikasyon:     secilenEndikasyon.endikasyon,
+      pozoloji,
       atc_claim:      cozumlenenAtcClaim,
       parts,
       prompt_id:      data.id,

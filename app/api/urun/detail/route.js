@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
+import { getUrunEndikasyonlari } from '@/lib/urunEndikasyon'
 
 export async function GET(request) {
   try {
@@ -16,7 +17,7 @@ export async function GET(request) {
 
     const { data, error } = await supabase
       .from('urunler')
-      .select('id, firma_id, atc_kodu, atc_kodu_4, urun_adi, etken_madde, endikasyonlar, kullanim_sekli, pozoloji, ozellikler, kullanim_sekli_editable, pozoloji_editable, ozellikler_editable, avantaj_editable, fayda_editable')
+      .select('id, firma_id, atc_kodu, atc_kodu_4, urun_adi, etken_madde, kullanim_sekli, ozellikler, kullanim_sekli_editable, pozoloji_editable, ozellikler_editable, avantaj_editable, fayda_editable')
       .eq('id', id)
       .eq('aktif', true)
       .single()
@@ -27,7 +28,9 @@ export async function GET(request) {
       return NextResponse.json({ success: false, error: 'Bu ürüne erişim yetkiniz yok' }, { status: 403 })
     }
 
-    return NextResponse.json({ success: true, urun: data })
+    const endikasyonlar = await getUrunEndikasyonlari(data.id)
+
+    return NextResponse.json({ success: true, urun: { ...data, endikasyonlar } })
 
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })

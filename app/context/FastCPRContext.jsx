@@ -5,6 +5,17 @@ import { useAuth } from './AuthContext';
 
 const FastCPRContext = createContext(null);
 
+// Şikâyetin endikasyonuna ait pozolojiyi bulur; bulunamazsa CPR üretilirken sunucu belirler.
+function pozolojiBul(endikasyonlar, endikasyon) {
+  const satirlar = endikasyonlar || [];
+  const aranan = String(endikasyon || '').trim().toLocaleLowerCase('tr-TR');
+  const eslesen = aranan
+    ? satirlar.find(s => s.endikasyon.trim().toLocaleLowerCase('tr-TR') === aranan)
+    : null;
+  if (eslesen) return eslesen.pozoloji;
+  return new Set(satirlar.map(s => s.pozoloji)).size === 1 ? satirlar[0].pozoloji : '';
+}
+
 export function FastCPRProvider({ children }) {
 
   const { currentUser } = useAuth();
@@ -22,7 +33,6 @@ export function FastCPRProvider({ children }) {
   const [usageType, setUsageType] = useState('');
 
   // ─── Pozoloji ───────────────────────────────────────────────────
-  const [posologyOptions, setPosologyOptions] = useState([]);
   const [posology, setPosology] = useState('');
 
   // ─── Claim / Hasta Şikâyeti Havuzu (4. Seviye ATC + Geriye Uyum) ─
@@ -120,7 +130,6 @@ export function FastCPRProvider({ children }) {
     if (!urunId) {
       setSelectedUrun(null);
       setUsageType('');
-      setPosologyOptions([]);
       setPosology('');
       setClaims([]);
       setProblems([]);
@@ -160,8 +169,7 @@ export function FastCPRProvider({ children }) {
         const u = detayData.urun;
         setSelectedUrun(u);
         setUsageType(u.kullanim_sekli || '');
-        setPosologyOptions(u.pozoloji  || []);
-        setPosology(u.pozoloji?.[0]    || '');
+        setPosology(pozolojiBul(u.endikasyonlar, ''));
 
         if (u.atc_kodu_4) {
           // 4. Seviye ATC akışı: önce DB'deki onaylı atc_problems kayıtlarına bak (0 token)
@@ -195,6 +203,7 @@ export function FastCPRProvider({ children }) {
     // Mevcut seçim bir AI önerisiyse temizle
     if (selectedSikayetObj?.kaynak === 'ai') {
       setSelectedSikayetObj(null);
+      setPosology(pozolojiBul(selectedUrun.endikasyonlar, ''));
       setSelectedClaim('');
       setSelectedClaimText('');
       setSelectedProblem('');
@@ -210,6 +219,7 @@ export function FastCPRProvider({ children }) {
     const birlesikListe = [...aiSikayetItems, ...dbSikayetItems];
     const bulunan = birlesikListe.find(item => item.problem === secilenDeger) || null;
     setSelectedSikayetObj(bulunan);
+    setPosology(pozolojiBul(selectedUrun?.endikasyonlar, bulunan?.endikasyon));
     setSelectedProblem(bulunan?.problem || secilenDeger || '');
     setSelectedClaimText(bulunan?.claim || bulunan?.problem || secilenDeger || '');
   }
@@ -265,7 +275,6 @@ export function FastCPRProvider({ children }) {
     // Kullanım & Pozoloji
     usageType,
     setUsageType,
-    posologyOptions,
     posology,
     setPosology,
 

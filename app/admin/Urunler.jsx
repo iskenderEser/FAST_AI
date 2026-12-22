@@ -1,12 +1,14 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Sparkles, Loader2 } from 'lucide-react';
+import { Sparkles, Loader2, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
 import { useToast } from '../components/ui/Toast';
+
+const BOS_ENDIKASYON = { endikasyon: '', pozoloji: '' };
 
 export default function Urunler() {
   const { currentUser } = useAuth();
@@ -25,13 +27,12 @@ export default function Urunler() {
   const [seciliFirmaId, setSeciliFirmaId]   = useState('');
   const [urunAdi, setUrunAdi]               = useState('');
   const [etkenMadde, setEtkenMadde]         = useState('');
-  const [endikasyonlar, setEndikasyonlar]   = useState('');
+  const [endikasyonlar, setEndikasyonlar]   = useState([BOS_ENDIKASYON]);
   const [atcKodu, setAtcKodu]               = useState('');
   const [eskiAtc2, setEskiAtc2]             = useState('');
   const [atcOneri, setAtcOneri]             = useState('');
   const [atcYukleniyor, setAtcYukleniyor]   = useState(false);
   const [kullanim, setKullanim]             = useState('');
-  const [pozoloji, setPozoloji]             = useState('');
   const [ozellikler, setOzellikler]         = useState('');
   const [saving, setSaving]                 = useState(false);
 
@@ -77,9 +78,23 @@ export default function Urunler() {
     } catch (e) {}
   }
 
+  function handleEndikasyonDegis(index, alan, deger) {
+    setEndikasyonlar(prev => prev.map((s, i) => (i === index ? { ...s, [alan]: deger } : s)));
+  }
+
+  // Yeni satırın pozolojisi bir öncekinden kopyalanır; yönetici yalnızca farklı olanı değiştirir
+  function handleEndikasyonEkle() {
+    setEndikasyonlar(prev => [...prev, { endikasyon: '', pozoloji: prev[prev.length - 1]?.pozoloji || '' }]);
+  }
+
+  function handleEndikasyonSil(index) {
+    setEndikasyonlar(prev => (prev.length > 1 ? prev.filter((_, i) => i !== index) : [BOS_ENDIKASYON]));
+  }
+
   async function handleAtcOner() {
+    const endikasyonMetni = endikasyonlar.map(s => s.endikasyon.trim()).filter(Boolean).join('\n');
     if (!urunAdi.trim()) return setAtcOneri('Önce ürün adını girin.');
-    if (!etkenMadde.trim() && !endikasyonlar.trim() && !ozellikler.trim()) {
+    if (!etkenMadde.trim() && !endikasyonMetni && !ozellikler.trim()) {
       return setAtcOneri('Önce Etken Madde, Onaylı Endikasyonlar veya Özellikler alanlarından en az birini girin.');
     }
     setAtcYukleniyor(true);
@@ -91,7 +106,7 @@ export default function Urunler() {
         body: JSON.stringify({
           urun_adi: urunAdi,
           etken_madde: etkenMadde,
-          endikasyonlar,
+          endikasyonlar: endikasyonMetni,
           ozellikler,
         })
       });
@@ -121,6 +136,11 @@ export default function Urunler() {
     const firmaId = isAdmin ? seciliFirmaId : currentUser?.firma_id;
     if (!firmaId) return setMsg('Firma seçiniz.');
     if (!urunAdi.trim() || !atcKodu) return setMsg('Ürün adı ve 4. seviye ATC kodu zorunlu.');
+    const doluEndikasyonlar = endikasyonlar
+      .map(s => ({ endikasyon: s.endikasyon.trim(), pozoloji: s.pozoloji.trim() }))
+      .filter(s => s.endikasyon);
+    if (doluEndikasyonlar.length === 0) return setMsg('En az bir endikasyon girin.');
+    if (doluEndikasyonlar.some(s => !s.pozoloji)) return setMsg('Her endikasyonun pozolojisini girin.');
     setSaving(true);
     try {
       const seciliAtcKaydi = atcKodlari.find(a => a.kod === atcKodu);
@@ -128,12 +148,11 @@ export default function Urunler() {
         firma_id:       firmaId,
         urun_adi:       urunAdi.trim(),
         etken_madde:    etkenMadde.trim(),
-        endikasyonlar:  endikasyonlar.split('\n').map(s => s.trim()).filter(Boolean),
+        endikasyonlar:  doluEndikasyonlar,
         atc_kodu_4:     atcKodu,
         atc_adi_4:      seciliAtcKaydi?.aciklama || '',
         atc_kodu:       atcKodu.slice(0, 3),
         kullanim_sekli: kullanim,
-        pozoloji:       pozoloji.split('\n').map(s => s.trim()).filter(Boolean),
         ozellikler:     ozellikler.split('\n').map(s => s.trim()).filter(Boolean),
         aktif:          true,
       };
@@ -159,9 +178,9 @@ export default function Urunler() {
 
   function resetForm() {
     setSeciliFirmaId('');
-    setUrunAdi(''); setEtkenMadde(''); setEndikasyonlar('');
+    setUrunAdi(''); setEtkenMadde(''); setEndikasyonlar([BOS_ENDIKASYON]);
     setAtcKodu(''); setEskiAtc2(''); setAtcOneri('');
-    setKullanim(''); setPozoloji(''); setOzellikler('');
+    setKullanim(''); setOzellikler('');
     setEditUrun(null); setMsg('');
   }
 
@@ -175,12 +194,15 @@ export default function Urunler() {
         setSeciliFirmaId(d.firma_id || '');
         setUrunAdi(d.urun_adi);
         setEtkenMadde(d.etken_madde || '');
-        setEndikasyonlar((d.endikasyonlar || []).join('\n'));
+        setEndikasyonlar(
+          d.endikasyonlar?.length
+            ? d.endikasyonlar.map(s => ({ endikasyon: s.endikasyon, pozoloji: s.pozoloji }))
+            : [BOS_ENDIKASYON]
+        );
         setAtcKodu(d.atc_kodu_4 || '');
         setEskiAtc2(d.atc_kodu || '');
         setAtcOneri('');
         setKullanim(d.kullanim_sekli || '');
-        setPozoloji((d.pozoloji || []).join('\n'));
         setOzellikler((d.ozellikler || []).join('\n'));
         setMsg('');
         setModalOpen(true);
@@ -289,7 +311,7 @@ export default function Urunler() {
 
         <div className="admin-form__group">
           <label className="admin-form__label">Ürün Adı *</label>
-          <input className="admin-form__input" value={urunAdi} onChange={e => setUrunAdi(e.target.value)} placeholder="Zoramisin, Fluzon..." />
+          <input className="admin-form__input" value={urunAdi} onChange={e => setUrunAdi(e.target.value)} placeholder="Örn: Zitromax" />
         </div>
 
         <div className="admin-form__group">
@@ -306,16 +328,40 @@ export default function Urunler() {
         </div>
 
         <div className="admin-form__group">
-          <label className="admin-form__label">Onaylı Endikasyonlar (her satır bir endikasyon)</label>
-          <textarea
-            className="admin-form__textarea"
-            value={endikasyonlar}
-            onChange={e => setEndikasyonlar(e.target.value)}
-            placeholder={'Akut bakteriyel tonsillofarenjit\nAkut bakteriyel sinüzit...'}
-            rows={3}
-          />
+          <label className="admin-form__label">Onaylı Endikasyonlar ve Pozolojileri *</label>
+          {endikasyonlar.map((satir, i) => (
+            <div key={i} className="admin-form__group admin-form__row admin-form__row--center">
+              <div className="admin-form__flex">
+                <input
+                  className="admin-form__input"
+                  value={satir.endikasyon}
+                  onChange={e => handleEndikasyonDegis(i, 'endikasyon', e.target.value)}
+                  placeholder="Endikasyon (örn: Dismenore)"
+                  aria-label={`${i + 1}. endikasyon`}
+                />
+              </div>
+              <div className="admin-form__flex">
+                <input
+                  className="admin-form__input"
+                  value={satir.pozoloji}
+                  onChange={e => handleEndikasyonDegis(i, 'pozoloji', e.target.value)}
+                  placeholder="Pozoloji (örn: Günde iki kez)"
+                  aria-label={`${i + 1}. endikasyonun pozolojisi`}
+                />
+              </div>
+              <Button
+                variant="ghost"
+                size="small"
+                onClick={() => handleEndikasyonSil(i)}
+                aria-label={`${i + 1}. endikasyonu sil`}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </Button>
+            </div>
+          ))}
+          <Button variant="ghost" size="small" onClick={handleEndikasyonEkle}>+ Endikasyon Ekle</Button>
           <div className="admin-form__hint">
-            Ürünün KÜB&apos;ünde yer alan ve poliklinikte tanıtımı yapılan endikasyonları her satıra bir adet yazın.
+            Ürünün KÜB&apos;ünde yer alan ve poliklinikte tanıtımı yapılan endikasyonları yazın. Yeni satırda pozoloji bir öncekinden kopyalanır, farklıysa değiştirin.
           </div>
         </div>
 
@@ -362,7 +408,7 @@ export default function Urunler() {
           {atcOneri && <div className="admin-atc-oneri">{atcOneri}</div>}
         </div>
 
-        <div className="admin-form__group">
+        <div className="admin-form__group admin-form__group--last">
           <label className="admin-form__label">Farmasötik Form</label>
           <SearchableSelect
             value={kullanim}
@@ -371,17 +417,6 @@ export default function Urunler() {
             placeholder="Seçiniz..."
             searchPlaceholder="Form ara..."
             preserveLegacyValue={true}
-          />
-        </div>
-
-        <div className="admin-form__group admin-form__group--last">
-          <label className="admin-form__label">Pozoloji (her satır bir seçenek)</label>
-          <textarea
-            className="admin-form__textarea"
-            value={pozoloji}
-            onChange={e => setPozoloji(e.target.value)}
-            placeholder={'1x1\n2x1\n3x1'}
-            rows={3}
           />
         </div>
 

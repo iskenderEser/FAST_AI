@@ -35,6 +35,7 @@ export function useStyleCPR() {
     selectedProblem,
     usageType,
     posology,
+    setPosology,
     selectedRakip,
     selectedRakipEtken,
     selectedRakipForm,
@@ -198,7 +199,7 @@ export function useStyleCPR() {
           hasta_sikayeti: hastaSikayeti,
           atc_claim: mevcutAtcClaim,
           kullanim_sekli: usageType,
-          pozoloji: posology,
+          endikasyon: selectedSikayetObj?.endikasyon || '',
           rakip: selectedRakip,
           rakip_etken: selectedRakipEtken,
           rakip_form: selectedRakipForm,
@@ -209,19 +210,21 @@ export function useStyleCPR() {
       const yeniFeedbackId = data.feedback_id ?? null;
 
       // Aynı hasta şikâyeti için başka bir stil daha üretilirse aynı atc_claim bellekten yeniden kullanılsın (DB'ye henüz yazılmaz)
-      if (isAtc4 && data.atc_claim && (!selectedSikayetObj?.claim)) {
+      if (isAtc4 && data.atc_claim) {
         setSelectedSikayetObj(prev =>
           prev && prev.problem === hastaSikayeti
-            ? { ...prev, claim: data.atc_claim }
+            ? { ...prev, claim: data.atc_claim, endikasyon: data.endikasyon || prev.endikasyon || '' }
             : prev
         );
       }
 
+      if (data.pozoloji) setPosology(data.pozoloji);
       setCprTexts(prev => ({ ...prev, [styleId]: data.cpr }));
       setCprMetaByStyle(prev => ({
         ...prev,
         [styleId]: {
           hasta_sikayeti: data.hasta_sikayeti || hastaSikayeti,
+          endikasyon: data.endikasyon || '',
           atc_claim: data.atc_claim || mevcutAtcClaim,
           parts: data.parts || null,
         },
@@ -250,7 +253,7 @@ export function useStyleCPR() {
     selectedClaimText,
     selectedProblem,
     usageType,
-    posology,
+    setPosology,
     selectedRakip,
     selectedRakipEtken,
     selectedRakipForm,
@@ -414,6 +417,7 @@ export function useStyleCPR() {
           urun_id: selectedUrun.id,
           atc_kodu_4: selectedUrun.atc_kodu_4 || '',
           hasta_sikayeti: hastaSikayeti,
+          endikasyon: stilMeta?.endikasyon || selectedSikayetObj?.endikasyon || '',
           atc_claim: atcClaimMetni,
           stil_kodu: birincilStil,
           rakip_urun: selectedRakip || '',
@@ -441,13 +445,14 @@ export function useStyleCPR() {
           if (varMi) {
             return prev.map(item =>
               String(item.problem || '').trim().toLocaleLowerCase('tr-TR') === normKey
-                ? { ...item, sira: hk.sira, claim: hk.claim, secim_sayisi: hk.secim_sayisi, kaynak: 'db' }
+                ? { ...item, sira: hk.sira, endikasyon: hk.endikasyon, claim: hk.claim, secim_sayisi: hk.secim_sayisi, kaynak: 'db' }
                 : item
             );
           }
           return [...prev, {
             sira: hk.sira,
             problem: hk.problem,
+            endikasyon: hk.endikasyon,
             claim: hk.claim,
             secim_sayisi: hk.secim_sayisi || 1,
             kaynak: 'db',
@@ -458,7 +463,7 @@ export function useStyleCPR() {
         );
         setSelectedSikayetObj(prev =>
           prev && String(prev.problem || '').trim().toLocaleLowerCase('tr-TR') === normKey
-            ? { ...prev, sira: hk.sira, claim: hk.claim, kaynak: 'db' }
+            ? { ...prev, sira: hk.sira, endikasyon: hk.endikasyon, claim: hk.claim, kaynak: 'db' }
             : prev
         );
       }

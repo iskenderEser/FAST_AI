@@ -2,13 +2,15 @@ import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { generateText } from '@/lib/aiClient'
+import { getUrunEndikasyonlari } from '@/lib/urunEndikasyon'
 
 const YASAK_TESHIS_KALIP = /\b(tendinit|romatoid|osteoartrit|artrit|ankilozan|spondilit|bursit|lomber\s+disk|disk\s+patolojisi|tonsillofarenjit|farenjit|otitis\s+media|pnömoni|pnomoni|kandidiyazis|balanit|onikomikoz|tinea\s+pedis|tinea\s+korporis|tinea\s+kruris|dermatomikoz|odinofaji|lenfadenopati|dismenore|ülserasyon|ulserasyon)\b/i
 
 // Bıçak benzetmesi içeren şikâyetler listeye alınmaz (bıçak, bıçağı, bıçakla vb.)
 const YASAK_BENZETME_KALIP = /bıça[kğ]/
 
-function parseSikayetListesi(rawText) {
+// Yanıt: [{ sikayet, endikasyon_no }]. endikasyon_no, prompta verilen numaralı listedeki sıradır.
+function parseSikayetListesi(rawText, endikasyonSatirlari = []) {
   if (!rawText) return []
   const cleaned = String(rawText)
     .replace(/```json/gi, '')
@@ -23,7 +25,9 @@ function parseSikayetListesi(rawText) {
       const parsed = JSON.parse(cleaned.slice(firstBracket, lastBracket + 1))
       if (Array.isArray(parsed)) {
         adaylar = parsed.map(item =>
-          typeof item === 'string' ? item : (item?.sikayet || item?.problem || '')
+          typeof item === 'string'
+            ? { metin: item, no: null }
+            : { metin: item?.sikayet || item?.problem || '', no: Number(item?.endikasyon_no) }
         )
       }
     } catch {
@@ -36,12 +40,13 @@ function parseSikayetListesi(rawText) {
       .split('\n')
       .map(line => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
       .filter(Boolean)
+      .map(metin => ({ metin, no: null }))
   }
 
   const seen = new Set()
   const sonuc = []
   for (const ham of adaylar) {
-    const metin = String(ham || '')
+    const metin = String(ham.metin || '')
       .trim()
       .replace(/^["'“”«»]+|["'“”«»]+$/g, '')
       .trim()
@@ -51,7 +56,10 @@ function parseSikayetListesi(rawText) {
     if (YASAK_BENZETME_KALIP.test(key)) continue
     if (seen.has(key)) continue
     seen.add(key)
-    sonuc.push(metin)
+    sonuc.push({
+      problem: metin,
+      endikasyon: endikasyonSatirlari[ham.no - 1]?.endikasyon || '',
+    })
     if (sonuc.length === 5) break
   }
   return sonuc
@@ -80,18 +88,16 @@ export async function POST(request) {
       atcAciklama = atcKaydi.aciklama
     }
 
-    let endikasyonIpucu = ''
+    let endikasyonSatirlari = []
     if (urun_id) {
       const { data: urunKaydi } = await supabase
         .from('urunler')
-        .select('id, firma_id, endikasyonlar')
+        .select('id, firma_id')
         .eq('id', urun_id)
         .maybeSingle()
 
       if (urunKaydi && (auth.user.rol === 'admin' || urunKaydi.firma_id === auth.user.firma_id)) {
-        if (Array.isArray(urunKaydi.endikasyonlar) && urunKaydi.endikasyonlar.length > 0) {
-          endikasyonIpucu = urunKaydi.endikasyonlar.filter(Boolean).join('; ')
-        }
+        endikasyonSatirlari = await getUrunEndikasyonlari(urunKaydi.id)
       }
     }
 
@@ -112,7 +118,9 @@ export async function POST(request) {
 
     const sablonDegiskenleri = {
       atc_grubu: `${temizAtc4}${atcAciklama ? ` — ${atcAciklama}` : ''}`,
-      endikasyonlar: endikasyonIpucu || 'belirtilmedi',
+      endikasyonlar: endikasyonSatirlari.length > 0
+        ? endikasyonSatirlari.map((e, i) => `\n${i + 1}. ${e.endikasyon}`).join('')
+        : 'belirtilmedi',
       gosterilen_sikayetler: haricListesi.length > 0
         ? haricListesi.map((h, i) => `${i + 1}. ${h}`).join('\n')
         : 'yok',
@@ -124,16 +132,17 @@ export async function POST(request) {
     )
 
     let adaylar = parseSikayetListesi(
-      await generateText(prompt, { temperature: 0.5, maxOutputTokens: 700 })
+      await generateText(prompt, { temperature: 0.5, maxOutputTokens: 900 }),
+      endikasyonSatirlari
     )
 
     // Tıbbi terim filtresine takılan olursa tek seferde eksikleri tamamla
     if (adaylar.length < 5) {
-      const yedekYanit = await generateText(prompt, { temperature: 0.6, maxOutputTokens: 700 })
-      const ekAdaylar = parseSikayetListesi(yedekYanit)
-      const mevcutAnahtarlar = new Set(adaylar.map(a => a.toLocaleLowerCase('tr-TR')))
+      const yedekYanit = await generateText(prompt, { temperature: 0.6, maxOutputTokens: 900 })
+      const ekAdaylar = parseSikayetListesi(yedekYanit, endikasyonSatirlari)
+      const mevcutAnahtarlar = new Set(adaylar.map(a => a.problem.toLocaleLowerCase('tr-TR')))
       for (const ek of ekAdaylar) {
-        const k = ek.toLocaleLowerCase('tr-TR')
+        const k = ek.problem.toLocaleLowerCase('tr-TR')
         if (!mevcutAnahtarlar.has(k)) {
           mevcutAnahtarlar.add(k)
           adaylar.push(ek)
@@ -145,9 +154,10 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       atc_kodu_4: temizAtc4,
-      suggestions: adaylar.slice(0, 5).map(problem => ({
+      suggestions: adaylar.slice(0, 5).map(({ problem, endikasyon }) => ({
         sira: null,
         problem,
+        endikasyon,
         claim: '',
         kaynak: 'ai',
       })),

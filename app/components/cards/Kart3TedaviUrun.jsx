@@ -22,7 +22,7 @@ function ProductDetailsSection({ selectedUrun, usageType, posology }) {
       <div className="kart3-grid3">
         <ReadonlyField label="Tedavi Alanı" value={selectedUrun.atc_kodu_4 || 'Tanımlanmadı'} />
         <ReadonlyField label="Farmasötik Form" value={usageType} />
-        <ReadonlyField label="Pozoloji" value={posology} />
+        <ReadonlyField label="Pozoloji" value={posology} placeholder="Şikâyet seçilince gelir" />
       </div>
     </>
   );

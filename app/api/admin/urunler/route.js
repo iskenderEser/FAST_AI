@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
+import { hazirlaEndikasyonSatirlari, kaydetUrunEndikasyonlari } from '@/lib/urunEndikasyon'
 import { NextResponse } from 'next/server'
 
 export async function POST(request) {
@@ -16,7 +17,6 @@ export async function POST(request) {
       atc_kodu_4,
       atc_adi_4,
       kullanim_sekli,
-      pozoloji,
       ozellikler,
       aktif
     } = await request.json()
@@ -30,6 +30,11 @@ export async function POST(request) {
 
     if (!/^[A-Z]\d{2}[A-Z]{2}$/.test(temizAtc4)) {
       return NextResponse.json({ error: 'ATC kodu 4. seviye (5 karakter, örn: J01FA) olmalıdır' }, { status: 400 })
+    }
+
+    const { satirlar, hata: endikasyonHatasi } = hazirlaEndikasyonSatirlari(endikasyonlar)
+    if (endikasyonHatasi) {
+      return NextResponse.json({ error: endikasyonHatasi }, { status: 400 })
     }
 
     const ustAtc2 = (atc_kodu && /^[A-Z]\d{2}$/.test(String(atc_kodu).trim().toUpperCase()))
@@ -61,11 +66,9 @@ export async function POST(request) {
         firma_id: hedefFirmaId,
         urun_adi,
         etken_madde:             (etken_madde || '').trim(),
-        endikasyonlar:           Array.isArray(endikasyonlar) ? endikasyonlar : [],
         atc_kodu:                ustAtc2,
         atc_kodu_4:              temizAtc4,
         kullanim_sekli:          kullanim_sekli || '',
-        pozoloji:                pozoloji       || [],
         ozellikler:              ozellikler     || [],
         kullanim_sekli_editable: false,
         pozoloji_editable:       false,
@@ -78,6 +81,15 @@ export async function POST(request) {
       .single()
 
     if (error) throw error
+
+    try {
+      await kaydetUrunEndikasyonlari(data.id, satirlar)
+    } catch (endikasyonKayitHatasi) {
+      // Endikasyonsuz yarım ürün kalmasın
+      await supabase.from('urunler').delete().eq('id', data.id)
+      throw endikasyonKayitHatasi
+    }
+
     return NextResponse.json({ success: true, data })
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })
@@ -119,10 +131,18 @@ export async function PATCH(request) {
       atc_kodu_4,
       atc_adi_4,
       kullanim_sekli,
-      pozoloji,
       ozellikler,
       aktif
     } = await request.json()
+
+    let endikasyonSatirlari = null
+    if (endikasyonlar !== undefined) {
+      const { satirlar, hata: endikasyonHatasi } = hazirlaEndikasyonSatirlari(endikasyonlar)
+      if (endikasyonHatasi) {
+        return NextResponse.json({ error: endikasyonHatasi }, { status: 400 })
+      }
+      endikasyonSatirlari = satirlar
+    }
 
     const updateData = {
       kullanim_sekli_editable: false,
@@ -132,7 +152,6 @@ export async function PATCH(request) {
     if (auth.user.rol === 'admin' && firma_id)  updateData.firma_id = firma_id
     if (urun_adi       !== undefined) updateData.urun_adi       = urun_adi
     if (etken_madde    !== undefined) updateData.etken_madde    = (etken_madde || '').trim()
-    if (endikasyonlar  !== undefined) updateData.endikasyonlar  = Array.isArray(endikasyonlar) ? endikasyonlar : []
 
     if (atc_kodu_4 !== undefined) {
       const temizAtc4 = String(atc_kodu_4 || '').trim().toUpperCase()
@@ -160,7 +179,6 @@ export async function PATCH(request) {
       updateData.atc_kodu = atc_kodu
     }
     if (kullanim_sekli !== undefined) updateData.kullanim_sekli = kullanim_sekli
-    if (pozoloji       !== undefined) updateData.pozoloji       = pozoloji
     if (ozellikler     !== undefined) updateData.ozellikler     = ozellikler
     if (aktif          !== undefined) updateData.aktif          = aktif
 
@@ -172,6 +190,7 @@ export async function PATCH(request) {
       .single()
 
     if (error) throw error
+    if (endikasyonSatirlari) await kaydetUrunEndikasyonlari(data.id, endikasyonSatirlari)
     return NextResponse.json({ success: true, data })
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })

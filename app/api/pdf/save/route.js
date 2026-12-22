@@ -14,6 +14,7 @@ export async function POST(request) {
       urun_id,
       atc_kodu_4,
       hasta_sikayeti,
+      endikasyon,
       atc_claim,
       stil_kodu,
       rakip_urun,
@@ -67,6 +68,7 @@ export async function POST(request) {
     const temizAtc4 = String(urunKaydi?.atc_kodu_4 || atc_kodu_4 || '').trim().toUpperCase()
     const gecerliAtc4 = /^[A-Z]\d{2}[A-Z]{2}$/.test(temizAtc4) ? temizAtc4 : ''
     const temizSikayet = String(hasta_sikayeti || claim || '').trim()
+    const temizEndikasyon = String(endikasyon || '').trim()
     const temizAtcClaim = String(atc_claim || '').trim()
 
     // 1. Ortak 4. Seviye ATC Havuzuna Kayıt (yalnızca PDF Olarak Kaydet onayıyla çalışır)
@@ -75,7 +77,7 @@ export async function POST(request) {
       const normSikayet = temizSikayet.toLocaleLowerCase('tr-TR')
       const { data: mevcutProblemler, error: probListErr } = await supabase
         .from('atc_problems')
-        .select('id, sira, problem, secim_sayisi')
+        .select('id, sira, problem, endikasyon, secim_sayisi')
         .eq('atc_kodu', gecerliAtc4)
         .eq('aktif', true)
 
@@ -89,7 +91,10 @@ export async function POST(request) {
         const yeniSayac = (Number(eslesenProb.secim_sayisi) || 1) + 1
         await supabase
           .from('atc_problems')
-          .update({ secim_sayisi: yeniSayac })
+          .update({
+            secim_sayisi: yeniSayac,
+            ...(!eslesenProb.endikasyon && temizEndikasyon ? { endikasyon: temizEndikasyon } : {}),
+          })
           .eq('id', eslesenProb.id)
 
         const { data: mevcutClaim } = await supabase
@@ -113,6 +118,7 @@ export async function POST(request) {
         havuzKaydi = {
           sira: eslesenProb.sira,
           problem: eslesenProb.problem,
+          endikasyon: eslesenProb.endikasyon || temizEndikasyon,
           claim: kaydedilenClaimMetni,
           secim_sayisi: yeniSayac,
           kaynak: 'db',
@@ -132,17 +138,18 @@ export async function POST(request) {
             atc_kodu: gecerliAtc4,
             sira: yeniSira,
             problem: temizSikayet,
+            endikasyon: temizEndikasyon,
             secim_sayisi: 1,
             aktif: true,
           })
-          .select('id, sira, problem, secim_sayisi')
+          .select('id, sira, problem, endikasyon, secim_sayisi')
           .maybeSingle()
 
         if (insertProbErr) {
           // Eşzamanlı kayıt yarışı olduysa mevcut kaydı bul
           const { data: yarisKaydi } = await supabase
             .from('atc_problems')
-            .select('id, sira, problem, secim_sayisi')
+            .select('id, sira, problem, endikasyon, secim_sayisi')
             .eq('atc_kodu', gecerliAtc4)
             .eq('aktif', true)
 
@@ -154,6 +161,7 @@ export async function POST(request) {
           havuzKaydi = {
             sira: bulunan.sira,
             problem: bulunan.problem,
+            endikasyon: bulunan.endikasyon || temizEndikasyon,
             claim: kaydedilecekClaim,
             secim_sayisi: bulunan.secim_sayisi || 1,
             kaynak: 'db',
@@ -174,6 +182,7 @@ export async function POST(request) {
           havuzKaydi = {
             sira: eklenenProb.sira,
             problem: eklenenProb.problem,
+            endikasyon: eklenenProb.endikasyon || temizEndikasyon,
             claim: kaydedilecekClaim,
             secim_sayisi: 1,
             kaynak: 'db',
