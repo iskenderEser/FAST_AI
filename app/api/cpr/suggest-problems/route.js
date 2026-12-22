@@ -95,27 +95,29 @@ export async function POST(request) {
       ? haric_tut.map(s => String(s || '').trim()).filter(Boolean).slice(0, 30)
       : []
 
-    const prompt = `Sen poliklinik hasta görüşmelerine hâkim deneyimli bir hekimsin.
-Aşağıdaki 4. SEVİYE ATC ilaç grubunun rutin ayaktan poliklinik hastalarının, muayene odasında doktora KENDİ GÜNLÜK DİLLERİYLE söylediği 5 FARKLI HASTA ŞİKÂYETİ cümlesi üret.
+    const { data: promptKaydi, error: promptError } = await supabase
+      .from('cpr_prompts')
+      .select('prompt_text')
+      .eq('stil', 'hasta_sikayeti')
+      .eq('aktif', true)
+      .maybeSingle()
 
-4. SEVİYE ATC GRUBU: ${temizAtc4}${atcAciklama ? ` — ${atcAciklama}` : ''}
-${endikasyonIpucu ? `POLİKLİNİK KLİNİK ÇERÇEVE (yalnızca hangi poliklinik tablolarına odaklanacağını anlamak içindir, buradaki tıbbi kelimeleri cümleye ASLA kopyalama): ${endikasyonIpucu}` : ''}
-${haricListesi.length > 0 ? `\nDAHA ÖNCE GÖSTERİLEN ŞİKÂYETLER (bunları veya çok benzerlerini ASLA tekrar üretme, tamamen farklı açılardan üret):\n${haricListesi.map((h, i) => `${i + 1}. ${h}`).join('\n')}` : ''}
+    if (promptError || !promptKaydi) {
+      return NextResponse.json({ error: 'Hasta şikâyeti promptu bulunamadı' }, { status: 404 })
+    }
 
-KESİN KURALLAR:
-1. SAF HASTA DİLİ (SIFIR TEŞHİS): Hasta kendi kendine tıbbi teşhis koymaz! Cümlelerde ASLA hastalık/teşhis veya latince/tıbbi terim ("tendinit", "romatoid artrit", "kireçlenme/osteoartrit", "tonsillofarenjit", "sinüzit", "kandidiyazis", "mantar enfeksiyonu", "onikomikoz", "ödem", "enflamasyon", "enfeksiyon", "lomber disk") KULLANMA.
-2. İLAÇ VE GEÇMİŞ TEDAVİ YASAĞI: Hiçbir ilaç/marka/etken madde adı veya "ağrı kesici içtim geçmedi", "antibiyotik kullandım" gibi geçmiş ilaç öyküsü YAZMA.
-3. RUTİN POLİKLİNİK GERÇEKLİĞİ: Hastane yatışı gerektiren ağır tablolar, kanser şüphesi uyandıran kırmızı bayrak belirtileri (örn. su yutamama + kilo kaybı) veya mahrem/uç senaryolar YAZMA; Türkiye'de poliklinikte hekimin her gün en sık duyduğu gerçekçi, sade 1. tekil şahıs ("...oluyor", "...zorlanıyorum", "...acıyor") hasta cümleleri kur.
-4. BİÇİM: Her şikâyet tek bir doğal konuşma cümlesi (15-28 kelime arası) olsun; başında/sonunda ekstra tırnak olmasın.
+    const sablonDegiskenleri = {
+      atc_grubu: `${temizAtc4}${atcAciklama ? ` — ${atcAciklama}` : ''}`,
+      endikasyonlar: endikasyonIpucu || 'belirtilmedi',
+      gosterilen_sikayetler: haricListesi.length > 0
+        ? haricListesi.map((h, i) => `${i + 1}. ${h}`).join('\n')
+        : 'yok',
+    }
 
-Yanıtını SADECE 5 elemanlı geçerli bir JSON string dizisi olarak ver:
-[
-  "1. hasta şikâyeti cümlesi",
-  "2. hasta şikâyeti cümlesi",
-  "3. hasta şikâyeti cümlesi",
-  "4. hasta şikâyeti cümlesi",
-  "5. hasta şikâyeti cümlesi"
-]`
+    const prompt = promptKaydi.prompt_text.replace(
+      /\{(atc_grubu|endikasyonlar|gosterilen_sikayetler)\}/g,
+      (_, anahtar) => sablonDegiskenleri[anahtar]
+    )
 
     let adaylar = parseSikayetListesi(
       await generateText(prompt, { temperature: 0.5, maxOutputTokens: 700 })
