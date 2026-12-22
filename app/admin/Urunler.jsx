@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Sparkles, Loader2, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
@@ -9,6 +9,10 @@ import { SearchableSelect } from '../components/ui/SearchableSelect';
 import { useToast } from '../components/ui/Toast';
 
 const BOS_ENDIKASYON = { endikasyon: '', pozoloji: '' };
+
+function kubAnahtari(ad, etken, form) {
+  return [ad, etken, form].map(d => d.trim().toLocaleLowerCase('tr-TR')).join('|');
+}
 
 export default function Urunler() {
   const { currentUser } = useAuth();
@@ -35,6 +39,13 @@ export default function Urunler() {
   const [kullanim, setKullanim]             = useState('');
   const [ozellikler, setOzellikler]         = useState('');
   const [saving, setSaving]                 = useState(false);
+
+  // Özelliklerin okunduğu KÜB'ün adresi; boşsa özellikler elle girilmiştir
+  const [kubAdresi, setKubAdresi]           = useState('');
+  const [kubYukleniyor, setKubYukleniyor]   = useState(false);
+  const [kubMesaji, setKubMesaji]           = useState('');
+  // Son aranan ürün; aynı ürün iki kez aranmaz, geç gelen eski yanıt ekrana yazılmaz
+  const sonKubAnahtari = useRef('');
 
   useEffect(() => {
     loadUrunler();
@@ -91,6 +102,67 @@ export default function Urunler() {
     setEndikasyonlar(prev => (prev.length > 1 ? prev.filter((_, i) => i !== index) : [BOS_ENDIKASYON]));
   }
 
+  // Ürün adı, etken madde ve form tamamlanınca ürün bilgisini sistemden, yoksa KÜB'den getirir
+  async function kubBilgisiGetir({ form = kullanim, yenidenAra = false } = {}) {
+    if (!urunAdi.trim() || !etkenMadde.trim() || !form) {
+      if (yenidenAra) setKubMesaji('Önce ürün adını, etken maddeyi ve farmasötik formu girin.');
+      return;
+    }
+    // KÜB'e bağlı olmayan kayıtlı ürün, yönetici istemeden değiştirilmez
+    if (editUrun && !kubAdresi && !yenidenAra) return;
+
+    const anahtar = kubAnahtari(urunAdi, etkenMadde, form);
+    if (!yenidenAra && anahtar === sonKubAnahtari.current) return;
+    sonKubAnahtari.current = anahtar;
+
+    setKubYukleniyor(true);
+    setKubMesaji('');
+    let sonuc = null;
+    let hata = '';
+    try {
+      const res = await fetch('/api/admin/urunler/kub', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          urun_adi: urunAdi,
+          etken_madde: etkenMadde,
+          kullanim_sekli: form,
+          // Bilgi zaten geldiyse ya da ürün kayıtlıysa buton KÜB'ü baştan okutur
+          yeniden_oku: yenidenAra && Boolean(editUrun || kubAdresi),
+        }),
+      });
+      const data = await res.json();
+      if (data.success) sonuc = data;
+      else hata = data.error || '';
+    } catch (e) {
+      hata = 'Bağlantı hatası.';
+    }
+    if (sonKubAnahtari.current !== anahtar) return;
+
+    setKubYukleniyor(false);
+    if (sonuc?.bulundu) {
+      setKubAdresi(sonuc.kub_adresi);
+      setOzellikler(sonuc.ozellikler.join('\n'));
+      // Kayıtlı üründe yöneticinin seçtiği endikasyonlar korunur
+      if (!editUrun && sonuc.endikasyonlar.length > 0) setEndikasyonlar(sonuc.endikasyonlar);
+      return;
+    }
+    // Önceki KÜB başka ürüne aitse bilgisi ekranda kalmasın
+    if (kubAdresi) {
+      setKubAdresi('');
+      setOzellikler('');
+      if (!editUrun) setEndikasyonlar([BOS_ENDIKASYON]);
+    }
+    setKubMesaji(hata
+      ? `KÜB okunamadı: ${hata} Yeniden deneyin ya da özellikleri elle girin.`
+      : 'Bu ürünün KÜB\'ü bulunamadı. Özellikleri elle girin.');
+  }
+
+  function handleFormDegis(form) {
+    setKullanim(form);
+    kubBilgisiGetir({ form });
+  }
+
   async function handleAtcOner() {
     const endikasyonMetni = endikasyonlar.map(s => s.endikasyon.trim()).filter(Boolean).join('\n');
     if (!urunAdi.trim()) return setAtcOneri('Önce ürün adını girin.');
@@ -135,6 +207,7 @@ export default function Urunler() {
   async function handleKaydet() {
     const firmaId = isAdmin ? seciliFirmaId : currentUser?.firma_id;
     if (!firmaId) return setMsg('Firma seçiniz.');
+    if (!kullanim) return setMsg('Farmasötik formu seçin.');
     if (!urunAdi.trim() || !atcKodu) return setMsg('Ürün adı ve 4. seviye ATC kodu zorunlu.');
     const doluEndikasyonlar = endikasyonlar
       .map(s => ({ endikasyon: s.endikasyon.trim(), pozoloji: s.pozoloji.trim() }))
@@ -154,6 +227,7 @@ export default function Urunler() {
         atc_kodu:       atcKodu.slice(0, 3),
         kullanim_sekli: kullanim,
         ozellikler:     ozellikler.split('\n').map(s => s.trim()).filter(Boolean),
+        kub_adresi:     kubAdresi,
         aktif:          true,
       };
 
@@ -181,6 +255,8 @@ export default function Urunler() {
     setUrunAdi(''); setEtkenMadde(''); setEndikasyonlar([BOS_ENDIKASYON]);
     setAtcKodu(''); setEskiAtc2(''); setAtcOneri('');
     setKullanim(''); setOzellikler('');
+    setKubAdresi(''); setKubYukleniyor(false); setKubMesaji('');
+    sonKubAnahtari.current = '';
     setEditUrun(null); setMsg('');
   }
 
@@ -204,6 +280,10 @@ export default function Urunler() {
         setAtcOneri('');
         setKullanim(d.kullanim_sekli || '');
         setOzellikler((d.ozellikler || []).join('\n'));
+        setKubAdresi(d.kub_adresi || '');
+        setKubYukleniyor(false);
+        setKubMesaji('');
+        sonKubAnahtari.current = kubAnahtari(d.urun_adi, d.etken_madde || '', d.kullanim_sekli || '');
         setMsg('');
         setModalOpen(true);
       }
@@ -311,7 +391,7 @@ export default function Urunler() {
 
         <div className="admin-form__group">
           <label className="admin-form__label">Ürün Adı *</label>
-          <input className="admin-form__input" value={urunAdi} onChange={e => setUrunAdi(e.target.value)} placeholder="Örn: Zitromax" />
+          <input className="admin-form__input" value={urunAdi} onChange={e => setUrunAdi(e.target.value)} onBlur={() => kubBilgisiGetir()} placeholder="Örn: Zitromax" />
         </div>
 
         <div className="admin-form__group">
@@ -320,11 +400,24 @@ export default function Urunler() {
             className="admin-form__input"
             value={etkenMadde}
             onChange={e => setEtkenMadde(e.target.value)}
+            onBlur={() => kubBilgisiGetir()}
             placeholder="Örn: azitromisin veya amoksisilin-klavulanik asit"
           />
           <div className="admin-form__hint">
             Tek etken maddeyi düz yazın; kombine ürünlerde etken maddeleri tire (-) ile ayırın.
           </div>
+        </div>
+
+        <div className="admin-form__group">
+          <label className="admin-form__label">Farmasötik Form *</label>
+          <SearchableSelect
+            value={kullanim}
+            onChange={handleFormDegis}
+            options={formOptions}
+            placeholder="Seçiniz..."
+            searchPlaceholder="Form ara..."
+            preserveLegacyValue={true}
+          />
         </div>
 
         <div className="admin-form__group">
@@ -361,22 +454,47 @@ export default function Urunler() {
           ))}
           <Button variant="ghost" size="small" onClick={handleEndikasyonEkle}>+ Endikasyon Ekle</Button>
           <div className="admin-form__hint">
-            Ürünün KÜB&apos;ünde yer alan ve poliklinikte tanıtımı yapılan endikasyonları yazın. Yeni satırda pozoloji bir öncekinden kopyalanır, farklıysa değiştirin.
+            KÜB&apos;den gelen endikasyonlardan tanıtımını yapmadıklarınızı silin. Yeni satırda pozoloji bir öncekinden kopyalanır, farklıysa değiştirin.
           </div>
         </div>
 
         <div className="admin-form__group">
-          <label className="admin-form__label">Özellikler (her satır bir özellik)</label>
+          <div className="admin-form__row admin-form__row--center">
+            <div className="admin-form__flex">
+              <label className="admin-form__label">Özellikler (her satır bir özellik)</label>
+            </div>
+            <Button variant="ghost" size="small" onClick={() => kubBilgisiGetir({ yenidenAra: true })} disabled={kubYukleniyor}>
+              {kubYukleniyor ? (
+                <Loader2 size={14} className="ui-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles size={14} aria-hidden="true" />
+              )}
+              <span>{kubYukleniyor ? 'KÜB okunuyor...' : "KÜB'den Getir"}</span>
+            </Button>
+          </div>
           <textarea
             className="admin-form__textarea"
             value={ozellikler}
             onChange={e => setOzellikler(e.target.value)}
-            placeholder={'Hızlı etki\nUzun salınım\nYan etki profili...'}
-            rows={3}
+            readOnly={kubYukleniyor}
+            placeholder="Ürün adı, etken madde ve farmasötik form girilince KÜB'den gelir."
+            rows={kubAdresi ? 10 : 3}
           />
+          {kubAdresi && (
+            <div className="admin-form__hint">
+              Özellikler KÜB&apos;den alındı. Kaydetmeden önce kontrol edin, hata varsa düzeltin:{' '}
+              <a href={kubAdresi} target="_blank" rel="noopener noreferrer">KÜB&apos;ü aç</a>
+            </div>
+          )}
+          {kubAdresi && (
+            <div className="admin-form__hint">
+              <small><em>Bilgiler TİTCK web sitesinden alınmıştır.</em></small>
+            </div>
+          )}
+          {kubMesaji && <div className="admin-form__hint">{kubMesaji}</div>}
         </div>
 
-        <div className="admin-form__group">
+        <div className="admin-form__group admin-form__group--last">
           <label className="admin-form__label">ATC Kodu (4. Seviye) *</label>
           <div className="admin-form__row admin-form__row--center">
             <div className="admin-form__flex">
@@ -408,23 +526,11 @@ export default function Urunler() {
           {atcOneri && <div className="admin-atc-oneri">{atcOneri}</div>}
         </div>
 
-        <div className="admin-form__group admin-form__group--last">
-          <label className="admin-form__label">Farmasötik Form</label>
-          <SearchableSelect
-            value={kullanim}
-            onChange={setKullanim}
-            options={formOptions}
-            placeholder="Seçiniz..."
-            searchPlaceholder="Form ara..."
-            preserveLegacyValue={true}
-          />
-        </div>
-
         {msg && <div className="admin-form__error">{msg}</div>}
 
         <div className="admin-form__actions">
           <Button variant="ghost" size="small" onClick={() => { setModalOpen(false); resetForm(); }}>İptal</Button>
-          <Button variant="primary" size="small" onClick={handleKaydet} disabled={saving}>
+          <Button variant="primary" size="small" onClick={handleKaydet} disabled={saving || kubYukleniyor}>
             {saving ? 'Kaydediliyor...' : 'Kaydet'}
           </Button>
         </div>

@@ -1,6 +1,8 @@
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { hazirlaEndikasyonSatirlari, kaydetUrunEndikasyonlari } from '@/lib/urunEndikasyon'
+import { titckAdresiMi } from '@/lib/kubClient'
+import { sahipsizUrunuBul } from '@/lib/urunHavuzu'
 import { NextResponse } from 'next/server'
 
 export async function POST(request) {
@@ -18,6 +20,7 @@ export async function POST(request) {
       atc_adi_4,
       kullanim_sekli,
       ozellikler,
+      kub_adresi,
       aktif
     } = await request.json()
 
@@ -30,6 +33,10 @@ export async function POST(request) {
 
     if (!/^[A-Z]\d{2}[A-Z]{2}$/.test(temizAtc4)) {
       return NextResponse.json({ error: 'ATC kodu 4. seviye (5 karakter, örn: J01FA) olmalıdır' }, { status: 400 })
+    }
+
+    if (kub_adresi && !titckAdresiMi(kub_adresi)) {
+      return NextResponse.json({ error: 'KÜB adresi titck.gov.tr adresi olmalıdır' }, { status: 400 })
     }
 
     const { satirlar, hata: endikasyonHatasi } = hazirlaEndikasyonSatirlari(endikasyonlar)
@@ -60,33 +67,55 @@ export async function POST(request) {
       })
     }
 
-    const { data, error } = await supabase
-      .from('urunler')
-      .insert({
-        firma_id: hedefFirmaId,
-        urun_adi,
-        etken_madde:             (etken_madde || '').trim(),
-        atc_kodu:                ustAtc2,
-        atc_kodu_4:              temizAtc4,
-        kullanim_sekli:          kullanim_sekli || '',
-        ozellikler:              ozellikler     || [],
-        kullanim_sekli_editable: false,
-        pozoloji_editable:       false,
-        ozellikler_editable:     false,
-        avantaj_editable:        false,
-        fayda_editable:          false,
-        aktif:                   aktif !== undefined ? aktif : true
-      })
-      .select()
-      .single()
+    const urunVerisi = {
+      firma_id: hedefFirmaId,
+      urun_adi,
+      etken_madde:             (etken_madde || '').trim(),
+      atc_kodu:                ustAtc2,
+      atc_kodu_4:              temizAtc4,
+      kullanim_sekli:          kullanim_sekli || '',
+      ozellikler:              ozellikler     || [],
+      kub_adresi:              kub_adresi     || '',
+      kullanim_sekli_editable: false,
+      pozoloji_editable:       false,
+      ozellikler_editable:     false,
+      avantaj_editable:        false,
+      fayda_editable:          false,
+      aktif:                   aktif !== undefined ? aktif : true
+    }
 
-    if (error) throw error
+    // Ürün daha önce başka bir firmanın rakibi olarak kaydedildiyse o kayıt bu firmaya bağlanır
+    const sahipsiz = await sahipsizUrunuBul({ urun_adi, etken_madde, farmasotik_form: kullanim_sekli })
+    let baglanan = null
+    if (sahipsiz) {
+      const { data: guncellenen, error: baglamaHatasi } = await supabase
+        .from('urunler')
+        .update(urunVerisi)
+        .eq('id', sahipsiz.id)
+        .is('firma_id', null)
+        .select()
+        .maybeSingle()
+      if (baglamaHatasi) throw baglamaHatasi
+      baglanan = guncellenen
+    }
+
+    let data = baglanan
+    if (!data) {
+      const { data: eklenen, error } = await supabase
+        .from('urunler')
+        .insert(urunVerisi)
+        .select()
+        .single()
+      if (error) throw error
+      data = eklenen
+    }
 
     try {
       await kaydetUrunEndikasyonlari(data.id, satirlar)
     } catch (endikasyonKayitHatasi) {
-      // Endikasyonsuz yarım ürün kalmasın
-      await supabase.from('urunler').delete().eq('id', data.id)
+      // Endikasyonsuz yarım ürün kalmasın; bağlanan kayıt silinmez, eski haline döner
+      if (baglanan) await supabase.from('urunler').update({ firma_id: null }).eq('id', data.id)
+      else await supabase.from('urunler').delete().eq('id', data.id)
       throw endikasyonKayitHatasi
     }
 
@@ -132,8 +161,13 @@ export async function PATCH(request) {
       atc_adi_4,
       kullanim_sekli,
       ozellikler,
+      kub_adresi,
       aktif
     } = await request.json()
+
+    if (kub_adresi && !titckAdresiMi(kub_adresi)) {
+      return NextResponse.json({ error: 'KÜB adresi titck.gov.tr adresi olmalıdır' }, { status: 400 })
+    }
 
     let endikasyonSatirlari = null
     if (endikasyonlar !== undefined) {
@@ -180,6 +214,7 @@ export async function PATCH(request) {
     }
     if (kullanim_sekli !== undefined) updateData.kullanim_sekli = kullanim_sekli
     if (ozellikler     !== undefined) updateData.ozellikler     = ozellikler
+    if (kub_adresi     !== undefined) updateData.kub_adresi     = kub_adresi || ''
     if (aktif          !== undefined) updateData.aktif          = aktif
 
     const { data, error } = await supabase

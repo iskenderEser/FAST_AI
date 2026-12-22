@@ -3,8 +3,9 @@ import { generateText } from '@/lib/aiClient'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { getUrunEndikasyonlari, bulEndikasyon } from '@/lib/urunEndikasyon'
-import { resolveRakipBilgisiWithOpenFda } from '@/lib/openFdaClient'
-import { formatCprAsThreeParagraphs, extractCprParts } from '@/lib/cprParagraphFormatter'
+import { extractCanonicalTrIngredients, resolveRakipBilgisiWithOpenFda } from '@/lib/openFdaClient'
+import { getRakipBilgisi } from '@/lib/urunHavuzu'
+import { formatCprAsThreeParagraphs, extractCprParts, fixCombinationConjunctions } from '@/lib/cprParagraphFormatter'
 
 async function generateArkaPlanAtcClaim({
   hastaSikayeti,
@@ -82,6 +83,27 @@ function claimCumlesiKur(hastaSikayeti, hamEtki) {
   etki = etki.charAt(0).toLocaleLowerCase('tr-TR') + etki.slice(1)
   return `"${sikayet}" diyen hastalarınız, ${etki}.`
 }
+
+// Proposition yanıtındaki işaretleri ve cümle başlıklarını temizler.
+function propositionMetniKur(hamYanit, rakipMolecules) {
+  const proposition = String(hamYanit || '')
+    .replace(/\*/g, '')
+    .replace(/^\s*PROPOS[İIiı]T[İIiı]ON\s*:?/i, '')
+    .replace(/(?:\d\.\s*)?(?:Özellik|Avantaj|Yarar)\s*:\s*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!proposition) throw new Error('Proposition üretilemedi, lütfen tekrar deneyin.')
+  return fixCombinationConjunctions(proposition, rakipMolecules)
+}
+
+function sablonuDoldur(sablon, degiskenler) {
+  return sablon.replace(/\{(\w+)\}/g, (yer, anahtar) =>
+    anahtar in degiskenler ? String(degiskenler[anahtar] ?? '') : yer
+  )
+}
+
+// Rakibin KÜB'ü web'de arandığı için üretim uzun sürebilir (saniye)
+export const maxDuration = 180
 
 export async function POST(request) {
   try {
@@ -171,6 +193,25 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Prompt bulunamadı' }, { status: 404 })
     }
 
+    // v4'te Proposition ayrı prompttur (stil: proposition). Aktif kayıt yoksa yalnızca Claim üretilir.
+    const v4Mu = data.versiyon === 'v4'
+    let propositionPromptu = ''
+    if (v4Mu) {
+      const { data: propositionKaydi, error: propositionError } = await supabase
+        .from('cpr_prompts')
+        .select('prompt_text')
+        .eq('stil', 'proposition')
+        .eq('aktif', true)
+        .maybeSingle()
+      if (propositionError) throw propositionError
+      propositionPromptu = propositionKaydi?.prompt_text || ''
+    }
+
+    // Rakip önce ürün havuzunda, yoksa TİTCK'daki KÜB'ünde aranır; beklememek için Claim yazılırken başlar.
+    const rakipIstegi = propositionPromptu
+      ? getRakipBilgisi({ rakip, rakip_etken, rakip_form })
+      : null
+
     // 4. Seviye ATC akışı:
     // - Kullanıcı ekranda Hasta Şikâyetini (atc_problems) seçti
     // - DB'de kayıtlı onaylı atc_claim varsa onu kullan (0 ek üretim), yoksa arka planda yeni atc_claim oluştur
@@ -204,10 +245,14 @@ export async function POST(request) {
 
     const promptMedikalKarsilik = cozumlenenAtcClaim || secilenHastaSikayeti
 
-    const ozelliklerStr = Array.isArray(ozellikler) ? ozellikler.join(', ') : (ozellikler || '')
+    const ozelliklerStr = Array.isArray(ozellikler)
+      ? (v4Mu ? ozellikler.map(o => `- ${o}`).join('\n') : ozellikler.join(', '))
+      : (ozellikler || '')
 
-    // Rakip bilgisi — ad, etken madde ve seçili farmasötik forma göre openFDA doğrulaması
-    const { rakipBilgisi, trMolecules } = await resolveRakipBilgisiWithOpenFda({ rakip, rakip_etken, rakip_form })
+    // v4 öncesi sürümlerde rakip bilgisi openFDA'dan gelir
+    const { rakipBilgisi, trMolecules } = v4Mu
+      ? { rakipBilgisi: '', trMolecules: [] }
+      : await resolveRakipBilgisiWithOpenFda({ rakip, rakip_etken, rakip_form })
 
     const sablonDegiskenleri = {
       urun,
@@ -220,18 +265,29 @@ export async function POST(request) {
       rakip_bilgisi:  rakipBilgisi,
     }
 
-    const finalPrompt = data.prompt_text.replace(
-      /\{(urun|hasta_sikayeti|ozellikler|claim|problem|kullanim_sekli|pozoloji|rakip_bilgisi)\}/g,
-      (_, anahtar) => String(sablonDegiskenleri[anahtar] ?? '')
-    )
-
-    const rawCpr = await generateText(finalPrompt, {
+    const rawCpr = await generateText(sablonuDoldur(data.prompt_text, sablonDegiskenleri), {
       temperature: 0.3,
       maxOutputTokens: 1000,
     })
-    const cpr = data.versiyon === 'v4'
+
+    let cpr = v4Mu
       ? claimCumlesiKur(promptHastaSikayeti, rawCpr)
       : formatCprAsThreeParagraphs(rawCpr, { urun, rakipMolecules: trMolecules })
+
+    let rakipKubKaynagi = ''
+    if (rakipIstegi) {
+      const rakipSonucu = await rakipIstegi
+      rakipKubKaynagi = rakipSonucu.kaynak
+      const rawProposition = await generateText(
+        sablonuDoldur(propositionPromptu, {
+          ...sablonDegiskenleri,
+          claim_cumlesi: cpr,
+          rakip_bilgisi: rakipSonucu.rakipBilgisi,
+        }),
+        { temperature: 0.3, maxOutputTokens: 1000 }
+      )
+      cpr = `${cpr}\n\n${propositionMetniKur(rawProposition, extractCanonicalTrIngredients(rakipSonucu.etkenMadde))}`
+    }
     const parts = extractCprParts(cpr)
 
     // Kalite geri bildirim takibi için üretim logu (arsivlendi: false olarak başlar)
@@ -263,6 +319,7 @@ export async function POST(request) {
       pozoloji,
       atc_claim:      cozumlenenAtcClaim,
       parts,
+      rakip_kub_kaynagi: rakipKubKaynagi,
       prompt_id:      data.id,
       feedback_id:    feedbackData?.id ?? null,
     })
