@@ -5,6 +5,9 @@ import { generateText } from '@/lib/aiClient'
 
 const YASAK_TESHIS_KALIP = /\b(tendinit|romatoid|osteoartrit|artrit|ankilozan|spondilit|bursit|lomber\s+disk|disk\s+patolojisi|tonsillofarenjit|farenjit|otitis\s+media|pnömoni|pnomoni|kandidiyazis|balanit|onikomikoz|tinea\s+pedis|tinea\s+korporis|tinea\s+kruris|dermatomikoz|odinofaji|lenfadenopati|dismenore|ülserasyon|ulserasyon)\b/i
 
+// Bıçak benzetmesi içeren şikâyetler listeye alınmaz (bıçak, bıçağı, bıçakla vb.)
+const YASAK_BENZETME_KALIP = /bıça[kğ]/
+
 function parseSikayetListesi(rawText) {
   if (!rawText) return []
   const cleaned = String(rawText)
@@ -45,6 +48,7 @@ function parseSikayetListesi(rawText) {
     if (metin.length < 20) continue
     if (YASAK_TESHIS_KALIP.test(metin)) continue
     const key = metin.toLocaleLowerCase('tr-TR')
+    if (YASAK_BENZETME_KALIP.test(key)) continue
     if (seen.has(key)) continue
     seen.add(key)
     sonuc.push(metin)
