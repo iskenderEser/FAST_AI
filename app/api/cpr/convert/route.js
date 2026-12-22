@@ -69,7 +69,8 @@ function claimCumlesiKur(hastaSikayeti, hamEtki) {
     .trim()
     .replace(/^["'“”«»\s]+|["'“”«».\s]+$/g, '')
 
-  let etki = String(hamEtki || '').replace(/\s+/g, ' ').trim()
+  // Ajanın eklediği kalın yazı işaretleri (*) temizlenir
+  let etki = String(hamEtki || '').replace(/\*/g, '').replace(/\s+/g, ' ').trim()
 
   // Ajan cümlenin tamamını yazdıysa yalnızca etki kısmını al
   const bolunmus = etki.split(/diyen hastalarınız\s*,?/i)
