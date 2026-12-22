@@ -282,6 +282,7 @@ export async function POST(request) {
         sablonuDoldur(propositionPromptu, {
           ...sablonDegiskenleri,
           claim_cumlesi: cpr,
+          endikasyon:    secilenEndikasyon.endikasyon,
           rakip_bilgisi: rakipSonucu.rakipBilgisi,
         }),
         { temperature: 0.3, maxOutputTokens: 1000 }
