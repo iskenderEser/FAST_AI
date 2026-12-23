@@ -6,6 +6,7 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
+  const [yenilemeNo, setYenilemeNo]   = useState(0);
 
   const login = useCallback((kullanici) => {
     setCurrentUser(kullanici);
@@ -26,8 +27,11 @@ export function AuthProvider({ children }) {
     console.log('🚪 Çıkış yapıldı');
   }, []);
 
+  // Ekranı oturumu kapatmadan baştan yükler; tarayıcı yenilemesi giriş ekranına döndürür
+  const ekraniYenile = useCallback(() => setYenilemeNo(no => no + 1), []);
+
   return (
-    <AuthContext.Provider value={{ currentUser, login, logout }}>
+    <AuthContext.Provider value={{ currentUser, login, logout, yenilemeNo, ekraniYenile }}>
       {children}
     </AuthContext.Provider>
   );

@@ -10,7 +10,7 @@ import Urunler from './Urunler';
 import Raporlar from './Raporlar';
 
 export default function AdminContent() {
-  const { currentUser, logout } = useAuth();
+  const { currentUser, logout, ekraniYenile } = useAuth();
   const isAdmin = currentUser?.rol === 'admin';
 
   const [activeTab, setActiveTab] = useState(isAdmin ? 'firmalar' : 'kullanicilar');
@@ -30,7 +30,9 @@ export default function AdminContent() {
       <div className="admin-header">
         <div>
           <div className="admin-header__logo">
-            <img src="/fast_logo.svg" alt="FAST AI" className="brand-logo brand-logo--header" />
+            <button type="button" className="cursor-pointer" onClick={ekraniYenile} aria-label="Ekranı yenile" title="Yenile">
+              <img src="/fast_logo.svg" alt="FAST AI" className="brand-logo brand-logo--header" />
+            </button>
             <span className="admin-header__panel-title">— {baslik}</span>
           </div>
           <div className="admin-header__subtitle">{currentUser?.ad_soyad || currentUser?.rol}</div>

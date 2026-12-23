@@ -42,12 +42,14 @@ function ProfileDropdown({ isOpen, onClose, userName, firmName, onOpenS4Modal })
 // HEADER COMPONENT
 // ============================================
 
-function Header({ initials, userName, firmName, onProfileToggle, onLogout, profilDropdownOpen, onCloseDropdown, onOpenS4Modal }) {
+function Header({ initials, userName, firmName, onLogoClick, onProfileToggle, onLogout, profilDropdownOpen, onCloseDropdown, onOpenS4Modal }) {
   return (
     <div className="main-header">
       <div>
         <div className="logo">
-          <img src="/fast_logo.svg" alt="FAST AI" className="brand-logo brand-logo--header" />
+          <button type="button" className="cursor-pointer" onClick={onLogoClick} aria-label="Ekranı yenile" title="Yenile">
+            <img src="/fast_logo.svg" alt="FAST AI" className="brand-logo brand-logo--header" />
+          </button>
         </div>
         <div className="logo-subtitle">Tanıtımın Verimliliğini Destekler</div>
       </div>
@@ -118,7 +120,7 @@ function S4ModalContent({ socialStyle, onStyleCalculated, onClose }) {
 // ============================================
 
 export default function MainContent() {
-  const { currentUser, logout } = useAuth();
+  const { currentUser, logout, ekraniYenile } = useAuth();
 
   const [profilDropdownOpen, setProfilDropdownOpen] = useState(false);
   const [s4ModalOpen, setS4ModalOpen]               = useState(false);
@@ -146,6 +148,7 @@ export default function MainContent() {
           initials={initials}
           userName={kullaniciAd}
           firmName={firmaAd}
+          onLogoClick={ekraniYenile}
           onProfileToggle={() => setProfilDropdownOpen(prev => !prev)}
           onLogout={handleLogout}
           profilDropdownOpen={profilDropdownOpen}

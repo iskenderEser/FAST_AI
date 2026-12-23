@@ -530,7 +530,6 @@ function getDeviceFingerprint() {
 
         <div className="login-footer">
           © 2026 FAST AI - Tüm hakları saklıdır
-           FAST AI, Anthropic'in Claude Sonnet 4.6 modeli ile geliştirilmiştir.
         </div>
       </div>
     </div>

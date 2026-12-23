@@ -291,7 +291,7 @@ export function SearchableSelect({
     'ui-control',
     'ui-combo__trigger',
     open ? 'ui-combo__trigger--open' : '',
-    disabled ? 'ui-combo__trigger--disabled' : '',
+    disabled ? 'ui-combo__trigger--disabled' : '!cursor-pointer',
     error ? 'ui-control--error' : '',
     triggerClassName,
   ]
@@ -421,7 +421,7 @@ export function SearchableSelect({
             disabled={disabled}
             readOnly={!searchable}
             autoComplete="off"
-            className={`ui-combo__input${!searchable ? ' ui-combo__input--readonly' : ''}`}
+            className={`ui-combo__input${!searchable ? ' ui-combo__input--readonly' : ''}${disabled ? '' : ' !cursor-pointer'}`}
             value={open && searchable ? query : ''}
             placeholder={inputPlaceholder}
             onChange={(e) => {

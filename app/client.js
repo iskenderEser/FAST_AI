@@ -26,11 +26,11 @@ function PWARegistration() {
 // ANA UYGULAMA — Login / rol bazlı yönlendirme
 // ============================================
 function App() {
-  const { currentUser } = useAuth();
+  const { currentUser, yenilemeNo } = useAuth();
 
   if (!currentUser) return <LoginScreen />;
-  if (currentUser.rol === 'admin' || currentUser.rol === 'yonetici') return <AdminContent />;
-  return <MainContent />;
+  if (currentUser.rol === 'admin' || currentUser.rol === 'yonetici') return <AdminContent key={yenilemeNo} />;
+  return <MainContent key={yenilemeNo} />;
 }
 
 // ============================================
