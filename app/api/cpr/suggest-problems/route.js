@@ -60,7 +60,7 @@ function parseSikayetListesi(rawText, endikasyonSatirlari = []) {
       problem: metin,
       endikasyon: endikasyonSatirlari[ham.no - 1]?.endikasyon || '',
     })
-    if (sonuc.length === 5) break
+    if (sonuc.length === 10) break
   }
   return sonuc
 }
@@ -89,15 +89,17 @@ export async function POST(request) {
     }
 
     let endikasyonSatirlari = []
+    let urunOzellikleri = []
     if (urun_id) {
       const { data: urunKaydi } = await supabase
         .from('urunler')
-        .select('id, firma_id')
+        .select('id, firma_id, ozellikler')
         .eq('id', urun_id)
         .maybeSingle()
 
       if (urunKaydi && (auth.user.rol === 'admin' || urunKaydi.firma_id === auth.user.firma_id)) {
         endikasyonSatirlari = await getUrunEndikasyonlari(urunKaydi.id)
+        urunOzellikleri = Array.isArray(urunKaydi.ozellikler) ? urunKaydi.ozellikler.filter(Boolean) : []
       }
     }
 
@@ -121,24 +123,27 @@ export async function POST(request) {
       endikasyonlar: endikasyonSatirlari.length > 0
         ? endikasyonSatirlari.map((e, i) => `\n${i + 1}. ${e.endikasyon}`).join('')
         : 'belirtilmedi',
+      ozellikler: urunOzellikleri.length > 0
+        ? urunOzellikleri.map(o => `- ${o}`).join('\n')
+        : 'belirtilmedi',
       gosterilen_sikayetler: haricListesi.length > 0
         ? haricListesi.map((h, i) => `${i + 1}. ${h}`).join('\n')
         : 'yok',
     }
 
     const prompt = promptKaydi.prompt_text.replace(
-      /\{(atc_grubu|endikasyonlar|gosterilen_sikayetler)\}/g,
+      /\{(atc_grubu|endikasyonlar|ozellikler|gosterilen_sikayetler)\}/g,
       (_, anahtar) => sablonDegiskenleri[anahtar]
     )
 
     let adaylar = parseSikayetListesi(
-      await generateText(prompt, { temperature: 0.5, maxOutputTokens: 900 }),
+      await generateText(prompt, { temperature: 0.5, maxOutputTokens: 1500 }),
       endikasyonSatirlari
     )
 
     // Tıbbi terim filtresine takılan olursa tek seferde eksikleri tamamla
-    if (adaylar.length < 5) {
-      const yedekYanit = await generateText(prompt, { temperature: 0.6, maxOutputTokens: 900 })
+    if (adaylar.length < 10) {
+      const yedekYanit = await generateText(prompt, { temperature: 0.6, maxOutputTokens: 1500 })
       const ekAdaylar = parseSikayetListesi(yedekYanit, endikasyonSatirlari)
       const mevcutAnahtarlar = new Set(adaylar.map(a => a.problem.toLocaleLowerCase('tr-TR')))
       for (const ek of ekAdaylar) {
@@ -146,7 +151,7 @@ export async function POST(request) {
         if (!mevcutAnahtarlar.has(k)) {
           mevcutAnahtarlar.add(k)
           adaylar.push(ek)
-          if (adaylar.length === 5) break
+          if (adaylar.length === 10) break
         }
       }
     }
@@ -154,7 +159,7 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       atc_kodu_4: temizAtc4,
-      suggestions: adaylar.slice(0, 5).map(({ problem, endikasyon }) => ({
+      suggestions: adaylar.slice(0, 10).map(({ problem, endikasyon }) => ({
         sira: null,
         problem,
         endikasyon,

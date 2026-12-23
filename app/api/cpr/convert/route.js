@@ -64,6 +64,15 @@ Yalnızca endikasyonun numarasını yaz:`,
   return secilen
 }
 
+function temizleClaimCumlesi(hamClaim) {
+  return String(hamClaim || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/[*#]/g, '')
+    .replace(/^[ \t]*CLA[İIiı]M[ \t]*:[ \t]*/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 // Yanıttaki işaretleri ve başlıkları temizler; Claim, Proposition ve Recommendation'ı üç paragraf olarak verir.
 function cprMetniKur(hamYanit, { urun, rakipMolecules }) {
   const temiz = String(hamYanit || '')
@@ -180,27 +189,26 @@ export async function POST(request) {
       )
     }
 
-    // Claim, Proposition ve Recommendation tek promptla (stil: temel) birlikte üretilir
-    const { data, error } = await supabase
+    // İki aşamalı üretim: aktif "claim" promptu varsa 1. aşamada KÜB'lerden yalıtılmış Claim, 2. aşamada Proposition + Recommendation üretilir
+    const { data: aktifPromptlar, error } = await supabase
       .from('cpr_prompts')
-      .select('id, prompt_text')
-      .eq('stil', 'temel')
+      .select('id, stil, prompt_text')
+      .in('stil', ['claim', 'temel'])
       .eq('aktif', true)
-      .single()
 
-    if (error || !data) {
+    const temelPromptKaydi = (aktifPromptlar || []).find(p => p.stil === 'temel')
+    const claimPromptKaydi = (aktifPromptlar || []).find(p => p.stil === 'claim')
+
+    if (error || !temelPromptKaydi) {
       return NextResponse.json({ error: 'Prompt bulunamadı' }, { status: 404 })
     }
 
-    // Rakip önce ürün havuzunda, yoksa TİTCK'daki KÜB'ünde aranır
-    const [secilenEndikasyon, rakipSonucu] = await Promise.all([
-      cozumleEndikasyon({
-        satirlar: endikasyonSatirlari,
-        endikasyon,
-        hastaSikayeti: secilenHastaSikayeti,
-      }),
-      getRakipBilgisi({ rakip, rakip_etken, rakip_form }),
-    ])
+    const temizHastaSikayeti = secilenHastaSikayeti.replace(/^["'“”«»\s]+|["'“”«».\s]+$/g, '')
+    const secilenEndikasyon = await cozumleEndikasyon({
+      satirlar: endikasyonSatirlari,
+      endikasyon,
+      hastaSikayeti: secilenHastaSikayeti,
+    })
     const pozoloji = secilenEndikasyon.pozoloji
 
     // Kayıtlı onaylı atc_claim varsa kullanılır, yoksa CPR ile aynı anda üretilir.
@@ -224,26 +232,85 @@ export async function POST(request) {
       })
     }
 
-    const prompt = sablonuDoldur(data.prompt_text, {
-      // Dış tırnak ve sondaki nokta, Claim cümlesinin içinde bozuk durmaması için atılır
-      hasta_sikayeti: secilenHastaSikayeti.replace(/^["'“”«»\s]+|["'“”«».\s]+$/g, ''),
-      endikasyon:     secilenEndikasyon.endikasyon,
-      urun,
-      etken_madde:    urunKaydi.etken_madde || 'belirtilmedi',
-      kullanim_sekli,
-      pozoloji,
-      ozellikler:     Array.isArray(ozellikler)
-        ? ozellikler.map(o => `- ${o}`).join('\n')
-        : (ozellikler || ''),
-      rakip_bilgisi:  rakipSonucu.rakipBilgisi,
-    })
+    let hamCpr = ''
+    let rakipSonucu = null
+    let cozumlenenAtcClaim = ''
 
-    const { systemPrompt, userPrompt } = ayirSistemVeKullaniciPromptu(prompt)
+    if (claimPromptKaydi) {
+      // 1. AŞAMA (Yalıtılmış Kör Claim): Ajan ürün ve rakip KÜB'ünü hiç görmeden gerçek hayat etkisini üretir
+      const doluClaimPrompt = sablonuDoldur(claimPromptKaydi.prompt_text, {
+        hasta_sikayeti: temizHastaSikayeti,
+        endikasyon: secilenEndikasyon.endikasyon,
+      })
+      const { systemPrompt: claimSys, userPrompt: claimUsr } = ayirSistemVeKullaniciPromptu(doluClaimPrompt)
 
-    const [hamCpr, cozumlenenAtcClaim] = await Promise.all([
-      generateText(userPrompt, { systemPrompt, temperature: 0.3, maxOutputTokens: 2000 }),
-      atcClaimGetir(),
-    ])
+      const [hamClaim, cozumlenenRakip, cozumlenenAtc] = await Promise.all([
+        generateText(claimUsr, { systemPrompt: claimSys, temperature: 0.4, maxOutputTokens: 300 }),
+        getRakipBilgisi({ rakip, rakip_etken, rakip_form }),
+        atcClaimGetir(),
+      ])
+
+      rakipSonucu = cozumlenenRakip
+      cozumlenenAtcClaim = cozumlenenAtc
+      const claimCumlesi = temizleClaimCumlesi(hamClaim)
+
+      // 2. AŞAMA (Proposition + Recommendation): Sabitlenmiş gerçek Claim üzerine KÜB verileriyle inşa edilir
+      const doluTemelPrompt = sablonuDoldur(temelPromptKaydi.prompt_text, {
+        claim_cumlesi:  claimCumlesi,
+        hasta_sikayeti: temizHastaSikayeti,
+        endikasyon:     secilenEndikasyon.endikasyon,
+        urun,
+        etken_madde:    urunKaydi.etken_madde || 'belirtilmedi',
+        kullanim_sekli,
+        pozoloji,
+        ozellikler:     Array.isArray(ozellikler)
+          ? ozellikler.map(o => `- ${o}`).join('\n')
+          : (ozellikler || ''),
+        rakip_bilgisi:  rakipSonucu.rakipBilgisi,
+      })
+      const { systemPrompt: temelSys, userPrompt: temelUsr } = ayirSistemVeKullaniciPromptu(doluTemelPrompt)
+      const hamPropVeRec = await generateText(temelUsr, {
+        systemPrompt: temelSys,
+        temperature: 0.3,
+        maxOutputTokens: 1600,
+      })
+
+      // Ajan 2. aşamada Claim'i tekrar yazdıysa mükerrer ilk paragrafı ayıkla
+      const altBloklar = String(hamPropVeRec || '')
+        .trim()
+        .split(/\n\s*\n/)
+        .map(b => b.trim())
+        .filter(Boolean)
+      const temizAltMetin =
+        altBloklar.length >= 3 && /^["'“”]/.test(altBloklar[0])
+          ? altBloklar.slice(1).join('\n\n')
+          : altBloklar.join('\n\n')
+
+      hamCpr = `${claimCumlesi}\n\n${temizAltMetin}`
+    } else {
+      // Geriye dönük tek aşamalı yedek akış
+      rakipSonucu = await getRakipBilgisi({ rakip, rakip_etken, rakip_form })
+      const prompt = sablonuDoldur(temelPromptKaydi.prompt_text, {
+        hasta_sikayeti: temizHastaSikayeti,
+        endikasyon:     secilenEndikasyon.endikasyon,
+        urun,
+        etken_madde:    urunKaydi.etken_madde || 'belirtilmedi',
+        kullanim_sekli,
+        pozoloji,
+        ozellikler:     Array.isArray(ozellikler)
+          ? ozellikler.map(o => `- ${o}`).join('\n')
+          : (ozellikler || ''),
+        rakip_bilgisi:  rakipSonucu.rakipBilgisi,
+      })
+
+      const { systemPrompt, userPrompt } = ayirSistemVeKullaniciPromptu(prompt)
+      const [tekAsamaYanit, cozumlenenAtc] = await Promise.all([
+        generateText(userPrompt, { systemPrompt, temperature: 0.3, maxOutputTokens: 2000 }),
+        atcClaimGetir(),
+      ])
+      hamCpr = tekAsamaYanit
+      cozumlenenAtcClaim = cozumlenenAtc
+    }
 
     const cpr = cprMetniKur(hamCpr, {
       urun,
@@ -258,7 +325,7 @@ export async function POST(request) {
         kullanici_id: aktifKullaniciId,
         firma_id:     aktifFirmaId,
         urun_id,
-        prompt_id:    data.id,
+        prompt_id:    temelPromptKaydi.id,
         stil,
         claim:        secilenHastaSikayeti,
         uretilen_cpr: cpr,
@@ -281,7 +348,7 @@ export async function POST(request) {
       atc_claim:      cozumlenenAtcClaim,
       parts,
       rakip_kub_kaynagi: rakipSonucu.kaynak,
-      prompt_id:      data.id,
+      prompt_id:      temelPromptKaydi.id,
       feedback_id:    feedbackData?.id ?? null,
     })
   } catch (err) {
