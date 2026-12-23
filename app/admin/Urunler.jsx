@@ -143,8 +143,10 @@ export default function Urunler() {
     if (sonuc?.bulundu) {
       setKubAdresi(sonuc.kub_adresi);
       setOzellikler(sonuc.ozellikler.join('\n'));
-      // Kayıtlı üründe yöneticinin seçtiği endikasyonlar korunur
-      if (!editUrun && sonuc.endikasyonlar.length > 0) setEndikasyonlar(sonuc.endikasyonlar);
+      // Yeni üründe veya yönetici "KÜB'den Getir" butonuna bastığında endikasyonlar da KÜB'den yenilenir
+      if ((!editUrun || yenidenAra) && sonuc.endikasyonlar.length > 0) {
+        setEndikasyonlar(sonuc.endikasyonlar);
+      }
       return;
     }
     // Önceki KÜB başka ürüne aitse bilgisi ekranda kalmasın

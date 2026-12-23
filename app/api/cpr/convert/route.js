@@ -87,6 +87,19 @@ function sablonuDoldur(sablon, degiskenler) {
   )
 }
 
+// Kuralları (developer/system rolü) ve vaka verisini (user rolü) birbirinden ayırır.
+function ayirSistemVeKullaniciPromptu(doluPrompt) {
+  const metin = String(doluPrompt || '').trim()
+  const ayiriciEslesme = metin.match(/\n(?=(?:===\s*VAKA VERİSİ\s*===|ŞİMDİ SIRA SENDE)\b)/)
+  if (!ayiriciEslesme || ayiriciEslesme.index === undefined) {
+    return { systemPrompt: '', userPrompt: metin }
+  }
+  return {
+    systemPrompt: metin.slice(0, ayiriciEslesme.index).trim(),
+    userPrompt: metin.slice(ayiriciEslesme.index).trim(),
+  }
+}
+
 // Rakibin KÜB'ü web'de arandığı için üretim uzun sürebilir (saniye)
 export const maxDuration = 180
 
@@ -225,8 +238,10 @@ export async function POST(request) {
       rakip_bilgisi:  rakipSonucu.rakipBilgisi,
     })
 
+    const { systemPrompt, userPrompt } = ayirSistemVeKullaniciPromptu(prompt)
+
     const [hamCpr, cozumlenenAtcClaim] = await Promise.all([
-      generateText(prompt, { temperature: 0.3, maxOutputTokens: 2000 }),
+      generateText(userPrompt, { systemPrompt, temperature: 0.3, maxOutputTokens: 2000 }),
       atcClaimGetir(),
     ])
 
