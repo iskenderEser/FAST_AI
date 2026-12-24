@@ -60,7 +60,7 @@ function parseSikayetListesi(rawText, endikasyonSatirlari = []) {
       problem: metin,
       endikasyon: endikasyonSatirlari[ham.no - 1]?.endikasyon || '',
     })
-    if (sonuc.length === 10) break
+    if (sonuc.length === 5) break
   }
   return sonuc
 }
@@ -137,13 +137,13 @@ export async function POST(request) {
     )
 
     let adaylar = parseSikayetListesi(
-      await generateText(prompt, { temperature: 0.5, maxOutputTokens: 1500 }),
+      await generateText(prompt, { temperature: 0.5, maxOutputTokens: 900 }),
       endikasyonSatirlari
     )
 
     // Tıbbi terim filtresine takılan olursa tek seferde eksikleri tamamla
-    if (adaylar.length < 10) {
-      const yedekYanit = await generateText(prompt, { temperature: 0.6, maxOutputTokens: 1500 })
+    if (adaylar.length < 5) {
+      const yedekYanit = await generateText(prompt, { temperature: 0.6, maxOutputTokens: 900 })
       const ekAdaylar = parseSikayetListesi(yedekYanit, endikasyonSatirlari)
       const mevcutAnahtarlar = new Set(adaylar.map(a => a.problem.toLocaleLowerCase('tr-TR')))
       for (const ek of ekAdaylar) {
@@ -151,7 +151,7 @@ export async function POST(request) {
         if (!mevcutAnahtarlar.has(k)) {
           mevcutAnahtarlar.add(k)
           adaylar.push(ek)
-          if (adaylar.length === 10) break
+          if (adaylar.length === 5) break
         }
       }
     }
@@ -159,7 +159,7 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       atc_kodu_4: temizAtc4,
-      suggestions: adaylar.slice(0, 10).map(({ problem, endikasyon }) => ({
+      suggestions: adaylar.slice(0, 5).map(({ problem, endikasyon }) => ({
         sira: null,
         problem,
         endikasyon,
