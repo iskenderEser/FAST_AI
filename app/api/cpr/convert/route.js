@@ -5,6 +5,7 @@ import { requireAuth } from '@/lib/auth'
 import { getUrunEndikasyonlari, bulEndikasyon } from '@/lib/urunEndikasyon'
 import { extractCanonicalTrIngredients } from '@/lib/openFdaClient'
 import { getRakipBilgisi } from '@/lib/urunHavuzu'
+import { getPubmedKaniti } from '@/lib/pubmedHavuzu'
 import { formatCprAsThreeParagraphs, extractCprParts } from '@/lib/cprParagraphFormatter'
 
 async function generateArkaPlanAtcClaim({
@@ -234,7 +235,35 @@ export async function POST(request) {
 
     let hamCpr = ''
     let rakipSonucu = null
+    let pubmedSonucu = { kanitDuzeyi: 'yok', kanitlar: [], promptMetni: 'bulunmuyor' }
     let cozumlenenAtcClaim = ''
+
+    const rakipVePubmedGetir = async () => {
+      const girilenRakipEtken = String(rakip_etken || '').trim()
+      const girilenRakipAd = String(rakip || '').trim()
+
+      if (girilenRakipEtken || !girilenRakipAd) {
+        const [cozumlenenRakip, cozumlenenPubmed] = await Promise.all([
+          getRakipBilgisi({ rakip, rakip_etken, rakip_form }),
+          getPubmedKaniti({
+            etken_madde: urunKaydi.etken_madde,
+            rakip_etken: girilenRakipEtken,
+            endikasyon: secilenEndikasyon.endikasyon,
+            kullanim_sekli,
+          }),
+        ])
+        return { cozumlenenRakip, cozumlenenPubmed }
+      }
+
+      const cozumlenenRakip = await getRakipBilgisi({ rakip, rakip_etken, rakip_form })
+      const cozumlenenPubmed = await getPubmedKaniti({
+        etken_madde: urunKaydi.etken_madde,
+        rakip_etken: cozumlenenRakip.etkenMadde,
+        endikasyon: secilenEndikasyon.endikasyon,
+        kullanim_sekli,
+      })
+      return { cozumlenenRakip, cozumlenenPubmed }
+    }
 
     if (claimPromptKaydi) {
       // 1. AŞAMA (Yalıtılmış Kör Claim): Ajan ürün ve rakip KÜB'ünü hiç görmeden gerçek hayat etkisini üretir
@@ -244,17 +273,18 @@ export async function POST(request) {
       })
       const { systemPrompt: claimSys, userPrompt: claimUsr } = ayirSistemVeKullaniciPromptu(doluClaimPrompt)
 
-      const [hamClaim, cozumlenenRakip, cozumlenenAtc] = await Promise.all([
+      const [hamClaim, disVeri, cozumlenenAtc] = await Promise.all([
         generateText(claimUsr, { systemPrompt: claimSys, temperature: 0.4, maxOutputTokens: 300 }),
-        getRakipBilgisi({ rakip, rakip_etken, rakip_form }),
+        rakipVePubmedGetir(),
         atcClaimGetir(),
       ])
 
-      rakipSonucu = cozumlenenRakip
+      rakipSonucu = disVeri.cozumlenenRakip
+      pubmedSonucu = disVeri.cozumlenenPubmed
       cozumlenenAtcClaim = cozumlenenAtc
       const claimCumlesi = temizleClaimCumlesi(hamClaim)
 
-      // 2. AŞAMA (Proposition + Recommendation): Sabitlenmiş gerçek Claim üzerine KÜB verileriyle inşa edilir
+      // 2. AŞAMA (Proposition + Recommendation): Sabitlenmiş gerçek Claim üzerine KÜB ve PubMed verileriyle inşa edilir
       const doluTemelPrompt = sablonuDoldur(temelPromptKaydi.prompt_text, {
         claim_cumlesi:  claimCumlesi,
         hasta_sikayeti: temizHastaSikayeti,
@@ -267,6 +297,7 @@ export async function POST(request) {
           ? ozellikler.map(o => `- ${o}`).join('\n')
           : (ozellikler || ''),
         rakip_bilgisi:  rakipSonucu.rakipBilgisi,
+        klinik_kanit:   pubmedSonucu.promptMetni,
       })
       const { systemPrompt: temelSys, userPrompt: temelUsr } = ayirSistemVeKullaniciPromptu(doluTemelPrompt)
       const hamPropVeRec = await generateText(temelUsr, {
@@ -288,8 +319,11 @@ export async function POST(request) {
 
       hamCpr = `${claimCumlesi}\n\n${temizAltMetin}`
     } else {
-      // Geriye dönük tek aşamalı yedek akış
-      rakipSonucu = await getRakipBilgisi({ rakip, rakip_etken, rakip_form })
+      // Bütünleşik tek aşamalı akış
+      const disVeri = await rakipVePubmedGetir()
+      rakipSonucu = disVeri.cozumlenenRakip
+      pubmedSonucu = disVeri.cozumlenenPubmed
+
       const prompt = sablonuDoldur(temelPromptKaydi.prompt_text, {
         hasta_sikayeti: temizHastaSikayeti,
         endikasyon:     secilenEndikasyon.endikasyon,
@@ -301,6 +335,7 @@ export async function POST(request) {
           ? ozellikler.map(o => `- ${o}`).join('\n')
           : (ozellikler || ''),
         rakip_bilgisi:  rakipSonucu.rakipBilgisi,
+        klinik_kanit:   pubmedSonucu.promptMetni,
       })
 
       const { systemPrompt, userPrompt } = ayirSistemVeKullaniciPromptu(prompt)
@@ -348,6 +383,8 @@ export async function POST(request) {
       atc_claim:      cozumlenenAtcClaim,
       parts,
       rakip_kub_kaynagi: rakipSonucu.kaynak,
+      pubmed_kanit_duzeyi: pubmedSonucu.kanitDuzeyi,
+      pubmed_kanitlari: pubmedSonucu.kanitlar,
       prompt_id:      temelPromptKaydi.id,
       feedback_id:    feedbackData?.id ?? null,
     })

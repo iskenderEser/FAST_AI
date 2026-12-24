@@ -30,6 +30,7 @@ export async function POST(request) {
       claim,
       ogrenme_stili,
       stil_cprlar,
+      pubmed_kanitlari,
     } = await request.json()
 
     if (auth.user.rol !== 'admin' && istekKullaniciId && istekKullaniciId !== auth.user.kullanici_id) {
@@ -225,6 +226,7 @@ export async function POST(request) {
         rakip_etken:    String(rakip_etken || '').trim(),
         rakip_form:     String(rakip_form || '').trim(),
         stil_cprlar:    Array.isArray(stil_cprlar) ? stil_cprlar : [],
+        pubmed_kanitlari: Array.isArray(pubmed_kanitlari) ? pubmed_kanitlari : [],
       })
       .select()
       .single()

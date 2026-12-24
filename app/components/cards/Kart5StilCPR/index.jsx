@@ -27,6 +27,7 @@ export default function Kart5StilCPR() {
     seciliNedenler,
     modalLoading,
     cprTexts,
+    cprMetaByStyle,
     kartAcik,
     visibleStyles,
     textareaRefs,
@@ -71,6 +72,8 @@ export default function Kart5StilCPR() {
               style={style}
               isActive={kartAcik}
               cprText={cprTexts[style.id] || ''}
+              pubmedKanitlari={cprMetaByStyle?.[style.id]?.pubmed_kanitlari || []}
+              pubmedKanitDuzeyi={cprMetaByStyle?.[style.id]?.pubmed_kanit_duzeyi || ''}
               isLoading={loading[style.id]}
               btnState={btnState[style.id]}
               onConvert={() => handleConvert(style.id)}

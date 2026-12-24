@@ -3558,6 +3558,79 @@ body {
   font-weight: 500;
 }
 
+/* ── PUBMED CLINICAL EVIDENCE CITATION BOX ──────────── */
+
+.pubmed-ref-box {
+  margin-top: var(--space-2);
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-info-surface, #f8fafc);
+  border: 1px solid var(--color-info-border, var(--border));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pubmed-ref-box__header {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary, #003cbb);
+}
+
+.pubmed-ref-box__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pubmed-ref-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pubmed-ref-item + .pubmed-ref-item {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, var(--border));
+}
+
+.pubmed-ref-item__title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-strong, var(--text));
+  line-height: 1.4;
+}
+
+.pubmed-ref-item__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pubmed-ref-item__meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.pubmed-ref-item__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary, #003cbb);
+  text-decoration: none;
+}
+
+.pubmed-ref-item__link:hover {
+  text-decoration: underline;
+}
+
 
 
 

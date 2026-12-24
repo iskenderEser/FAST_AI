@@ -227,6 +227,8 @@ export function useStyleCPR() {
           endikasyon: data.endikasyon || '',
           atc_claim: data.atc_claim || mevcutAtcClaim,
           parts: data.parts || null,
+          pubmed_kanit_duzeyi: data.pubmed_kanit_duzeyi || 'yok',
+          pubmed_kanitlari: Array.isArray(data.pubmed_kanitlari) ? data.pubmed_kanitlari : [],
         },
       }));
       unarchivedRef.current[styleId] = yeniFeedbackId;
@@ -325,6 +327,13 @@ export function useStyleCPR() {
 
     if (styleId && eslesenCprItem?.cpr) {
       setCprTexts(prev => ({ ...prev, [styleId]: eslesenCprItem.cpr }));
+      setCprMetaByStyle(prev => ({
+        ...prev,
+        [styleId]: {
+          ...(prev[styleId] || {}),
+          pubmed_kanitlari: Array.isArray(pdfRecord.pubmed_kanitlari) ? pdfRecord.pubmed_kanitlari : [],
+        },
+      }));
       unarchivedRef.current[styleId] = null;
       setFeedbackIds(prev => ({ ...prev, [styleId]: null }));
     }
@@ -403,6 +412,7 @@ export function useStyleCPR() {
       rakip_form: selectedRakipForm || '',
       ogrenme_stili: aktifStiller.map(id => STYLE_LABELS[id] || id).join(', '),
       stil_cprlar: stilCprlar,
+      pubmed_kanitlari: Array.isArray(stilMeta?.pubmed_kanitlari) ? stilMeta.pubmed_kanitlari : [],
     };
 
     if (!currentUser?.kullanici_id) return;

@@ -53,6 +53,22 @@ const PDF_STYLES = {
     color: '#1a1a1a',
     lineHeight: 1.5,
     margin: [0, 0, 0, 4]
+  },
+  pubmedTitle: {
+    fontSize: 10,
+    bold: true,
+    color: '#1f2937',
+    margin: [0, 2, 0, 1]
+  },
+  pubmedMeta: {
+    fontSize: 9,
+    color: '#4b5563',
+    margin: [0, 0, 0, 1]
+  },
+  pubmedLink: {
+    fontSize: 9,
+    color: '#003cbb',
+    margin: [0, 0, 0, 6]
   }
 };
 
@@ -131,6 +147,28 @@ export function buildDocDefinition(pdf) {
       content.push({ text: item.cpr || '—', style: 'cprText' });
       addSpacer(content);
     });
+  }
+
+  // PubMed Clinical Evidence References Section
+  const pubmedKanitlari = Array.isArray(pdf.pubmed_kanitlari) ? pdf.pubmed_kanitlari : [];
+  if (pubmedKanitlari.length > 0) {
+    addSectionTitle(content, 'Bilimsel Klinik Kanıt (PubMed)');
+    pubmedKanitlari.forEach((kanit) => {
+      const kunye = [kanit.calisma_tipi, kanit.dergi, kanit.yil].filter(Boolean).join(' · ');
+      const url = kanit.pubmed_url || (kanit.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${kanit.pmid}/` : '');
+      content.push({ text: kanit.baslik || '—', style: 'pubmedTitle' });
+      if (kunye) {
+        content.push({ text: kunye, style: 'pubmedMeta' });
+      }
+      if (url) {
+        content.push({
+          text: `PMID: ${kanit.pmid} — ${url}`,
+          link: url,
+          style: 'pubmedLink',
+        });
+      }
+    });
+    addSpacer(content);
   }
 
   return {
