@@ -1,6 +1,6 @@
 'use client';
 
-import { Flame, Eye, Compass, Wrench, Loader2, Check, AlertCircle, FileDown, Volume2, Square, BookOpen, ExternalLink } from 'lucide-react';
+import { Flame, Eye, Compass, Wrench, Loader2, Check, AlertCircle, FileDown, Volume2, Square, BookOpen, ExternalLink, Info } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { Pill } from '../../ui/Pill';
 import { Card, CardHeader, CardTitle, CardContent, CardActions } from '../../ui/Card';
@@ -36,6 +36,7 @@ export function StyleCard({
   const BadgeIcon = STYLE_ICONS[style.id] || Flame;
   const isAnyAudioLoading = audioState?.status === 'loading';
   const gosterilecekKanitlar = cprText && Array.isArray(pubmedKanitlari) ? pubmedKanitlari : [];
+  const pubmedKanitYokGoster = Boolean(cprText && pubmedKanitDuzeyi === 'yok' && gosterilecekKanitlar.length === 0);
   const kanitBasligi = pubmedKanitDuzeyi === 'karsilastirmali'
     ? 'Karşılaştırmalı Klinik Kanıt (PubMed)'
     : 'Bilimsel Klinik Kanıt (PubMed)';
@@ -137,6 +138,15 @@ export function StyleCard({
                 );
               })}
             </div>
+          </div>
+        )}
+        {pubmedKanitYokGoster && (
+          <div className="pubmed-empty-sign" role="status">
+            <span className="pubmed-empty-sign__badge">PubMed</span>
+            <Info size={13} className="pubmed-empty-sign__icon" aria-hidden="true" />
+            <span className="pubmed-empty-sign__text">
+              Bu eşleşme için uygun klinik çalışma kanıtı bulunamadı · KÜB verileri kullanıldı
+            </span>
           </div>
         )}
       </CardContent>
