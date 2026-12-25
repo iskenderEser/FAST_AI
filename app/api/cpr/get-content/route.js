@@ -47,11 +47,13 @@ export async function GET(request) {
     // 4. Seviye ATC onaylı Hasta Şikâyeti (atc_problems) ve eşleşen atc_claims havuzu (0 token)
     if (atc_kodu_4) {
       const temizAtc4 = String(atc_kodu_4).trim().toUpperCase()
+      const temizPop = String(searchParams.get('pop') || 'eriskin').trim().toLowerCase() || 'eriskin'
       const [{ data: problems, error: probErr }, { data: claims, error: claimErr }] = await Promise.all([
         supabase
           .from('atc_problems')
-          .select('id, sira, problem, endikasyon, secim_sayisi')
+          .select('id, sira, problem, endikasyon, secim_sayisi, populasyon_norm')
           .eq('atc_kodu', temizAtc4)
+          .eq('populasyon_norm', temizPop)
           .eq('aktif', true)
           .order('secim_sayisi', { ascending: false })
           .order('sira', { ascending: true }),
@@ -83,6 +85,7 @@ export async function GET(request) {
       return NextResponse.json({
         success: true,
         atc_kodu_4: temizAtc4,
+        populasyon_norm: temizPop,
         items,
         problems: problems || [],
         claims: claims || [],

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { Sparkles, Loader2 } from 'lucide-react';
+import { Sparkles, Loader2, AlertTriangle } from 'lucide-react';
 import { useFastCPR } from '../../context/FastCPRContext';
 import { Accordion } from '../ui/Accordion';
 import { Button } from '../ui/Button';
@@ -13,6 +13,7 @@ import {
   YAS_GRUBU_SECENEKLERI,
   CINSIYET_SECENEKLERI,
   OZEL_DURUM_SECENEKLERI,
+  bulProfilUyarilari,
 } from '@/lib/hastaProfili';
 
 // ============================================
@@ -44,6 +45,8 @@ function PatientProfileSection({
 
   const gebelikUygun =
     hastaProfili.yas_grubu === 'eriskin' && hastaProfili.cinsiyet !== 'erkek';
+  const profilUyarilari = bulProfilUyarilari(selectedUrun.populasyon_uyarilari, hastaProfili);
+  const etkenAdi = selectedUrun.etken_madde || selectedUrun.urun_adi;
 
   return (
     <>
@@ -101,6 +104,22 @@ function PatientProfileSection({
             ))}
           </div>
         </div>
+
+        {profilUyarilari.length > 0 && (
+          <div className="kart3-profil-warnings" role="alert">
+            {profilUyarilari.map((u) => (
+              <div key={u.key} className="kart3-profil-warning">
+                <AlertTriangle size={14} className="kart3-profil-warning__icon" aria-hidden="true" />
+                <div className="kart3-profil-warning__text">
+                  <strong>
+                    {etkenAdi}, {u.kriterEtiketi} grubu için önerilmemektedir!
+                  </strong>
+                  <span>{u.mesaj}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </>
   );

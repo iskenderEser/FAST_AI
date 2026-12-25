@@ -31,6 +31,7 @@ export async function POST(request) {
         kub_adresi: kayitli.kub_adresi,
         ozellikler: kayitli.ozellikler,
         endikasyonlar: kayitli.endikasyonlar,
+        populasyon_uyarilari: kayitli.populasyon_uyarilari || {},
       })
     }
 
@@ -43,6 +44,7 @@ export async function POST(request) {
       kub_adresi: kub.kaynak,
       ozellikler: kub.ozellikler,
       endikasyonlar: kub.endikasyonlar,
+      populasyon_uyarilari: kub.populasyon_uyarilari || {},
     })
   } catch (err) {
     console.error('KÜB okuma hatası:', err.message)

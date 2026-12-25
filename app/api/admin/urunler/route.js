@@ -5,6 +5,18 @@ import { titckAdresiMi } from '@/lib/kubClient'
 import { sahipsizUrunuBul } from '@/lib/urunHavuzu'
 import { NextResponse } from 'next/server'
 
+const POPULASYON_ANAHTARLARI = ['cocuk', 'ileri_yas', 'gebelik', 'bobrek', 'karaciger']
+
+function temizlePopulasyonUyarilari(ham) {
+  if (!ham || typeof ham !== 'object' || Array.isArray(ham)) return {}
+  const sonuc = {}
+  for (const anahtar of POPULASYON_ANAHTARLARI) {
+    const metin = String(ham[anahtar] || '').trim()
+    if (metin) sonuc[anahtar] = metin
+  }
+  return sonuc
+}
+
 export async function POST(request) {
   try {
     const auth = await requireAuth(request, { roles: ['admin', 'yonetici'] })
@@ -21,6 +33,7 @@ export async function POST(request) {
       kullanim_sekli,
       ozellikler,
       kub_adresi,
+      populasyon_uyarilari,
       aktif
     } = await request.json()
 
@@ -76,6 +89,7 @@ export async function POST(request) {
       kullanim_sekli:          kullanim_sekli || '',
       ozellikler:              ozellikler     || [],
       kub_adresi:              kub_adresi     || '',
+      populasyon_uyarilari:    temizlePopulasyonUyarilari(populasyon_uyarilari),
       kullanim_sekli_editable: false,
       pozoloji_editable:       false,
       ozellikler_editable:     false,
@@ -162,6 +176,7 @@ export async function PATCH(request) {
       kullanim_sekli,
       ozellikler,
       kub_adresi,
+      populasyon_uyarilari,
       aktif
     } = await request.json()
 
@@ -215,6 +230,9 @@ export async function PATCH(request) {
     if (kullanim_sekli !== undefined) updateData.kullanim_sekli = kullanim_sekli
     if (ozellikler     !== undefined) updateData.ozellikler     = ozellikler
     if (kub_adresi     !== undefined) updateData.kub_adresi     = kub_adresi || ''
+    if (populasyon_uyarilari !== undefined) {
+      updateData.populasyon_uyarilari = temizlePopulasyonUyarilari(populasyon_uyarilari)
+    }
     if (aktif          !== undefined) updateData.aktif          = aktif
 
     const { data, error } = await supabase

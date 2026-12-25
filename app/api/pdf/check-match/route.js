@@ -18,6 +18,7 @@ export async function POST(request) {
       stil_kodu,
       rakip_urun,
       rakip_etken,
+      hasta_profili,
     } = await request.json()
 
     if (!urun_id || !hasta_sikayeti || !stil_kodu) {
@@ -44,6 +45,7 @@ export async function POST(request) {
     const hedefStilEtiket = norm(STYLE_LABELS[stil_kodu] || stil_kodu)
     const hedefRakipUrun = norm(rakip_urun)
     const hedefRakipEtken = norm(rakip_etken)
+    const hedefProfil = norm(hasta_profili) || 'erişkin'
 
     function kayitEslesiyor(row) {
       // 1. Hasta şikâyeti eşleşmesi
@@ -66,9 +68,17 @@ export async function POST(request) {
       const rowRakipEtken = norm(row.rakip_etken)
 
       if (hedefRakipUrun || rowRakipUrun) {
-        return hedefRakipUrun === rowRakipUrun
+        if (hedefRakipUrun !== rowRakipUrun) return false
+      } else if (hedefRakipEtken !== rowRakipEtken) {
+        return false
       }
-      return hedefRakipEtken === rowRakipEtken
+
+      // 4. Hasta profili eşleşmesi (profili boş eski kayıtlar yalnızca varsayılan Erişkin'de eşleşir)
+      const rowProfil = norm(row.hasta_profili)
+      if (!rowProfil) {
+        return hedefProfil === 'erişkin'
+      }
+      return rowProfil === hedefProfil
     }
 
     const sayfaBoyutu = 100

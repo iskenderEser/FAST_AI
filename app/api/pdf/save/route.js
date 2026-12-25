@@ -32,6 +32,7 @@ export async function POST(request) {
       stil_cprlar,
       pubmed_kanitlari,
       hasta_profili,
+      populasyon_norm,
     } = await request.json()
 
     if (auth.user.rol !== 'admin' && istekKullaniciId && istekKullaniciId !== auth.user.kullanici_id) {
@@ -72,6 +73,7 @@ export async function POST(request) {
     const temizSikayet = String(hasta_sikayeti || claim || '').trim()
     const temizEndikasyon = String(endikasyon || '').trim()
     const temizAtcClaim = String(atc_claim || '').trim()
+    const aktifPopNorm = String(populasyon_norm || 'eriskin').trim().toLowerCase() || 'eriskin'
 
     // 1. Ortak 4. Seviye ATC Havuzuna Kayıt (yalnızca PDF Olarak Kaydet onayıyla çalışır)
     let havuzKaydi = null
@@ -79,14 +81,16 @@ export async function POST(request) {
       const normSikayet = temizSikayet.toLocaleLowerCase('tr-TR')
       const { data: mevcutProblemler, error: probListErr } = await supabase
         .from('atc_problems')
-        .select('id, sira, problem, endikasyon, secim_sayisi')
+        .select('id, sira, problem, endikasyon, secim_sayisi, populasyon_norm')
         .eq('atc_kodu', gecerliAtc4)
         .eq('aktif', true)
 
       if (probListErr) throw probListErr
 
       const eslesenProb = (mevcutProblemler || []).find(
-        p => String(p.problem || '').trim().toLocaleLowerCase('tr-TR') === normSikayet
+        p =>
+          String(p.populasyon_norm || 'eriskin').trim().toLowerCase() === aktifPopNorm &&
+          String(p.problem || '').trim().toLocaleLowerCase('tr-TR') === normSikayet
       )
 
       if (eslesenProb) {
@@ -141,18 +145,20 @@ export async function POST(request) {
             sira: yeniSira,
             problem: temizSikayet,
             endikasyon: temizEndikasyon,
+            populasyon_norm: aktifPopNorm,
             secim_sayisi: 1,
             aktif: true,
           })
-          .select('id, sira, problem, endikasyon, secim_sayisi')
+          .select('id, sira, problem, endikasyon, secim_sayisi, populasyon_norm')
           .maybeSingle()
 
         if (insertProbErr) {
           // Eşzamanlı kayıt yarışı olduysa mevcut kaydı bul
           const { data: yarisKaydi } = await supabase
             .from('atc_problems')
-            .select('id, sira, problem, endikasyon, secim_sayisi')
+            .select('id, sira, problem, endikasyon, secim_sayisi, populasyon_norm')
             .eq('atc_kodu', gecerliAtc4)
+            .eq('populasyon_norm', aktifPopNorm)
             .eq('aktif', true)
 
           const bulunan = (yarisKaydi || []).find(

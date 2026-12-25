@@ -42,6 +42,7 @@ export default function Urunler() {
 
   // Özelliklerin okunduğu KÜB'ün adresi; boşsa özellikler elle girilmiştir
   const [kubAdresi, setKubAdresi]           = useState('');
+  const [populasyonUyarilari, setPopulasyonUyarilari] = useState({});
   const [kubYukleniyor, setKubYukleniyor]   = useState(false);
   const [kubMesaji, setKubMesaji]           = useState('');
   // Son aranan ürün; aynı ürün iki kez aranmaz, geç gelen eski yanıt ekrana yazılmaz
@@ -142,6 +143,7 @@ export default function Urunler() {
     setKubYukleniyor(false);
     if (sonuc?.bulundu) {
       setKubAdresi(sonuc.kub_adresi);
+      setPopulasyonUyarilari(sonuc.populasyon_uyarilari || {});
       setOzellikler(sonuc.ozellikler.join('\n'));
       // Yeni üründe veya yönetici "KÜB'den Getir" butonuna bastığında endikasyonlar da KÜB'den yenilenir
       if ((!editUrun || yenidenAra) && sonuc.endikasyonlar.length > 0) {
@@ -152,6 +154,7 @@ export default function Urunler() {
     // Önceki KÜB başka ürüne aitse bilgisi ekranda kalmasın
     if (kubAdresi) {
       setKubAdresi('');
+      setPopulasyonUyarilari({});
       setOzellikler('');
       if (!editUrun) setEndikasyonlar([BOS_ENDIKASYON]);
     }
@@ -230,6 +233,7 @@ export default function Urunler() {
         kullanim_sekli: kullanim,
         ozellikler:     ozellikler.split('\n').map(s => s.trim()).filter(Boolean),
         kub_adresi:     kubAdresi,
+        populasyon_uyarilari: populasyonUyarilari,
         aktif:          true,
       };
 
@@ -257,7 +261,7 @@ export default function Urunler() {
     setUrunAdi(''); setEtkenMadde(''); setEndikasyonlar([BOS_ENDIKASYON]);
     setAtcKodu(''); setEskiAtc2(''); setAtcOneri('');
     setKullanim(''); setOzellikler('');
-    setKubAdresi(''); setKubYukleniyor(false); setKubMesaji('');
+    setKubAdresi(''); setPopulasyonUyarilari({}); setKubYukleniyor(false); setKubMesaji('');
     sonKubAnahtari.current = '';
     setEditUrun(null); setMsg('');
   }
@@ -283,6 +287,7 @@ export default function Urunler() {
         setKullanim(d.kullanim_sekli || '');
         setOzellikler((d.ozellikler || []).join('\n'));
         setKubAdresi(d.kub_adresi || '');
+        setPopulasyonUyarilari(d.populasyon_uyarilari || {});
         setKubYukleniyor(false);
         setKubMesaji('');
         sonKubAnahtari.current = kubAnahtari(d.urun_adi, d.etken_madde || '', d.kullanim_sekli || '');

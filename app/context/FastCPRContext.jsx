@@ -46,6 +46,7 @@ export function FastCPRProvider({ children }) {
   const profilBellekRef = useRef(new Map());
   const profilGecisiRef = useRef(false);
   const aktifProfilAnahtarRef = useRef('');
+  const sikayetIstekleriRef = useRef(new Set());
 
   // ─── Claim / Hasta Şikâyeti Havuzu (4. Seviye ATC + Geriye Uyum) ─
   const [claims, setClaims]                       = useState([]);
@@ -70,15 +71,27 @@ export function FastCPRProvider({ children }) {
   // ─── Öğrenme Stilleri ───────────────────────────────────────────
   const [learningStyles, setLearningStyles] = useState([]);
 
-  // ─── CPR Metinleri ──────────────────────────────────────────────
+  // ─── CPR Metinleri & Meta / Alternatif Literatür ───────────────
   const [cprTexts, setCprTexts] = useState({
     activist: '', reflector: '', theorist: '', pragmatist: ''
   });
+  const [cprMetaByStyle, setCprMetaByStyle] = useState({});
+  const [altLitByStyle, setAltLitByStyle] = useState({});
 
   // ─── Feedback ID'leri (stil bazlı) ──────────────────────────────
   const [feedbackIds, setFeedbackIds] = useState({
     activist: null, reflector: null, theorist: null, pragmatist: null
   });
+
+  // Rakip bilgisi değiştiğinde eski profile ait önbellekleri temizle
+  const rakipAnahtarIlkRef = useRef(true);
+  useEffect(() => {
+    if (rakipAnahtarIlkRef.current) {
+      rakipAnahtarIlkRef.current = false;
+      return;
+    }
+    profilBellekRef.current.clear();
+  }, [selectedRakip, selectedRakipEtken, selectedRakipForm]);
 
   // ────────────────────────────────────────────────────────────────
   // Uygulama açılırken ürün listesini ve farmasötik formları çek
@@ -113,6 +126,7 @@ export function FastCPRProvider({ children }) {
     if (!urunObj?.atc_kodu_4) return [];
     const hedefAnahtar = `${urunObj.id}::${olusturPopulasyonNorm(profilObj)}`;
     aktifProfilAnahtarRef.current = hedefAnahtar;
+    sikayetIstekleriRef.current.add(hedefAnahtar);
     setSikayetLoading(true);
     try {
       const res = await fetch('/api/cpr/suggest-problems', {
@@ -127,7 +141,27 @@ export function FastCPRProvider({ children }) {
       });
       const data = await res.json();
       if (data.success && Array.isArray(data.suggestions)) {
-        // İstek sürerken kullanıcı başka profile geçtiyse eski yanıtı aktif ekrana yazma
+        // Kullanıcı başka profile geçtiyse bile sonucu istendiği profilin belleğine kaydet
+        const mevcutKayit = profilBellekRef.current.get(hedefAnahtar);
+        if (mevcutKayit) {
+          profilBellekRef.current.set(hedefAnahtar, {
+            ...mevcutKayit,
+            aiSikayetItems: data.suggestions,
+          });
+        } else {
+          profilBellekRef.current.set(hedefAnahtar, {
+            posology: pozolojiBul(urunObj.endikasyonlar, ''),
+            aiSikayetItems: data.suggestions,
+            selectedSikayetObj: null,
+            selectedClaim: '',
+            selectedClaimText: '',
+            selectedProblem: '',
+            cprTexts: { activist: '', reflector: '', theorist: '', pragmatist: '' },
+            cprMetaByStyle: {},
+            altLitByStyle: {},
+            feedbackIds: { activist: null, reflector: null, theorist: null, pragmatist: null },
+          });
+        }
         if (aktifProfilAnahtarRef.current === hedefAnahtar) {
           setAiSikayetItems(data.suggestions);
         }
@@ -136,6 +170,7 @@ export function FastCPRProvider({ children }) {
     } catch (err) {
       console.error('Yeni hasta şikâyeti önerileri alınamadı:', err);
     } finally {
+      sikayetIstekleriRef.current.delete(hedefAnahtar);
       if (aktifProfilAnahtarRef.current === hedefAnahtar) {
         setSikayetLoading(false);
       }
@@ -147,7 +182,12 @@ export function FastCPRProvider({ children }) {
   // Ürün seçilince detay + 4. seviye ATC hasta şikâyeti listesini çek
   // ────────────────────────────────────────────────────────────────
   async function handleUrunSelect(urunId) {
+    profilBellekRef.current.clear();
+    sikayetIstekleriRef.current.clear();
+    setSikayetLoading(false);
+
     if (!urunId) {
+      aktifProfilAnahtarRef.current = '';
       setSelectedUrun(null);
       setUsageType('');
       setPosology('');
@@ -163,11 +203,14 @@ export function FastCPRProvider({ children }) {
       setSelectedRakipEtken('');
       setSelectedRakipForm('');
       setCprTexts({ activist: '', reflector: '', theorist: '', pragmatist: '' });
+      setCprMetaByStyle({});
+      setAltLitByStyle({});
       setFeedbackIds({ activist: null, reflector: null, theorist: null, pragmatist: null });
       return;
     }
 
     try {
+      aktifProfilAnahtarRef.current = `${urunId}::${olusturPopulasyonNorm(hastaProfili)}`;
       setSelectedClaim('');
       setSelectedClaimText('');
       setSelectedProblem('');
@@ -180,6 +223,8 @@ export function FastCPRProvider({ children }) {
       setSelectedRakipEtken('');
       setSelectedRakipForm('');
       setCprTexts({ activist: '', reflector: '', theorist: '', pragmatist: '' });
+      setCprMetaByStyle({});
+      setAltLitByStyle({});
       setFeedbackIds({ activist: null, reflector: null, theorist: null, pragmatist: null });
 
       const detayRes  = await fetch(`/api/urun/detail?id=${urunId}`);
@@ -192,17 +237,18 @@ export function FastCPRProvider({ children }) {
         setPosology(pozolojiBul(u.endikasyonlar, ''));
 
         if (u.atc_kodu_4) {
-          // 4. Seviye ATC akışı: önce DB'deki onaylı atc_problems kayıtlarına bak (0 token)
-          const contentRes  = await fetch(`/api/cpr/get-content?atc4=${encodeURIComponent(u.atc_kodu_4)}`);
+          const aktifPop = olusturPopulasyonNorm(hastaProfili);
+          // 4. Seviye ATC akışı: önce DB'deki profil eşleşen onaylı atc_problems kayıtlarına bak (0 token)
+          const contentRes  = await fetch(`/api/cpr/get-content?atc4=${encodeURIComponent(u.atc_kodu_4)}&pop=${encodeURIComponent(aktifPop)}`);
           const contentData = await contentRes.json();
           const kayitliItems = contentData.success ? (contentData.items || []) : [];
           setDbSikayetItems(kayitliItems);
           setProblems(contentData.problems || []);
           setClaims(contentData.claims || []);
 
-          // Day 1: DB'de henüz 0 onaylı kayıt varsa otomatik 5 hasta şikâyeti üret
+          // DB'de bu profile ait henüz onaylı kayıt yoksa otomatik 10 hasta şikâyeti üret
           if (kayitliItems.length === 0) {
-            await fetchYeniSikayetOnerileri(u, []);
+            await fetchYeniSikayetOnerileri(u, [], hastaProfili);
           }
         }
       }
@@ -242,7 +288,7 @@ export function FastCPRProvider({ children }) {
       const eskiAnahtar = `${selectedUrun.id}::${eskiNorm}`;
       const yeniAnahtar = `${selectedUrun.id}::${yeniNorm}`;
 
-      // Mevcut profile ait şikâyet ve CPR durumunu bellek önbelleğine kaydet
+      // Mevcut profile ait şikâyet, CPR, meta ve alternatif literatür durumunu bellek önbelleğine kaydet
       profilBellekRef.current.set(eskiAnahtar, {
         posology,
         aiSikayetItems,
@@ -251,27 +297,61 @@ export function FastCPRProvider({ children }) {
         selectedClaimText,
         selectedProblem,
         cprTexts,
+        cprMetaByStyle,
+        altLitByStyle,
         feedbackIds,
       });
 
       const kayitli = profilBellekRef.current.get(yeniAnahtar);
+      const istekSuruyor = sikayetIstekleriRef.current.has(yeniAnahtar);
       profilGecisiRef.current = true;
 
       if (kayitli) {
         aktifProfilAnahtarRef.current = yeniAnahtar;
-        setSikayetLoading(false);
         setPosology(kayitli.posology);
-        setAiSikayetItems(kayitli.aiSikayetItems);
+        setAiSikayetItems(kayitli.aiSikayetItems || []);
         setSelectedSikayetObj(kayitli.selectedSikayetObj);
         setSelectedClaim(kayitli.selectedClaim);
         setSelectedClaimText(kayitli.selectedClaimText);
         setSelectedProblem(kayitli.selectedProblem);
         setCprTexts(kayitli.cprTexts);
+        setCprMetaByStyle(kayitli.cprMetaByStyle || {});
+        setAltLitByStyle(kayitli.altLitByStyle || {});
         setFeedbackIds(kayitli.feedbackIds);
         setHastaProfili(yeniProfil);
+
+        if (selectedUrun.atc_kodu_4) {
+          fetch(`/api/cpr/get-content?atc4=${encodeURIComponent(selectedUrun.atc_kodu_4)}&pop=${encodeURIComponent(yeniNorm)}`)
+            .then(res => res.json())
+            .then(contentData => {
+              if (aktifProfilAnahtarRef.current !== yeniAnahtar) return;
+              const kayitliDb = contentData?.success ? (contentData.items || []) : [];
+              setDbSikayetItems(kayitliDb);
+              setProblems(contentData?.problems || []);
+              setClaims(contentData?.claims || []);
+
+              const listeBos = !Array.isArray(kayitli.aiSikayetItems) || kayitli.aiSikayetItems.length === 0;
+              if (istekSuruyor) {
+                setSikayetLoading(true);
+              } else if (listeBos && kayitliDb.length === 0) {
+                fetchYeniSikayetOnerileri(selectedUrun, [], yeniProfil);
+              } else {
+                setSikayetLoading(false);
+              }
+            })
+            .catch(() => {
+              if (aktifProfilAnahtarRef.current === yeniAnahtar) {
+                setSikayetLoading(istekSuruyor);
+              }
+            });
+        } else {
+          setSikayetLoading(istekSuruyor);
+        }
         return;
       }
 
+      aktifProfilAnahtarRef.current = yeniAnahtar;
+      setDbSikayetItems([]);
       setPosology(pozolojiBul(selectedUrun.endikasyonlar, ''));
       setAiSikayetItems([]);
       setSelectedSikayetObj(null);
@@ -279,12 +359,29 @@ export function FastCPRProvider({ children }) {
       setSelectedClaimText('');
       setSelectedProblem('');
       setCprTexts({ activist: '', reflector: '', theorist: '', pragmatist: '' });
+      setCprMetaByStyle({});
+      setAltLitByStyle({});
       setFeedbackIds({ activist: null, reflector: null, theorist: null, pragmatist: null });
       setHastaProfili(yeniProfil);
 
       if (selectedUrun.atc_kodu_4) {
-        const haricMetinler = dbSikayetItems.map(i => i.problem);
-        fetchYeniSikayetOnerileri(selectedUrun, haricMetinler, yeniProfil);
+        fetch(`/api/cpr/get-content?atc4=${encodeURIComponent(selectedUrun.atc_kodu_4)}&pop=${encodeURIComponent(yeniNorm)}`)
+          .then(res => res.json())
+          .then(contentData => {
+            if (aktifProfilAnahtarRef.current !== yeniAnahtar) return;
+            const kayitliItems = contentData?.success ? (contentData.items || []) : [];
+            setDbSikayetItems(kayitliItems);
+            setProblems(contentData?.problems || []);
+            setClaims(contentData?.claims || []);
+            if (kayitliItems.length === 0) {
+              fetchYeniSikayetOnerileri(selectedUrun, [], yeniProfil);
+            }
+          })
+          .catch(() => {
+            if (aktifProfilAnahtarRef.current === yeniAnahtar) {
+              fetchYeniSikayetOnerileri(selectedUrun, [], yeniProfil);
+            }
+          });
       }
       return;
     }
@@ -364,6 +461,8 @@ export function FastCPRProvider({ children }) {
     hastaProfiliEtiketi: olusturHastaProfiliEtiketi(hastaProfili),
     handleHastaProfiliChange,
     profilGecisiRef,
+    profilBellekRef,
+    aktifProfilAnahtarRef,
 
     // Claim & 4. Seviye ATC Hasta Şikâyeti Havuzu
     claims,
@@ -398,9 +497,13 @@ export function FastCPRProvider({ children }) {
     handleToggleAll,
     handleLSAStyleCalculated,
 
-    // CPR Metinleri
+    // CPR Metinleri & Meta / Alternatif Literatür
     cprTexts,
     setCprTexts,
+    cprMetaByStyle,
+    setCprMetaByStyle,
+    altLitByStyle,
+    setAltLitByStyle,
 
     // Feedback (stil bazlı)
     feedbackIds,
