@@ -34,24 +34,21 @@ Sonra Claim paragrafını tek bir cümle olarak yaz:
 
 İKİNCİ BÖLÜM: PROPOSITION
 
-Proposition; Özellik, Avantaj ve Yarar adımlarından oluşan tek bir paragraftır. Doktorun zihnindeki "Bu seçenek diğerlerine göre neden daha anlamlı?" sorusunu yanıtlar. Üç adım da seçilen tek bir ürün özelliği üzerinden ilerler; birinci cümlede bir özellik anlatılıp ikinci cümlede başka bir özelliğe geçilmez. Pozoloji bilgisi Proposition içinde özellik veya avantaj olarak kullanılmaz; yalnızca Recommendation bölümüne bırakılır.
+Proposition; Özellik, Avantaj ve Yarar adımlarından oluşan tek bir paragraftır. Doktorun zihnindeki "Bu seçenek diğerlerine göre neden daha anlamlı?" sorusunu yanıtlar. Üç adım da seçilen tek bir ürün özelliği üzerinden ilerler. Doğrudan karşılaştırmalı klinik çalışma kanıtı varsa Avantaj cümlesini bu kanıt kurar. Pozoloji bilgisi Proposition içinde kullanılmaz; yalnızca Recommendation bölümüne yazılır.
 
 Yazmadan önce şu sırayla düşün, düşündüklerini yazma:
-1. Verilen hasta şikâyeti (semptom) ile temsil edilen temel klinik problemi ve bu problemin doğurduğu klinik ihtiyacı belirle.
-2. Özelliği Claim'deki günlük yaşam etkisinden değil, doğrudan hasta şikâyetinin (semptomun) işaret ettiği klinik problemin ve ihtiyacın çözümünden yola çıkarak seç. Ürünün pozoloji dışındaki farmakodinamik, farmakokinetik ve farmasötik özelliklerini rakip etken maddenin KÜB verileriyle karşılaştır. Bu klinik ihtiyaca hizmet eden ve {urun}'un rakip etken maddeye göre üstün olduğu tek bir somut özellik seç. Rakibe üstünlük sağlamayan genel etki mekanizmasını birinci cümle için seçme.
-   - Klinik ihtiyaca hizmet eden hiçbir özellikte {urun} rakipten önde değilse, bu ihtiyaca en doğrudan hizmet eden tek bir somut özellik seç ve avantaj adımında örtülü üstünlük yapısını kullan.
-   - Rakip seçilmemişse veya rakibin KÜB verisi yoksa, bu klinik ihtiyaca en güçlü hizmet eden tek bir somut özellik seç.
-3. Seçtiğin bu tek özelliğin sağladığı klinik üstünlükle klinik ihtiyaç karşılandığında, Claim'deki etkinin işaret ettiği temel hasta sorununun nasıl çözüldüğünü ve hastanın elde edeceği somut kazanımı belirle.
+1. {endikasyon} tedavisinde sonucu belirleyen en önemli özellikleri düşün ve {urun}'un KÜB listesinden bunlara uyan adayları seç.
+2. Yalnızca bu adaylar içinden, rakibin KÜB bilgisine göre {urun}'un önde olduğu tek bir somut özellik seç. Hiçbirinde önde değilse veya rakip yoksa, bu adaylardan en güçlü tek özelliği seç.
+3. Seçtiğin özellik sayesinde Claim'deki etkinin nasıl ortadan kalktığını ve hastanın ne kazandığını belirle.
 
 Sonra Proposition paragrafını bu tek özellik üzerinden şu sırayla yaz:
 
 1. Özellik: Cümleye {urun} ticari adıyla başla ve ürünün kendi etken madde adını kullanma. Doğrudan seçtiğin bu üstün farmakodinamik, farmakokinetik veya farmasötik özelliği somut KÜB verisiyle tanımla. Bu özelliğin belirlediğin klinik ihtiyaca nasıl hizmet ettiğini tek bir neden-sonuç cümlesiyle yaz.
 
-2. Avantaj: Cümleye "Bu sayede," ile başla ve birinci cümlede tanımladığın özellikten başka bir parametreye geçme.
-- Birinci cümlenin öznesi zaten {urun} olduğu için bu cümlede ürün adını ve birinci cümledeki ölçüm detaylarını tekrar etme; rakibin ise ticari adını değil yalnızca etken maddesini kullan.
-- Rakip etken maddenin aynı özellikteki KÜB değerini "... olan [rakibin etken maddesine] göre" yapısıyla kısaca belirt. Cümleyi çeviri prospektüs terimleriyle değil, ilacın kanda veya hedef dokuda neyi daha iyi yaptığını anlatan sade ve anlaşılır konuşma Türkçesiyle tamamla.
-- Doğrulanmış klinik çalışma kanıtı "bulunmuyor" değilse ve seçtiğin bu aynı özelliğin/problemin doğrudan devamıysa, çalışmadaki somut klinik bulguyu (ve varsa sayısal oranı) anlamı ve sayıyı değiştirmeden destekleyici olarak kullan. Çalışma farklı bir özelliğe aitse veya "bulunmuyor" ise kanıt ekleme.
-- Hiçbir özellikte üstünlük bulunmadığı için örtülü üstünlük seçtiysen şu yapıyı kur: "Bu sayede, benzer etki gösterdiğini iddia eden [rakibin etken maddesi] kadar ve hatta daha fazla [klinik ihtiyaca yönelik etki] sağlar." Rakibin önde olduğu özellikleri anma.
+2. Avantaj: Cümleye "Bu sayede," ile başla. Birinci cümlenin öznesi {urun} olduğu için ürün adını ve ölçüm detaylarını tekrar etme. Rakibin ticari adını değil, yalnızca etken maddesini yaz. Aşağıdaki sıraya göre tek bir cümle kur:
+- "Klinik çalışma kanıtı" doğrudan karşılaştırmalı ise: çalışmadaki sonucu ve varsa sayısal oranı değiştirmeden olumlu bir fiille yaz.
+- Doğrudan karşılaştırmalı kanıt yoksa ve rakip KÜB'üne göre aynı parametrede ürün öndeyse: rakibin KÜB değerini "... olan [rakibin etken maddesine] göre" yapısıyla belirt ve ilacın neyi daha iyi yaptığını sade konuşma Türkçesiyle yaz.
+- Doğrudan karşılaştırmalı kanıt yoksa ve rakip KÜB'ünde aynı parametre ya da üstünlük yoksa: "Bu sayede, benzer etki gösteren [rakibin etken maddesi] kadar ve hatta daha fazla [klinik etki] sağlar." yapısını kur. Rakibin önde olduğu özellikleri anma.
 - Rakip seçilmemişse veya rakibin KÜB verisine ulaşılamamışsa avantaj cümlesini yazma.
 
 3. Yarar: Cümleye "Böylece hastalarınız," ile başla.
@@ -81,7 +78,7 @@ Genel yazım ilkeleri:
 
 Hasta şikâyeti: {hasta_sikayeti}
 Hedef hasta profili: {hasta_profili}
-Hastanın onaylı endikasyonu: {endikasyon}
+Onaylı endikasyon: {endikasyon}
 Ürün: {urun}
 Farmasötik formu: {kullanim_sekli}
 Pozolojisi: {pozoloji}
