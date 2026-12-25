@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { generateText } from '@/lib/aiClient'
 import { getUrunEndikasyonlari } from '@/lib/urunEndikasyon'
+import { olusturSikayetProfilTalimati } from '@/lib/hastaProfili'
 
 const YASAK_TESHIS_KALIP = /\b(tendinit|romatoid|osteoartrit|artrit|ankilozan|spondilit|bursit|lomber\s+disk|disk\s+patolojisi|tonsillofarenjit|farenjit|otitis\s+media|pnömoni|pnomoni|kandidiyazis|balanit|onikomikoz|tinea\s+pedis|tinea\s+korporis|tinea\s+kruris|dermatomikoz|odinofaji|lenfadenopati|dismenore|ülserasyon|ulserasyon)\b/i
 
@@ -70,7 +71,7 @@ export async function POST(request) {
     const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
     if (!auth.ok) return auth.response
 
-    const { atc_kodu_4, urun_id, haric_tut } = await request.json()
+    const { atc_kodu_4, urun_id, haric_tut, hasta_profili } = await request.json()
     const temizAtc4 = String(atc_kodu_4 || '').trim().toUpperCase()
 
     if (!/^[A-Z]\d{2}[A-Z]{2}$/.test(temizAtc4)) {
@@ -131,10 +132,14 @@ export async function POST(request) {
         : 'yok',
     }
 
-    const prompt = promptKaydi.prompt_text.replace(
+    const basePrompt = promptKaydi.prompt_text.replace(
       /\{(atc_grubu|endikasyonlar|ozellikler|gosterilen_sikayetler)\}/g,
       (_, anahtar) => sablonDegiskenleri[anahtar]
     )
+    const profilTalimati = olusturSikayetProfilTalimati(hasta_profili)
+    const prompt = profilTalimati
+      ? `${basePrompt}\n\nHEDEF HASTA PROFİLİ (üreteceğin şikâyetlerin tamamını bu profile uygun seç):\n${profilTalimati}`
+      : basePrompt
 
     let adaylar = parseSikayetListesi(
       await generateText(prompt, { temperature: 0.5, maxOutputTokens: 900 }),

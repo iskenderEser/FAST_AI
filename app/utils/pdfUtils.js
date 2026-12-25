@@ -132,6 +132,9 @@ export function buildDocDefinition(pdf) {
   // Doctor Profile Section
   addSectionTitle(content, 'Hekim Profili');
   addTextField(content, 'Öğrenme Stili', pdf.ogrenme_stili);
+  if (pdf.hasta_profili) {
+    addTextField(content, 'Hedef Hasta Profili', pdf.hasta_profili);
+  }
   addSpacer(content);
 
   // Patient Complaint Section

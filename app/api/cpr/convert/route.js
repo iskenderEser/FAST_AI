@@ -6,6 +6,7 @@ import { getUrunEndikasyonlari, bulEndikasyon } from '@/lib/urunEndikasyon'
 import { extractCanonicalTrIngredients } from '@/lib/openFdaClient'
 import { getRakipBilgisi } from '@/lib/urunHavuzu'
 import { getPubmedKaniti } from '@/lib/pubmedHavuzu'
+import { normalizeHastaProfili, olusturHastaProfiliEtiketi } from '@/lib/hastaProfili'
 import { formatCprAsThreeParagraphs, extractCprParts } from '@/lib/cprParagraphFormatter'
 
 async function generateArkaPlanAtcClaim({
@@ -134,7 +135,11 @@ export async function POST(request) {
       rakip,
       rakip_etken,
       rakip_form,
+      hasta_profili,
     } = await request.json()
+
+    const aktifHastaProfili = normalizeHastaProfili(hasta_profili)
+    const hastaProfiliEtiketi = olusturHastaProfiliEtiketi(aktifHastaProfili)
 
     if (auth.user.rol !== 'admin') {
       if ((kullanici_id && kullanici_id !== auth.user.kullanici_id) || (firma_id && firma_id !== auth.user.firma_id)) {
@@ -250,6 +255,7 @@ export async function POST(request) {
             rakip_etken: girilenRakipEtken,
             endikasyon: secilenEndikasyon.endikasyon,
             kullanim_sekli,
+            hasta_profili: aktifHastaProfili,
           }),
         ])
         return { cozumlenenRakip, cozumlenenPubmed }
@@ -261,6 +267,7 @@ export async function POST(request) {
         rakip_etken: cozumlenenRakip.etkenMadde,
         endikasyon: secilenEndikasyon.endikasyon,
         kullanim_sekli,
+        hasta_profili: aktifHastaProfili,
       })
       return { cozumlenenRakip, cozumlenenPubmed }
     }
@@ -385,6 +392,7 @@ export async function POST(request) {
       rakip_kub_kaynagi: rakipSonucu.kaynak,
       pubmed_kanit_duzeyi: pubmedSonucu.kanitDuzeyi,
       pubmed_kanitlari: pubmedSonucu.kanitlar,
+      hasta_profili_etiket: hastaProfiliEtiketi,
       prompt_id:      temelPromptKaydi.id,
       feedback_id:    feedbackData?.id ?? null,
     })

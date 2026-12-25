@@ -36,6 +36,8 @@ export function useStyleCPR() {
     usageType,
     posology,
     setPosology,
+    hastaProfili,
+    hastaProfiliEtiketi,
     selectedRakip,
     selectedRakipEtken,
     selectedRakipForm,
@@ -203,6 +205,7 @@ export function useStyleCPR() {
           rakip: selectedRakip,
           rakip_etken: selectedRakipEtken,
           rakip_form: selectedRakipForm,
+          hasta_profili: hastaProfili,
         })
       });
       const data = await response.json();
@@ -229,6 +232,7 @@ export function useStyleCPR() {
           parts: data.parts || null,
           pubmed_kanit_duzeyi: data.pubmed_kanit_duzeyi || 'yok',
           pubmed_kanitlari: Array.isArray(data.pubmed_kanitlari) ? data.pubmed_kanitlari : [],
+          hasta_profili: data.hasta_profili_etiket || hastaProfiliEtiketi || '',
         },
       }));
       unarchivedRef.current[styleId] = yeniFeedbackId;
@@ -259,6 +263,8 @@ export function useStyleCPR() {
     selectedRakip,
     selectedRakipEtken,
     selectedRakipForm,
+    hastaProfili,
+    hastaProfiliEtiketi,
     setCprTexts,
     setFeedbackIds,
     acFeedbackModali,
@@ -413,6 +419,7 @@ export function useStyleCPR() {
       ogrenme_stili: aktifStiller.map(id => STYLE_LABELS[id] || id).join(', '),
       stil_cprlar: stilCprlar,
       pubmed_kanitlari: Array.isArray(stilMeta?.pubmed_kanitlari) ? stilMeta.pubmed_kanitlari : [],
+      hasta_profili: stilMeta?.hasta_profili || hastaProfiliEtiketi || '',
     };
 
     if (!currentUser?.kullanici_id) return;
@@ -516,6 +523,7 @@ export function useStyleCPR() {
     selectedRakipForm,
     usageType,
     posology,
+    hastaProfiliEtiketi,
     currentUser,
     feedbackIds,
     setFeedbackIds,

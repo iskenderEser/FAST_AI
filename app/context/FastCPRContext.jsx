@@ -2,6 +2,11 @@
 
 import { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
+import {
+  VARSAYILAN_HASTA_PROFILI,
+  normalizeHastaProfili,
+  olusturHastaProfiliEtiketi,
+} from '@/lib/hastaProfili';
 
 const FastCPRContext = createContext(null);
 
@@ -34,6 +39,9 @@ export function FastCPRProvider({ children }) {
 
   // ─── Pozoloji ───────────────────────────────────────────────────
   const [posology, setPosology] = useState('');
+
+  // ─── Kişiye Özel Tanıtım Kriterleri (Hedef Hasta Profili) ───────
+  const [hastaProfili, setHastaProfili] = useState(VARSAYILAN_HASTA_PROFILI);
 
   // ─── Claim / Hasta Şikâyeti Havuzu (4. Seviye ATC + Geriye Uyum) ─
   const [claims, setClaims]                       = useState([]);
@@ -97,7 +105,7 @@ export function FastCPRProvider({ children }) {
     loadFarmasotikFormlar();
   }, [currentUser]);
 
-  async function fetchYeniSikayetOnerileri(urunObj, haricMetinler = []) {
+  async function fetchYeniSikayetOnerileri(urunObj, haricMetinler = [], profilObj = hastaProfili) {
     if (!urunObj?.atc_kodu_4) return [];
     setSikayetLoading(true);
     try {
@@ -108,6 +116,7 @@ export function FastCPRProvider({ children }) {
           atc_kodu_4: urunObj.atc_kodu_4,
           urun_id: urunObj.id,
           haric_tut: haricMetinler,
+          hasta_profili: normalizeHastaProfili(profilObj),
         }),
       });
       const data = await res.json();
@@ -208,7 +217,11 @@ export function FastCPRProvider({ children }) {
       setSelectedClaimText('');
       setSelectedProblem('');
     }
-    await fetchYeniSikayetOnerileri(selectedUrun, haricMetinler);
+    await fetchYeniSikayetOnerileri(selectedUrun, haricMetinler, hastaProfili);
+  }
+
+  function handleHastaProfiliChange(alan, deger) {
+    setHastaProfili(prev => normalizeHastaProfili({ ...prev, [alan]: deger }));
   }
 
   // ────────────────────────────────────────────────────────────────
@@ -277,6 +290,11 @@ export function FastCPRProvider({ children }) {
     setUsageType,
     posology,
     setPosology,
+
+    // Kişiye Özel Tanıtım Kriterleri
+    hastaProfili,
+    hastaProfiliEtiketi: olusturHastaProfiliEtiketi(hastaProfili),
+    handleHastaProfiliChange,
 
     // Claim & 4. Seviye ATC Hasta Şikâyeti Havuzu
     claims,

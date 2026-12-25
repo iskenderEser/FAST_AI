@@ -8,6 +8,12 @@ import { Button } from '../ui/Button';
 import { TextInput } from '../ui/TextInput';
 import { ReadonlyField } from '../ui/ReadonlyField';
 import { SearchableSelect } from '../ui/SearchableSelect';
+import { Pill } from '../ui/Pill';
+import {
+  YAS_GRUBU_SECENEKLERI,
+  CINSIYET_SECENEKLERI,
+  OZEL_DURUM_SECENEKLERI,
+} from '@/lib/hastaProfili';
 
 // ============================================
 // PRODUCT DETAILS SECTION
@@ -23,6 +29,78 @@ function ProductDetailsSection({ selectedUrun, usageType, posology }) {
         <ReadonlyField label="Tedavi Alanı" value={selectedUrun.atc_kodu_4 || 'Tanımlanmadı'} />
         <ReadonlyField label="Farmasötik Form" value={usageType} />
         <ReadonlyField label="Pozoloji" value={posology} placeholder="Şikâyet seçilince gelir" />
+      </div>
+    </>
+  );
+}
+
+function PatientProfileSection({
+  selectedUrun,
+  hastaProfili,
+  hastaProfiliEtiketi,
+  onChange,
+}) {
+  if (!selectedUrun) return null;
+
+  const gebelikUygun =
+    hastaProfili.yas_grubu === 'eriskin' && hastaProfili.cinsiyet !== 'erkek';
+
+  return (
+    <>
+      <div className="ui-divider" />
+      <div className="kart3-profil-box">
+        <div className="kart3-profil-header">
+          <label className="ui-field__label">Kişiye Özel Tanıtım Kriterleri</label>
+          <span className="kart3-profil-badge">{hastaProfiliEtiketi}</span>
+        </div>
+
+        <div className="kart3-profil-row">
+          <span className="kart3-profil-row__label">Yaş Grubu</span>
+          <div className="kart3-profil-chips">
+            {YAS_GRUBU_SECENEKLERI.map((opt) => (
+              <Pill
+                key={opt.id}
+                variant="default"
+                selected={hastaProfili.yas_grubu === opt.id}
+                onClick={() => onChange('yas_grubu', opt.id)}
+              >
+                {opt.label}
+              </Pill>
+            ))}
+          </div>
+        </div>
+
+        <div className="kart3-profil-row">
+          <span className="kart3-profil-row__label">Cinsiyet</span>
+          <div className="kart3-profil-chips">
+            {CINSIYET_SECENEKLERI.map((opt) => (
+              <Pill
+                key={opt.id}
+                variant="default"
+                selected={hastaProfili.cinsiyet === opt.id}
+                onClick={() => onChange('cinsiyet', opt.id)}
+              >
+                {opt.label}
+              </Pill>
+            ))}
+          </div>
+        </div>
+
+        <div className="kart3-profil-row">
+          <span className="kart3-profil-row__label">Özel Durum</span>
+          <div className="kart3-profil-chips">
+            {OZEL_DURUM_SECENEKLERI.filter(opt => opt.id !== 'gebelik' || gebelikUygun).map((opt) => (
+              <Pill
+                key={opt.id}
+                variant="default"
+                selected={hastaProfili.ozel_durum === opt.id}
+                onClick={() => onChange('ozel_durum', opt.id)}
+              >
+                {opt.label}
+              </Pill>
+            ))}
+          </div>
+        </div>
       </div>
     </>
   );
@@ -209,6 +287,9 @@ export default function Kart3TedaviUrun() {
     handleUrunSelect,
     usageType,
     posology,
+    hastaProfili,
+    hastaProfiliEtiketi,
+    handleHastaProfiliChange,
     dbSikayetItems,
     aiSikayetItems,
     sikayetLoading,
@@ -255,6 +336,13 @@ export default function Kart3TedaviUrun() {
           selectedUrun={selectedUrun}
           usageType={usageType}
           posology={posology}
+        />
+
+        <PatientProfileSection
+          selectedUrun={selectedUrun}
+          hastaProfili={hastaProfili}
+          hastaProfiliEtiketi={hastaProfiliEtiketi}
+          onChange={handleHastaProfiliChange}
         />
 
         <ClaimSection

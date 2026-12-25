@@ -3631,6 +3631,58 @@ body {
   text-decoration: underline;
 }
 
+/* ── KİŞİYE ÖZEL TANITIM KRİTERLERİ (KART 3) ────────── */
+
+.kart3-profil-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kart3-profil-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.kart3-profil-header .ui-field__label {
+  margin-bottom: 0;
+}
+
+.kart3-profil-badge {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-primary, #003cbb);
+  background: var(--color-info-surface, #eef2ff);
+  border: 1px solid var(--color-info-border, #dbeafe);
+  border-radius: var(--radius-full);
+  padding: 2px 9px;
+}
+
+.kart3-profil-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.kart3-profil-row__label {
+  width: 78px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.kart3-profil-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
 
 
 
