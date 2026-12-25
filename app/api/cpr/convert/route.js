@@ -277,6 +277,7 @@ export async function POST(request) {
       const doluClaimPrompt = sablonuDoldur(claimPromptKaydi.prompt_text, {
         hasta_sikayeti: temizHastaSikayeti,
         endikasyon: secilenEndikasyon.endikasyon,
+        hasta_profili: hastaProfiliEtiketi,
       })
       const { systemPrompt: claimSys, userPrompt: claimUsr } = ayirSistemVeKullaniciPromptu(doluClaimPrompt)
 
@@ -295,6 +296,7 @@ export async function POST(request) {
       const doluTemelPrompt = sablonuDoldur(temelPromptKaydi.prompt_text, {
         claim_cumlesi:  claimCumlesi,
         hasta_sikayeti: temizHastaSikayeti,
+        hasta_profili:  hastaProfiliEtiketi,
         endikasyon:     secilenEndikasyon.endikasyon,
         urun,
         etken_madde:    urunKaydi.etken_madde || 'belirtilmedi',
@@ -333,6 +335,7 @@ export async function POST(request) {
 
       const prompt = sablonuDoldur(temelPromptKaydi.prompt_text, {
         hasta_sikayeti: temizHastaSikayeti,
+        hasta_profili:  hastaProfiliEtiketi,
         endikasyon:     secilenEndikasyon.endikasyon,
         urun,
         etken_madde:    urunKaydi.etken_madde || 'belirtilmedi',
