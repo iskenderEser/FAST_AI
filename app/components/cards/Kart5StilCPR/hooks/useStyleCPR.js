@@ -38,6 +38,7 @@ export function useStyleCPR() {
     setPosology,
     hastaProfili,
     hastaProfiliEtiketi,
+    profilGecisiRef,
     selectedRakip,
     selectedRakipEtken,
     selectedRakipForm,
@@ -123,12 +124,23 @@ export function useStyleCPR() {
 
   const prevClaim = useRef(selectedClaimText);
   useEffect(() => {
-    if (prevClaim.current && prevClaim.current !== selectedClaimText) {
-      stopActiveAudio();
-      tumArsivlenmemisleriTetikle();
+    if (prevClaim.current !== selectedClaimText) {
+      if (profilGecisiRef?.current) {
+        profilGecisiRef.current = false;
+        stopActiveAudio();
+        unarchivedRef.current = {
+          activist: feedbackIds?.activist || null,
+          reflector: feedbackIds?.reflector || null,
+          theorist: feedbackIds?.theorist || null,
+          pragmatist: feedbackIds?.pragmatist || null,
+        };
+      } else if (prevClaim.current) {
+        stopActiveAudio();
+        tumArsivlenmemisleriTetikle();
+      }
     }
     prevClaim.current = selectedClaimText;
-  }, [selectedClaimText, stopActiveAudio, tumArsivlenmemisleriTetikle]);
+  }, [selectedClaimText, feedbackIds, profilGecisiRef, stopActiveAudio, tumArsivlenmemisleriTetikle]);
 
   const prevStylesRef = useRef(learningStyles);
   useEffect(() => {
