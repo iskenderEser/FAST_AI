@@ -28,6 +28,7 @@ export default function Kart5StilCPR() {
     modalLoading,
     cprTexts,
     cprMetaByStyle,
+    altLitByStyle,
     kartAcik,
     visibleStyles,
     textareaRefs,
@@ -37,6 +38,8 @@ export default function Kart5StilCPR() {
     handleHazirPdfHayir,
     handleToggleAudio,
     handleSaveAndDownload,
+    handleAlternatifLiteratur,
+    handleLiteraturSec,
     toggleNeden,
     handleModalGonder,
     closeModal,
@@ -74,6 +77,9 @@ export default function Kart5StilCPR() {
               cprText={cprTexts[style.id] || ''}
               pubmedKanitlari={cprMetaByStyle?.[style.id]?.pubmed_kanitlari || []}
               pubmedKanitDuzeyi={cprMetaByStyle?.[style.id]?.pubmed_kanit_duzeyi || ''}
+              altLitState={altLitByStyle?.[style.id] || null}
+              onAlternatifLiteratur={() => handleAlternatifLiteratur(style.id)}
+              onLiteraturSec={(idx) => handleLiteraturSec(style.id, idx)}
               isLoading={loading[style.id]}
               btnState={btnState[style.id]}
               onConvert={() => handleConvert(style.id)}

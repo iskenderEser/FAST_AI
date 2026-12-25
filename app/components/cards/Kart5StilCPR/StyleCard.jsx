@@ -1,6 +1,6 @@
 'use client';
 
-import { Flame, Eye, Compass, Wrench, Loader2, Check, AlertCircle, FileDown, Volume2, Square, BookOpen, ExternalLink } from 'lucide-react';
+import { Flame, Eye, Compass, Wrench, Loader2, Check, AlertCircle, FileDown, Volume2, Square, BookOpen, ExternalLink, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { Pill } from '../../ui/Pill';
 import { Card, CardHeader, CardTitle, CardContent, CardActions } from '../../ui/Card';
@@ -23,6 +23,9 @@ export function StyleCard({
   cprText,
   pubmedKanitlari = [],
   pubmedKanitDuzeyi = '',
+  altLitState = null,
+  onAlternatifLiteratur,
+  onLiteraturSec,
   isLoading,
   btnState,
   onConvert,
@@ -39,6 +42,10 @@ export function StyleCard({
   const kanitBasligi = pubmedKanitDuzeyi === 'karsilastirmali'
     ? 'Karşılaştırmalı Klinik Kanıt (PubMed)'
     : 'Bilimsel Klinik Kanıt (PubMed)';
+  const altHistory = Array.isArray(altLitState?.history) ? altLitState.history : [];
+  const altActiveIndex = altLitState?.activeIndex ?? 0;
+  const altKalanHak = Math.max(0, 2 - (altLitState?.requestsUsed ?? 0));
+  const altButonGoster = Boolean(onAlternatifLiteratur && !altLitState?.exhausted && altKalanHak > 0);
 
   const renderBtnContent = () => {
     switch (btnState) {
@@ -111,8 +118,52 @@ export function StyleCard({
         {gosterilecekKanitlar.length > 0 && (
           <div className="pubmed-ref-box">
             <div className="pubmed-ref-box__header">
-              <BookOpen size={13} aria-hidden="true" />
-              <span>{kanitBasligi}</span>
+              <div className="pubmed-ref-box__title">
+                <BookOpen size={13} aria-hidden="true" />
+                <span>{kanitBasligi}</span>
+              </div>
+              <div className="pubmed-ref-box__controls">
+                {altHistory.length > 1 && (
+                  <div className="pubmed-stepper">
+                    <button
+                      type="button"
+                      className="pubmed-stepper__btn"
+                      onClick={() => onLiteraturSec?.(altActiveIndex - 1)}
+                      disabled={altActiveIndex <= 0}
+                      aria-label="Önceki çalışma"
+                    >
+                      <ChevronLeft size={12} aria-hidden="true" />
+                    </button>
+                    <span className="pubmed-stepper__count">
+                      {altActiveIndex + 1}/{altHistory.length}
+                    </span>
+                    <button
+                      type="button"
+                      className="pubmed-stepper__btn"
+                      onClick={() => onLiteraturSec?.(altActiveIndex + 1)}
+                      disabled={altActiveIndex >= altHistory.length - 1}
+                      aria-label="Sonraki çalışma"
+                    >
+                      <ChevronRight size={12} aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+                {altButonGoster && (
+                  <button
+                    type="button"
+                    className="pubmed-alt-btn"
+                    onClick={onAlternatifLiteratur}
+                    disabled={Boolean(altLitState?.loading)}
+                  >
+                    {altLitState?.loading ? (
+                      <Loader2 size={11} className="ui-spin" aria-hidden="true" />
+                    ) : (
+                      <RefreshCw size={11} aria-hidden="true" />
+                    )}
+                    <span>Farklı Çalışma ({altKalanHak})</span>
+                  </button>
+                )}
+              </div>
             </div>
             <div className="pubmed-ref-box__list">
               {gosterilecekKanitlar.map((kanit) => {
@@ -137,6 +188,9 @@ export function StyleCard({
                 );
               })}
             </div>
+            {altLitState?.message && (
+              <div className="pubmed-alt-note">{altLitState.message}</div>
+            )}
           </div>
         )}
       </CardContent>
