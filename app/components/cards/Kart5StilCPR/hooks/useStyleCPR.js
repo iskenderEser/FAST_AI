@@ -188,10 +188,14 @@ export function useStyleCPR() {
     prevRakip.current = selectedRakip;
   }, [selectedRakip, tumArsivlenmemisleriTetikle]);
 
-  const runConvertGeneration = useCallback(async (styleId) => {
+  const runConvertGeneration = useCallback(async (styleId, secenekler = {}) => {
     if (activeAudioRef.current.styleId === styleId) {
       stopActiveAudio();
     }
+
+    const seciliKanitGirdisi = secenekler?.seciliKanit || null;
+    const calismaYenidenYazim = Boolean(seciliKanitGirdisi && Array.isArray(seciliKanitGirdisi.kanitlar) && seciliKanitGirdisi.kanitlar.length > 0);
+    const hedefYazilanIndex = typeof secenekler?.targetIndex === 'number' ? secenekler.targetIndex : 0;
 
     const istekProfilAnahtari = selectedUrun?.id
       ? `${selectedUrun.id}::${olusturPopulasyonNorm(hastaProfili)}`
@@ -200,9 +204,9 @@ export function useStyleCPR() {
       .map(s => String(s || '').trim())
       .join('|');
 
-    // Yalnızca aynı stilde daha önce üretilmiş ve arşivlenmemiş bir CPR üzerine yeniden üretim yapılıyorsa sor
+    // Yalnızca normal yeniden üretimde geri bildirim modalı sor
     const oncekiArsivlenmemisId =
-      cprTexts[styleId] && cprTexts[styleId].trim() !== ''
+      !calismaYenidenYazim && cprTexts[styleId] && cprTexts[styleId].trim() !== ''
         ? (unarchivedRef.current[styleId] || feedbackIds?.[styleId] || null)
         : null;
 
@@ -240,6 +244,14 @@ export function useStyleCPR() {
           rakip_etken: selectedRakipEtken,
           rakip_form: selectedRakipForm,
           hasta_profili: hastaProfili,
+          ...(calismaYenidenYazim
+            ? {
+                secili_kanit: {
+                  kanit_duzeyi: seciliKanitGirdisi.kanitDuzeyi,
+                  kanitlar: seciliKanitGirdisi.kanitlar,
+                },
+              }
+            : {}),
         })
       });
       const data = await response.json();
@@ -261,16 +273,30 @@ export function useStyleCPR() {
         rakip_etken: selectedRakipEtken || '',
         rakip_form: selectedRakipForm || '',
       };
-      const yeniAltLit = {
-        loading: false,
-        history: gelenKanitlar.length > 0
-          ? [{ kanitDuzeyi: gelenDuzey, kanitlar: gelenKanitlar }]
-          : [],
-        activeIndex: 0,
-        requestsUsed: 0,
-        exhausted: false,
-        message: '',
-      };
+      const yeniAltLit = calismaYenidenYazim
+        ? {
+            ...(altLitByStyle[styleId] || {
+              loading: false,
+              history: [{ kanitDuzeyi: gelenDuzey, kanitlar: gelenKanitlar }],
+              activeIndex: hedefYazilanIndex,
+              requestsUsed: 0,
+              exhausted: false,
+              message: '',
+            }),
+            loading: false,
+            writtenIndex: hedefYazilanIndex,
+          }
+        : {
+            loading: false,
+            history: gelenKanitlar.length > 0
+              ? [{ kanitDuzeyi: gelenDuzey, kanitlar: gelenKanitlar }]
+              : [],
+            activeIndex: 0,
+            writtenIndex: 0,
+            requestsUsed: 0,
+            exhausted: false,
+            message: '',
+          };
 
       const profilAyni =
         !istekProfilAnahtari ||
@@ -344,6 +370,7 @@ export function useStyleCPR() {
     hastaProfiliEtiketi,
     profilBellekRef,
     aktifProfilAnahtarRef,
+    altLitByStyle,
     setCprTexts,
     setCprMetaByStyle,
     setAltLitByStyle,
@@ -446,6 +473,7 @@ export function useStyleCPR() {
             ? [{ kanitDuzeyi: kayitDuzey, kanitlar: kayitKanitlar }]
             : [],
           activeIndex: 0,
+          writtenIndex: 0,
           requestsUsed: 0,
           exhausted: false,
           message: '',
@@ -845,6 +873,7 @@ export function useStyleCPR() {
           loading: false,
           history: yeniHistory,
           activeIndex: yeniHistory.length - 1,
+          writtenIndex: typeof mevcut.writtenIndex === 'number' ? mevcut.writtenIndex : 0,
           requestsUsed: mevcut.requestsUsed + 1,
           exhausted: mevcut.requestsUsed + 1 >= MAX_ALT_LITERATUR,
           message: '',
@@ -942,6 +971,18 @@ export function useStyleCPR() {
     }));
   }, [altLitByStyle, setAltLitByStyle, setCprMetaByStyle]);
 
+  const handleCprBuCalismaylaYenile = useCallback(async (styleId) => {
+    const mevcut = altLitByStyle[styleId];
+    if (!mevcut || !Array.isArray(mevcut.history)) return;
+    const secilen = mevcut.history[mevcut.activeIndex ?? 0];
+    if (!secilen || !Array.isArray(secilen.kanitlar) || secilen.kanitlar.length === 0) return;
+
+    await runConvertGeneration(styleId, {
+      seciliKanit: secilen,
+      targetIndex: mevcut.activeIndex ?? 0,
+    });
+  }, [altLitByStyle, runConvertGeneration]);
+
   const closeModal = useCallback(() => {
     setModal({ open: false, styleId: null, targetIds: [] });
     setSeciliNedenler([]);
@@ -972,6 +1013,7 @@ export function useStyleCPR() {
     handleSaveAndDownload,
     handleAlternatifLiteratur,
     handleLiteraturSec,
+    handleCprBuCalismaylaYenile,
     toggleNeden,
     handleModalGonder,
     closeModal,

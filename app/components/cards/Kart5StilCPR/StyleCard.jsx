@@ -26,6 +26,7 @@ export function StyleCard({
   altLitState = null,
   onAlternatifLiteratur,
   onLiteraturSec,
+  onCprBuCalismaylaYenile,
   isLoading,
   btnState,
   onConvert,
@@ -44,6 +45,12 @@ export function StyleCard({
     : 'Bilimsel Klinik Kanıt (PubMed)';
   const altHistory = Array.isArray(altLitState?.history) ? altLitState.history : [];
   const altActiveIndex = altLitState?.activeIndex ?? 0;
+  const altWrittenIndex = typeof altLitState?.writtenIndex === 'number' ? altLitState.writtenIndex : 0;
+  const altCalismaDegisti = Boolean(
+    onCprBuCalismaylaYenile &&
+    altHistory.length > 0 &&
+    altActiveIndex !== altWrittenIndex
+  );
   const altKalanHak = Math.max(0, 2 - (altLitState?.requestsUsed ?? 0));
   const altButonGoster = Boolean(onAlternatifLiteratur && !altLitState?.exhausted && altKalanHak > 0);
 
@@ -188,6 +195,24 @@ export function StyleCard({
                 );
               })}
             </div>
+            {altCalismaDegisti && (
+              <div className="pubmed-rewrite-bar">
+                <span className="pubmed-rewrite-bar__text">CPR önceki çalışmayla yazıldı.</span>
+                <button
+                  type="button"
+                  className="pubmed-alt-btn"
+                  onClick={onCprBuCalismaylaYenile}
+                  disabled={Boolean(isLoading)}
+                >
+                  {isLoading ? (
+                    <Loader2 size={11} className="ui-spin" aria-hidden="true" />
+                  ) : (
+                    <RefreshCw size={11} aria-hidden="true" />
+                  )}
+                  <span>Bu Çalışmayla Yenile</span>
+                </button>
+              </div>
+            )}
             {altLitState?.message && (
               <div className="pubmed-alt-note">{altLitState.message}</div>
             )}

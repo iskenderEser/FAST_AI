@@ -40,6 +40,7 @@ export default function Kart5StilCPR() {
     handleSaveAndDownload,
     handleAlternatifLiteratur,
     handleLiteraturSec,
+    handleCprBuCalismaylaYenile,
     toggleNeden,
     handleModalGonder,
     closeModal,
@@ -80,6 +81,7 @@ export default function Kart5StilCPR() {
               altLitState={altLitByStyle?.[style.id] || null}
               onAlternatifLiteratur={() => handleAlternatifLiteratur(style.id)}
               onLiteraturSec={(idx) => handleLiteraturSec(style.id, idx)}
+              onCprBuCalismaylaYenile={() => handleCprBuCalismaylaYenile(style.id)}
               isLoading={loading[style.id]}
               btnState={btnState[style.id]}
               onConvert={() => handleConvert(style.id)}

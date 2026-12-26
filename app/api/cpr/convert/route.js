@@ -5,7 +5,7 @@ import { requireAuth } from '@/lib/auth'
 import { getUrunEndikasyonlari, bulEndikasyon } from '@/lib/urunEndikasyon'
 import { extractCanonicalTrIngredients } from '@/lib/openFdaClient'
 import { getRakipBilgisi } from '@/lib/urunHavuzu'
-import { getPubmedKaniti } from '@/lib/pubmedHavuzu'
+import { getPubmedKaniti, olusturPromptKanitMetni } from '@/lib/pubmedHavuzu'
 import { normalizeHastaProfili, olusturHastaProfiliEtiketi, bulProfilUyarilari } from '@/lib/hastaProfili'
 import { formatCprAsThreeParagraphs, extractCprParts } from '@/lib/cprParagraphFormatter'
 
@@ -136,6 +136,7 @@ export async function POST(request) {
       rakip_etken,
       rakip_form,
       hasta_profili,
+      secili_kanit,
     } = await request.json()
 
     const aktifHastaProfili = normalizeHastaProfili(hasta_profili)
@@ -264,6 +265,22 @@ export async function POST(request) {
     const rakipVePubmedGetir = async () => {
       const girilenRakipEtken = String(rakip_etken || '').trim()
       const girilenRakipAd = String(rakip || '').trim()
+
+      // Stepper ile seçilmiş mevcut bir çalışma ile CPR yeniden yazılıyorsa PubMed'e tekrar gitme
+      const ozelKanitlar = Array.isArray(secili_kanit?.kanitlar) ? secili_kanit.kanitlar : []
+      if (ozelKanitlar.length > 0) {
+        const ozelDuzey = secili_kanit?.kanit_duzeyi === 'karsilastirmali' ? 'karsilastirmali' : 'urun_klinik'
+        const cozumlenenRakip = await getRakipBilgisi({ rakip, rakip_etken, rakip_form })
+        return {
+          cozumlenenRakip,
+          cozumlenenPubmed: {
+            kanitDuzeyi: ozelDuzey,
+            kanitlar: ozelKanitlar,
+            promptMetni: olusturPromptKanitMetni(ozelDuzey, ozelKanitlar),
+            kaynak: 'secili',
+          },
+        }
+      }
 
       if (girilenRakipEtken || !girilenRakipAd) {
         const [cozumlenenRakip, cozumlenenPubmed] = await Promise.all([

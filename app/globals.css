@@ -3662,6 +3662,21 @@ body {
   border-top: 1px solid var(--border-subtle, var(--border));
 }
 
+.pubmed-rewrite-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle, var(--border));
+}
+
+.pubmed-rewrite-bar__text {
+  font-size: 11px;
+  color: var(--muted);
+}
+
 .pubmed-ref-box__list {
   display: flex;
   flex-direction: column;
