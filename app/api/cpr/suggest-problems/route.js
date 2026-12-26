@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { generateText } from '@/lib/aiClient'
 import { getUrunEndikasyonlari } from '@/lib/urunEndikasyon'
-import { olusturSikayetProfilTalimati, bulEngelleyiciProfilUyarisi } from '@/lib/hastaProfili'
+import { olusturSikayetProfilTalimati, bulProfilUyarilari, bulEngelleyiciProfilUyarisi } from '@/lib/hastaProfili'
 
 const YASAK_TESHIS_KALIP = /\b(tendinit|romatoid|osteoartrit|artrit|ankilozan|spondilit|bursit|lomber\s+disk|disk\s+patolojisi|tonsillofarenjit|farenjit|otitis\s+media|pnömoni|pnomoni|kandidiyazis|balanit|onikomikoz|tinea\s+pedis|tinea\s+korporis|tinea\s+kruris|dermatomikoz|odinofaji|lenfadenopati|dismenore|ülserasyon|ulserasyon)\b/i
 
@@ -91,6 +91,7 @@ export async function POST(request) {
 
     let endikasyonSatirlari = []
     let urunOzellikleri = []
+    let profilUyarilari = []
     if (urun_id) {
       const { data: urunKaydi } = await supabase
         .from('urunler')
@@ -108,6 +109,7 @@ export async function POST(request) {
             { status: 400 }
           )
         }
+        profilUyarilari = bulProfilUyarilari(urunKaydi.populasyon_uyarilari, hasta_profili)
         endikasyonSatirlari = await getUrunEndikasyonlari(urunKaydi.id)
         urunOzellikleri = Array.isArray(urunKaydi.ozellikler) ? urunKaydi.ozellikler.filter(Boolean) : []
       }
@@ -146,9 +148,16 @@ export async function POST(request) {
       (_, anahtar) => sablonDegiskenleri[anahtar]
     )
     const profilTalimati = olusturSikayetProfilTalimati(hasta_profili)
-    const prompt = profilTalimati
-      ? `${basePrompt}\n\nHEDEF HASTA PROFİLİ (üreteceğin şikâyetlerin tamamını bu profile uygun seç):\n${profilTalimati}`
-      : basePrompt
+    const uyariMetni = profilUyarilari.map(u => `${u.kriterEtiketi}: ${u.mesaj}`).join(' ')
+    const profilEk = [
+      profilTalimati
+        ? `HEDEF HASTA PROFİLİ (üreteceğin şikâyetlerin tamamını bu profile uygun seç):\n${profilTalimati}`
+        : '',
+      uyariMetni
+        ? `KÜB POPÜLASYON SINIRLARI (bu sınırın dışında kalan hasta veya yaş/kilo grubu için şikâyet üretme):\n${uyariMetni}`
+        : '',
+    ].filter(Boolean).join('\n\n')
+    const prompt = profilEk ? `${basePrompt}\n\n${profilEk}` : basePrompt
 
     let adaylar = parseSikayetListesi(
       await generateText(prompt, { temperature: 0.5, maxOutputTokens: 1500 }),
