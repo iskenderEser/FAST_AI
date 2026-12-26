@@ -139,6 +139,208 @@
   margin-bottom: var(--space-4);
 }
 
+.admin-panel__toolbar--wrap {
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.admin-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.admin-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-filter-pill {
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.admin-filter-pill:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.admin-filter-pill--active {
+  background: var(--color-info-surface);
+  border-color: var(--accent);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.admin-search-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--space-4);
+  padding: 0 12px;
+  height: 38px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  background: var(--surface-page);
+}
+
+.admin-search-bar:focus-within {
+  border-color: var(--accent);
+  background: var(--bg);
+  box-shadow: var(--shadow-focus);
+}
+
+.admin-search-bar__icon {
+  color: var(--text-label);
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.admin-search-bar__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.admin-search-bar__count {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+.admin-code-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.admin-icon-btn:hover {
+  background: var(--border-subtle);
+  color: var(--text-strong);
+}
+
+.admin-firma-picker {
+  margin-bottom: var(--space-4);
+  max-width: 520px;
+}
+
+.admin-subtext {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.admin-kub-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  background: var(--color-info-surface);
+  color: var(--color-primary);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.admin-empty-cell {
+  text-align: center;
+  padding: 32px 16px !important;
+  color: var(--muted);
+}
+
+.admin-product-grid--stretch {
+  align-items: stretch;
+}
+
+.admin-readonly-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.admin-readonly-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.admin-readonly-item__label {
+  font-size: 11px;
+  color: var(--text-label);
+  font-weight: 500;
+}
+
+.admin-readonly-item__value {
+  font-size: 13px;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.admin-readonly-bullets {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.admin-kub-empty {
+  padding: 18px 14px;
+  background: var(--bg);
+  border: 1px dashed var(--border-input);
+  border-radius: var(--radius-md);
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.admin-kub-empty p {
+  margin: 0;
+}
+
+.admin-kub-empty__sub {
+  margin-top: 6px !important;
+  font-size: 12px;
+}
+
 .admin-panel__count {
   font-size: 13px;
   color: var(--muted);
@@ -3354,6 +3556,21 @@ body {
   text-align: center;
   font-size: var(--font-sm);
   color: var(--muted);
+}
+
+.ui-combo__more-hint {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-page);
+  font-size: var(--font-xs);
+  color: var(--text-label);
+  text-align: center;
+}
+
+.kart3-kub-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* ── MOBILE BOTTOM-SHEET COMBOBOX (<= 640px) ────────── */

@@ -3,6 +3,7 @@ import { requireAuth } from '@/lib/auth'
 import { hazirlaEndikasyonSatirlari, kaydetUrunEndikasyonlari } from '@/lib/urunEndikasyon'
 import { titckAdresiMi } from '@/lib/kubClient'
 import { sahipsizUrunuBul } from '@/lib/urunHavuzu'
+import { sifirlaKatalogOnbellegi } from '@/app/api/urun/katalog/route'
 import { NextResponse } from 'next/server'
 
 const POPULASYON_ANAHTARLARI = ['cocuk', 'ileri_yas', 'gebelik', 'bobrek', 'karaciger']
@@ -19,7 +20,8 @@ function temizlePopulasyonUyarilari(ham) {
 
 export async function POST(request) {
   try {
-    const auth = await requireAuth(request, { roles: ['admin', 'yonetici'] })
+    // Ürünler TİTCK merkezi kataloğundan gelir; manuel ürün ekleme yalnızca sistem adminine açıktır
+    const auth = await requireAuth(request, { roles: ['admin'] })
     if (!auth.ok) return auth.response
 
     const {
@@ -34,18 +36,17 @@ export async function POST(request) {
       ozellikler,
       kub_adresi,
       populasyon_uyarilari,
-      aktif
+      aktif,
     } = await request.json()
 
-    const hedefFirmaId = auth.user.rol === 'admin' ? firma_id : (firma_id || auth.user.firma_id)
     const temizAtc4 = String(atc_kodu_4 || '').trim().toUpperCase()
 
-    if (!urun_adi || !temizAtc4 || !hedefFirmaId) {
+    if (!urun_adi || !temizAtc4 || !firma_id) {
       return NextResponse.json({ error: 'Ürün adı, 4. seviye ATC kodu ve firma zorunlu' }, { status: 400 })
     }
 
-    if (!/^[A-Z]\d{2}[A-Z]{2}$/.test(temizAtc4)) {
-      return NextResponse.json({ error: 'ATC kodu 4. seviye (5 karakter, örn: J01FA) olmalıdır' }, { status: 400 })
+    if (!/^[A-Z]\d{2}[A-Z]{1,2}$/.test(temizAtc4)) {
+      return NextResponse.json({ error: 'ATC kodu 4. seviye (örn: J01FA) olmalıdır' }, { status: 400 })
     }
 
     if (kub_adresi && !titckAdresiMi(kub_adresi)) {
@@ -61,44 +62,36 @@ export async function POST(request) {
       ? String(atc_kodu).trim().toUpperCase()
       : temizAtc4.slice(0, 3)
 
-    if (auth.user.rol === 'yonetici' && hedefFirmaId !== auth.user.firma_id) {
-      return NextResponse.json({ success: false, error: 'Başka bir firmaya ürün ekleyemezsiniz' }, { status: 403 })
-    }
-
-    const { data: mevcutAtc4 } = await supabase
+    await supabase
       .from('atc_kodlari')
-      .select('kod')
-      .eq('kod', temizAtc4)
-      .maybeSingle()
-
-    if (!mevcutAtc4) {
-      await supabase.from('atc_kodlari').insert({
-        kod: temizAtc4,
-        aciklama: String(atc_adi_4 || `${temizAtc4} Alt Grubu`).trim(),
-        seviye: 4,
-        ust_kod: ustAtc2,
-      })
-    }
+      .upsert(
+        {
+          kod: temizAtc4,
+          aciklama: String(atc_adi_4 || `${temizAtc4} Alt Grubu`).trim(),
+          seviye: 4,
+          ust_kod: ustAtc2,
+        },
+        { onConflict: 'kod', ignoreDuplicates: true }
+      )
 
     const urunVerisi = {
-      firma_id: hedefFirmaId,
+      firma_id,
       urun_adi,
-      etken_madde:             (etken_madde || '').trim(),
-      atc_kodu:                ustAtc2,
-      atc_kodu_4:              temizAtc4,
-      kullanim_sekli:          kullanim_sekli || '',
-      ozellikler:              ozellikler     || [],
-      kub_adresi:              kub_adresi     || '',
-      populasyon_uyarilari:    temizlePopulasyonUyarilari(populasyon_uyarilari),
+      etken_madde: (etken_madde || '').trim(),
+      atc_kodu: ustAtc2,
+      atc_kodu_4: temizAtc4,
+      kullanim_sekli: kullanim_sekli || '',
+      ozellikler: ozellikler || [],
+      kub_adresi: kub_adresi || '',
+      populasyon_uyarilari: temizlePopulasyonUyarilari(populasyon_uyarilari),
       kullanim_sekli_editable: false,
-      pozoloji_editable:       false,
-      ozellikler_editable:     false,
-      avantaj_editable:        false,
-      fayda_editable:          false,
-      aktif:                   aktif !== undefined ? aktif : true
+      pozoloji_editable: false,
+      ozellikler_editable: false,
+      avantaj_editable: false,
+      fayda_editable: false,
+      aktif: aktif !== undefined ? aktif : true,
     }
 
-    // Ürün daha önce başka bir firmanın rakibi olarak kaydedildiyse o kayıt bu firmaya bağlanır
     const sahipsiz = await sahipsizUrunuBul({ urun_adi, etken_madde, farmasotik_form: kullanim_sekli })
     let baglanan = null
     if (sahipsiz) {
@@ -127,12 +120,12 @@ export async function POST(request) {
     try {
       await kaydetUrunEndikasyonlari(data.id, satirlar)
     } catch (endikasyonKayitHatasi) {
-      // Endikasyonsuz yarım ürün kalmasın; bağlanan kayıt silinmez, eski haline döner
       if (baglanan) await supabase.from('urunler').update({ firma_id: null }).eq('id', data.id)
       else await supabase.from('urunler').delete().eq('id', data.id)
       throw endikasyonKayitHatasi
     }
 
+    sifirlaKatalogOnbellegi()
     return NextResponse.json({ success: true, data })
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })
@@ -162,7 +155,24 @@ export async function PATCH(request) {
     }
 
     if (auth.user.rol === 'yonetici' && mevcutUrun.firma_id !== auth.user.firma_id) {
-      return NextResponse.json({ success: false, error: 'Başka bir firmanın ürününü düzenleyemezsiniz' }, { status: 403 })
+      return NextResponse.json({ success: false, error: 'Başka bir firmanın ürününü güncelleyemezsiniz' }, { status: 403 })
+    }
+
+    const govde = await request.json()
+
+    // Firma yöneticisi yalnızca kendi firmasının ürününü aktif/pasif yapabilir; TİTCK KÜB verileri salt okunurdur
+    if (auth.user.rol === 'yonetici') {
+      if (typeof govde.aktif !== 'boolean') {
+        return NextResponse.json({ error: 'Yalnızca aktif/pasif durumu değiştirilebilir' }, { status: 400 })
+      }
+      const { data, error } = await supabase
+        .from('urunler')
+        .update({ aktif: govde.aktif })
+        .eq('id', id)
+        .select()
+        .single()
+      if (error) throw error
+      return NextResponse.json({ success: true, data })
     }
 
     const {
@@ -177,8 +187,8 @@ export async function PATCH(request) {
       ozellikler,
       kub_adresi,
       populasyon_uyarilari,
-      aktif
-    } = await request.json()
+      aktif,
+    } = govde
 
     if (kub_adresi && !titckAdresiMi(kub_adresi)) {
       return NextResponse.json({ error: 'KÜB adresi titck.gov.tr adresi olmalıdır' }, { status: 400 })
@@ -195,45 +205,42 @@ export async function PATCH(request) {
 
     const updateData = {
       kullanim_sekli_editable: false,
-      pozoloji_editable:       false,
-      ozellikler_editable:     false,
+      pozoloji_editable: false,
+      ozellikler_editable: false,
     }
-    if (auth.user.rol === 'admin' && firma_id)  updateData.firma_id = firma_id
-    if (urun_adi       !== undefined) updateData.urun_adi       = urun_adi
-    if (etken_madde    !== undefined) updateData.etken_madde    = (etken_madde || '').trim()
+    if (firma_id) updateData.firma_id = firma_id
+    if (urun_adi !== undefined) updateData.urun_adi = urun_adi
+    if (etken_madde !== undefined) updateData.etken_madde = (etken_madde || '').trim()
 
     if (atc_kodu_4 !== undefined) {
       const temizAtc4 = String(atc_kodu_4 || '').trim().toUpperCase()
-      if (!/^[A-Z]\d{2}[A-Z]{2}$/.test(temizAtc4)) {
-        return NextResponse.json({ error: 'ATC kodu 4. seviye (5 karakter, örn: J01FA) olmalıdır' }, { status: 400 })
+      if (!/^[A-Z]\d{2}[A-Z]{1,2}$/.test(temizAtc4)) {
+        return NextResponse.json({ error: 'ATC kodu 4. seviye (örn: J01FA) olmalıdır' }, { status: 400 })
       }
       const ustAtc2 = temizAtc4.slice(0, 3)
-      const { data: mevcutAtc4 } = await supabase
+      await supabase
         .from('atc_kodlari')
-        .select('kod')
-        .eq('kod', temizAtc4)
-        .maybeSingle()
-
-      if (!mevcutAtc4) {
-        await supabase.from('atc_kodlari').insert({
-          kod: temizAtc4,
-          aciklama: String(atc_adi_4 || `${temizAtc4} Alt Grubu`).trim(),
-          seviye: 4,
-          ust_kod: ustAtc2,
-        })
-      }
+        .upsert(
+          {
+            kod: temizAtc4,
+            aciklama: String(atc_adi_4 || `${temizAtc4} Alt Grubu`).trim(),
+            seviye: 4,
+            ust_kod: ustAtc2,
+          },
+          { onConflict: 'kod', ignoreDuplicates: true }
+        )
       updateData.atc_kodu_4 = temizAtc4
-      updateData.atc_kodu   = ustAtc2
+      updateData.atc_kodu = ustAtc2
     } else if (atc_kodu !== undefined) {
       updateData.atc_kodu = atc_kodu
     }
     if (kullanim_sekli !== undefined) updateData.kullanim_sekli = kullanim_sekli
-    if (ozellikler     !== undefined) updateData.ozellikler     = ozellikler
-    if (kub_adresi     !== undefined) updateData.kub_adresi     = kub_adresi || ''
+    if (ozellikler !== undefined) updateData.ozellikler = ozellikler
+    if (kub_adresi !== undefined) updateData.kub_adresi = kub_adresi || ''
     if (populasyon_uyarilari !== undefined) {
       updateData.populasyon_uyarilari = temizlePopulasyonUyarilari(populasyon_uyarilari)
     }
-    if (aktif          !== undefined) updateData.aktif          = aktif
+    if (aktif !== undefined) updateData.aktif = aktif
 
     const { data, error } = await supabase
       .from('urunler')
@@ -244,6 +251,7 @@ export async function PATCH(request) {
 
     if (error) throw error
     if (endikasyonSatirlari) await kaydetUrunEndikasyonlari(data.id, endikasyonSatirlari)
+    sifirlaKatalogOnbellegi()
     return NextResponse.json({ success: true, data })
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })

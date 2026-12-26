@@ -45,12 +45,14 @@ export function FastCPRProvider({ children }) {
 
   // ─── Ürün Listesi ───────────────────────────────────────────────
   const [urunler, setUrunler] = useState([]);
+  const [rakipKatalog, setRakipKatalog] = useState([]);
 
   // ─── Farmasötik Form Listesi (HL7 v3-orderableDrugForm) ─────────
   const [farmasotikFormlar, setFarmasotikFormlar] = useState([]);
 
   // ─── Seçili Ürün ────────────────────────────────────────────────
   const [selectedUrun, setSelectedUrun] = useState(null);
+  const [kubLoading, setKubLoading] = useState(false);
 
   // ─── Kullanım Şekli ─────────────────────────────────────────────
   const [usageType, setUsageType] = useState('');
@@ -84,6 +86,7 @@ export function FastCPRProvider({ children }) {
   const [selectedProblem, setSelectedProblem] = useState('');
 
   // ─── Rakip ──────────────────────────────────────────────────────
+  const [selectedRakipId, setSelectedRakipId]       = useState('');
   const [selectedRakip, setSelectedRakip]           = useState('');
   const [selectedRakipEtken, setSelectedRakipEtken] = useState('');
   const [selectedRakipForm, setSelectedRakipForm]   = useState('');
@@ -139,8 +142,18 @@ export function FastCPRProvider({ children }) {
         console.error('Farmasötik form listesi yüklenemedi:', err);
       }
     }
+    async function loadRakipKatalog() {
+      try {
+        const res = await fetch('/api/urun/katalog');
+        const data = await res.json();
+        if (data.success) setRakipKatalog(data.katalog || []);
+      } catch (err) {
+        console.error('Rakip kataloğu yüklenemedi:', err);
+      }
+    }
     loadUrunler();
     loadFarmasotikFormlar();
+    loadRakipKatalog();
   }, [currentUser]);
 
   async function fetchYeniSikayetOnerileri(
@@ -215,6 +228,7 @@ export function FastCPRProvider({ children }) {
 
     if (!urunId) {
       aktifProfilAnahtarRef.current = '';
+      setKubLoading(false);
       setSikayetLoading(false);
       setSelectedUrun(null);
       setSelectedEndikasyon('');
@@ -228,6 +242,7 @@ export function FastCPRProvider({ children }) {
       setSelectedClaim('');
       setSelectedClaimText('');
       setSelectedProblem('');
+      setSelectedRakipId('');
       setSelectedRakip('');
       setSelectedRakipEtken('');
       setSelectedRakipForm('');
@@ -279,6 +294,7 @@ export function FastCPRProvider({ children }) {
       setClaims([]);
       setProblems([]);
       if (!ayniMarkaFormGecisi) {
+        setSelectedRakipId('');
         setSelectedRakip('');
         setSelectedRakipEtken('');
         setSelectedRakipForm('');
@@ -288,12 +304,20 @@ export function FastCPRProvider({ children }) {
       setAltLitByStyle({});
       setFeedbackIds({ activist: null, reflector: null, theorist: null, pragmatist: null });
 
+      const ilkKubBekliyor = Boolean(
+        baslangicUrun &&
+        !onbellekDetay &&
+        !baslangicUrun.kub_hazir &&
+        onEndikasyonlar.length === 0
+      );
+      setKubLoading(ilkKubBekliyor);
+
       // Seçilen ürünü ağ yanıtını beklemeden 0 ms içinde kutuda ve detay alanlarında göster
       if (baslangicUrun) {
         setSelectedUrun(baslangicUrun);
         setUsageType(baslangicUrun.kullanim_sekli || '');
         setPosology(pozolojiBul(onEndikasyonlar, aktifEndikasyon));
-        setSikayetLoading(Boolean(baslangicUrun.atc_kodu_4 && aktifEndikasyon));
+        setSikayetLoading(Boolean(!ilkKubBekliyor && baslangicUrun.atc_kodu_4 && aktifEndikasyon));
       } else {
         setSikayetLoading(false);
       }
@@ -321,9 +345,28 @@ export function FastCPRProvider({ children }) {
 
       const [u, ilkContentData] = await Promise.all([detayPromise, contentPromise]);
       if (urunSecimIstekRef.current !== istekId) return;
+      setKubLoading(false);
       if (!u) {
         setSikayetLoading(false);
         return;
+      }
+
+      if (u.kub_hazir) {
+        setUrunler(prev =>
+          prev.map(item =>
+            String(item.id) === anahtarId
+              ? {
+                  ...item,
+                  etken_madde: u.etken_madde || item.etken_madde,
+                  atc_kodu_4: u.atc_kodu_4 || item.atc_kodu_4,
+                  kub_adresi: u.kub_adresi || item.kub_adresi,
+                  kub_hazir: true,
+                  populasyon_uyarilari: u.populasyon_uyarilari || item.populasyon_uyarilari,
+                  endikasyonlar: Array.isArray(u.endikasyonlar) ? u.endikasyonlar : item.endikasyonlar,
+                }
+              : item
+          )
+        );
       }
 
       const tamEndikasyonlar = Array.isArray(u.endikasyonlar) ? u.endikasyonlar : [];
@@ -384,6 +427,7 @@ export function FastCPRProvider({ children }) {
       }
     } catch (err) {
       if (urunSecimIstekRef.current === istekId) {
+        setKubLoading(false);
         setSikayetLoading(false);
       }
       console.error('Ürün detayı yüklenemedi:', err);
@@ -701,10 +745,27 @@ export function FastCPRProvider({ children }) {
   }
 
   // ────────────────────────────────────────────────────────────────
-  // Rakip
+  // Rakip (TİTCK Merkezi Kataloğundan Seçim)
   // ────────────────────────────────────────────────────────────────
   function handleRakipChange(value) {
     setSelectedRakip(value);
+  }
+
+  function handleRakipKatalogSelect(katalogId) {
+    if (!katalogId) {
+      setSelectedRakipId('');
+      setSelectedRakip('');
+      setSelectedRakipEtken('');
+      setSelectedRakipForm('');
+      return;
+    }
+    const idStr = String(katalogId);
+    const bulunan = rakipKatalog.find(item => String(item.id) === idStr) || null;
+    if (!bulunan) return;
+    setSelectedRakipId(idStr);
+    setSelectedRakip(bulunan.urun_adi || '');
+    setSelectedRakipEtken(bulunan.etken_madde || '');
+    setSelectedRakipForm(bulunan.kullanim_sekli || '');
   }
 
   // ────────────────────────────────────────────────────────────────
@@ -744,8 +805,10 @@ export function FastCPRProvider({ children }) {
   const value = {
     // Ürün
     urunler,
+    rakipKatalog,
     farmasotikFormlar,
     selectedUrun,
+    kubLoading,
     handleUrunSelect,
 
     // Kullanım & Pozoloji
@@ -784,6 +847,8 @@ export function FastCPRProvider({ children }) {
     selectedProblem,
 
     // Rakip
+    selectedRakipId,
+    handleRakipKatalogSelect,
     selectedRakip,
     handleRakipChange,
     selectedRakipEtken,

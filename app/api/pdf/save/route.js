@@ -69,7 +69,7 @@ export async function POST(request) {
       null
 
     const temizAtc4 = String(urunKaydi?.atc_kodu_4 || atc_kodu_4 || '').trim().toUpperCase()
-    const gecerliAtc4 = /^[A-Z]\d{2}[A-Z]{2}$/.test(temizAtc4) ? temizAtc4 : ''
+    const gecerliAtc4 = /^[A-Z]\d{2}[A-Z]{1,2}$/.test(temizAtc4) ? temizAtc4 : ''
     const temizSikayet = String(hasta_sikayeti || claim || '').trim()
     const temizEndikasyon = String(endikasyon || '').trim()
     const temizAtcClaim = String(atc_claim || '').trim()

@@ -1,21 +1,37 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
-import { Sparkles, Loader2, Trash2, ArrowLeft, ExternalLink } from 'lucide-react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Sparkles, Loader2, ArrowLeft, ExternalLink, Search, Eye, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
 import { useToast } from '../components/ui/Toast';
 
-const BOS_ENDIKASYON = { endikasyon: '', pozoloji: '' };
+const KUB_KISIT_ETIKETLERI = [
+  { key: 'cocuk', label: 'Çocuk (0–17)' },
+  { key: 'ileri_yas', label: 'İleri Yaş (65+)' },
+  { key: 'gebelik', label: 'Gebelik / Emzirme' },
+  { key: 'bobrek', label: 'Böbrek yetmezliği' },
+  { key: 'karaciger', label: 'Karaciğer yetmezliği' },
+];
 
-function kubAnahtari(ad, etken, form) {
-  return [ad, etken, form].map(d => d.trim().toLocaleLowerCase('tr-TR')).join('|');
+function cikarKubKisitListesi(populasyonUyarilari) {
+  if (!populasyonUyarilari || typeof populasyonUyarilari !== 'object') return [];
+  return KUB_KISIT_ETIKETLERI
+    .map(({ key, label }) => ({
+      key,
+      label,
+      mesaj: String(populasyonUyarilari[key] || '').trim(),
+    }))
+    .filter(item => Boolean(item.mesaj));
 }
 
-function normUrunAnahtari(urun) {
-  const ad = String(urun?.urun_adi || '').trim().toLocaleLowerCase('tr-TR').replace(/ı/g, 'i');
-  return `${urun?.firma_id || ''}::${ad}`;
+function Badge({ aktif }) {
+  return (
+    <span className={`admin-badge ${aktif ? 'admin-badge--active' : 'admin-badge--passive'}`}>
+      {aktif ? 'Aktif' : 'Pasif'}
+    </span>
+  );
 }
 
 export default function Urunler() {
@@ -23,584 +39,429 @@ export default function Urunler() {
   const { toast } = useToast();
   const isAdmin = currentUser?.rol === 'admin';
 
-  const [urunler, setUrunler]               = useState([]);
-  const [atcKodlari, setAtcKodlari]         = useState([]);
-  const [farmasotikFormlar, setFarmasotikFormlar] = useState([]);
-  const [firmalar, setFirmalar]             = useState([]);
-  const [loading, setLoading]               = useState(true);
-  const [modalOpen, setModalOpen]           = useState(false);
-  const [editUrun, setEditUrun]             = useState(null);
-  const [msg, setMsg]                       = useState('');
+  const [firmalar, setFirmalar] = useState([]);
+  const [seciliFirmaId, setSeciliFirmaId] = useState(isAdmin ? '' : (currentUser?.firma_id || ''));
+  const [urunler, setUrunler] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const [seciliFirmaId, setSeciliFirmaId]   = useState('');
-  const [urunAdi, setUrunAdi]               = useState('');
-  const [etkenMadde, setEtkenMadde]         = useState('');
-  const [endikasyonlar, setEndikasyonlar]   = useState([BOS_ENDIKASYON]);
-  const [atcKodu, setAtcKodu]               = useState('');
-  const [eskiAtc2, setEskiAtc2]             = useState('');
-  const [atcOneri, setAtcOneri]             = useState('');
-  const [atcYukleniyor, setAtcYukleniyor]   = useState(false);
-  const [kullanim, setKullanim]             = useState('');
-  const [ozellikler, setOzellikler]         = useState('');
-  const [saving, setSaving]                 = useState(false);
+  const [arama, setArama] = useState('');
+  const [durumFiltre, setDurumFiltre] = useState('tumu'); // tumu | aktif | pasif | kub_hazir
+  const [kubYuklenenIdler, setKubYuklenenIdler] = useState({});
 
-  // Özelliklerin okunduğu KÜB'ün adresi; boşsa özellikler elle girilmiştir
-  const [kubAdresi, setKubAdresi]           = useState('');
-  const [kubEsdegerAd, setKubEsdegerAd]     = useState('');
-  const [populasyonUyarilari, setPopulasyonUyarilari] = useState({});
-  const [kubYukleniyor, setKubYukleniyor]   = useState(false);
-  const [kubMesaji, setKubMesaji]           = useState('');
-  // Son aranan ürün; aynı ürün iki kez aranmaz, geç gelen eski yanıt ekrana yazılmaz
-  const sonKubAnahtari = useRef('');
+  // Detay (salt okunur KÜB inceleme) görünümü
+  const [incelenenUrun, setIncelenenUrun] = useState(null);
+  const [detayYukleniyor, setDetayYukleniyor] = useState(false);
 
-  useEffect(() => {
-    loadUrunler();
-    loadAtcKodlari();
-    loadFarmasotikFormlar();
-    if (isAdmin) loadFirmalar();
-  }, []);
-
-  async function loadUrunler() {
+  const yukleFirmaUrunleri = useCallback(async (hedefFirmaId) => {
+    if (!hedefFirmaId) {
+      setUrunler([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const url = isAdmin ? '/api/urun/list' : `/api/urun/list?firma_id=${currentUser?.firma_id}`;
-      const res  = await fetch(url);
-      const data = await res.json();
-      if (data.success) setUrunler(data.urunler);
-    } catch (e) {}
-    setLoading(false);
-  }
-
-  async function loadAtcKodlari() {
-    try {
-      const res  = await fetch('/api/admin/atc-kodlari?seviye=4');
-      const data = await res.json();
-      if (data.success) setAtcKodlari(data.data || []);
-    } catch (e) {}
-  }
-
-  async function loadFarmasotikFormlar() {
-    try {
-      const res  = await fetch('/api/urun/farmasotik-formlar');
-      const data = await res.json();
-      if (data.success) setFarmasotikFormlar(data.data || []);
-    } catch (e) {}
-  }
-
-  async function loadFirmalar() {
-    try {
-      const res  = await fetch('/api/admin/firms');
-      const data = await res.json();
-      if (data.success) setFirmalar(data.data);
-    } catch (e) {}
-  }
-
-  function handleEndikasyonDegis(index, alan, deger) {
-    setEndikasyonlar(prev => prev.map((s, i) => (i === index ? { ...s, [alan]: deger } : s)));
-  }
-
-  // Yeni satırın pozolojisi bir öncekinden kopyalanır; yönetici yalnızca farklı olanı değiştirir
-  function handleEndikasyonEkle() {
-    setEndikasyonlar(prev => [...prev, { endikasyon: '', pozoloji: prev[prev.length - 1]?.pozoloji || '' }]);
-  }
-
-  function handleEndikasyonSil(index) {
-    setEndikasyonlar(prev => (prev.length > 1 ? prev.filter((_, i) => i !== index) : [BOS_ENDIKASYON]));
-  }
-
-  // Ürün adı, etken madde ve form tamamlanınca ürün bilgisini sistemden, yoksa KÜB'den getirir
-  async function kubBilgisiGetir({ form = kullanim, yenidenAra = false } = {}) {
-    if (!urunAdi.trim() || !etkenMadde.trim() || !form) {
-      if (yenidenAra) setKubMesaji('Önce ürün adını, etken maddeyi ve farmasötik formu girin.');
-      return;
-    }
-    // KÜB'e bağlı olmayan kayıtlı ürün, yönetici istemeden değiştirilmez
-    if (editUrun && !kubAdresi && !yenidenAra) return;
-
-    const anahtar = kubAnahtari(urunAdi, etkenMadde, form);
-    if (!yenidenAra && anahtar === sonKubAnahtari.current) return;
-    sonKubAnahtari.current = anahtar;
-
-    setKubYukleniyor(true);
-    setKubMesaji('');
-    let sonuc = null;
-    let hata = '';
-    try {
-      const res = await fetch('/api/admin/urunler/kub', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          urun_adi: urunAdi,
-          etken_madde: etkenMadde,
-          kullanim_sekli: form,
-          // Bilgi zaten geldiyse ya da ürün kayıtlıysa buton KÜB'ü baştan okutur
-          yeniden_oku: yenidenAra && Boolean(editUrun || kubAdresi),
-        }),
-      });
-      const data = await res.json();
-      if (data.success) sonuc = data;
-      else hata = data.error || '';
-    } catch (e) {
-      hata = 'Bağlantı hatası.';
-    }
-    if (sonKubAnahtari.current !== anahtar) return;
-
-    setKubYukleniyor(false);
-    if (sonuc?.bulundu) {
-      setKubAdresi(sonuc.kub_adresi);
-      setKubEsdegerAd(sonuc.esdeger_kullanildi ? (sonuc.esdeger_urun_adi || 'eşdeğer ürün') : '');
-      setPopulasyonUyarilari(sonuc.populasyon_uyarilari || {});
-      setOzellikler(sonuc.ozellikler.join('\n'));
-      // Yeni üründe veya yönetici "KÜB'den Getir" butonuna bastığında endikasyonlar da KÜB'den yenilenir
-      if ((!editUrun || yenidenAra) && sonuc.endikasyonlar.length > 0) {
-        setEndikasyonlar(sonuc.endikasyonlar);
-      }
-      return;
-    }
-    // Önceki KÜB başka ürüne aitse bilgisi ekranda kalmasın
-    if (kubAdresi) {
-      setKubAdresi('');
-      setKubEsdegerAd('');
-      setPopulasyonUyarilari({});
-      setOzellikler('');
-      if (!editUrun) setEndikasyonlar([BOS_ENDIKASYON]);
-    }
-    setKubMesaji(hata
-      ? `KÜB okunamadı: ${hata} Yeniden deneyin ya da özellikleri elle girin.`
-      : 'Bu ürünün KÜB\'ü bulunamadı. Özellikleri elle girin.');
-  }
-
-  function handleFormDegis(form) {
-    setKullanim(form);
-    kubBilgisiGetir({ form });
-  }
-
-  async function handleAtcOner() {
-    const endikasyonMetni = endikasyonlar.map(s => s.endikasyon.trim()).filter(Boolean).join('\n');
-    if (!urunAdi.trim()) return setAtcOneri('Önce ürün adını girin.');
-    if (!etkenMadde.trim() && !endikasyonMetni && !ozellikler.trim()) {
-      return setAtcOneri('Önce Etken Madde, Onaylı Endikasyonlar veya Özellikler alanlarından en az birini girin.');
-    }
-    setAtcYukleniyor(true);
-    setAtcOneri('');
-    try {
-      const res  = await fetch('/api/admin/atc-suggest', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          urun_adi: urunAdi,
-          etken_madde: etkenMadde,
-          endikasyonlar: endikasyonMetni,
-          ozellikler,
-        })
-      });
-      const data = await res.json();
-      if (data.success && data.atc_kodu_4) {
-        setAtcOneri(data.oneri);
-        setAtcKodlari(prev => {
-          if (prev.some(k => k.kod === data.atc_kodu_4)) return prev;
-          return [...prev, {
-            kod: data.atc_kodu_4,
-            aciklama: data.atc_adi_4 || data.atc_kodu_4,
-            seviye: 4,
-            ust_kod: data.ust_kod || data.atc_kodu_4.slice(0, 3),
-          }].sort((a, b) => a.kod.localeCompare(b.kod));
-        });
-        setAtcKodu(data.atc_kodu_4);
-      } else {
-        setAtcOneri(data.error || 'Öneri alınamadı.');
-      }
-    } catch (e) {
-      setAtcOneri('Hata oluştu.');
-    }
-    setAtcYukleniyor(false);
-  }
-
-  async function handleKaydet() {
-    const firmaId = isAdmin ? seciliFirmaId : currentUser?.firma_id;
-    if (!firmaId) return setMsg('Firma seçiniz.');
-    if (!kullanim) return setMsg('Farmasötik formu seçin.');
-    if (!urunAdi.trim() || !atcKodu) return setMsg('Ürün adı ve 4. seviye ATC kodu zorunlu.');
-    const doluEndikasyonlar = endikasyonlar
-      .map(s => ({ endikasyon: s.endikasyon.trim(), pozoloji: s.pozoloji.trim() }))
-      .filter(s => s.endikasyon);
-    if (doluEndikasyonlar.length === 0) return setMsg('En az bir endikasyon girin.');
-    if (doluEndikasyonlar.some(s => !s.pozoloji)) return setMsg('Her endikasyonun pozolojisini girin.');
-    setSaving(true);
-    try {
-      const seciliAtcKaydi = atcKodlari.find(a => a.kod === atcKodu);
-      const body = {
-        firma_id:       firmaId,
-        urun_adi:       urunAdi.trim(),
-        etken_madde:    etkenMadde.trim(),
-        endikasyonlar:  doluEndikasyonlar,
-        atc_kodu_4:     atcKodu,
-        atc_adi_4:      seciliAtcKaydi?.aciklama || '',
-        atc_kodu:       atcKodu.slice(0, 3),
-        kullanim_sekli: kullanim,
-        ozellikler:     ozellikler.split('\n').map(s => s.trim()).filter(Boolean),
-        kub_adresi:     kubAdresi,
-        populasyon_uyarilari: populasyonUyarilari,
-        aktif:          true,
-      };
-
-      const url    = editUrun ? `/api/admin/urunler?id=${editUrun.id}` : '/api/admin/urunler';
-      const method = editUrun ? 'PATCH' : 'POST';
-
-      const res  = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const res = await fetch(`/api/urun/list?firma_id=${encodeURIComponent(hedefFirmaId)}&tum_durumlar=1`);
       const data = await res.json();
       if (data.success) {
-        toast.success(editUrun ? 'Ürün güncellendi.' : 'Ürün kaydedildi.');
-        setModalOpen(false);
-        resetForm();
-        loadUrunler();
-      } else {
-        setMsg(data.error || 'İşlem başarısız.');
-      }
-    } catch (e) {
-      setMsg('Hata oluştu.');
-    }
-    setSaving(false);
-  }
-
-  function resetForm() {
-    setSeciliFirmaId('');
-    setUrunAdi(''); setEtkenMadde(''); setEndikasyonlar([BOS_ENDIKASYON]);
-    setAtcKodu(''); setEskiAtc2(''); setAtcOneri('');
-    setKullanim(''); setOzellikler('');
-    setKubAdresi(''); setKubEsdegerAd(''); setPopulasyonUyarilari({}); setKubYukleniyor(false); setKubMesaji('');
-    sonKubAnahtari.current = '';
-    setEditUrun(null); setMsg('');
-  }
-
-  async function handleDuzenle(u) {
-    try {
-      const res  = await fetch(`/api/urun/detail?id=${u.id}`);
-      const data = await res.json();
-      if (data.success) {
-        const d = data.urun;
-        setEditUrun(d);
-        setSeciliFirmaId(d.firma_id || '');
-        setUrunAdi(d.urun_adi);
-        setEtkenMadde(d.etken_madde || '');
-        setEndikasyonlar(
-          d.endikasyonlar?.length
-            ? d.endikasyonlar.map(s => ({ endikasyon: s.endikasyon, pozoloji: s.pozoloji }))
-            : [BOS_ENDIKASYON]
-        );
-        setAtcKodu(d.atc_kodu_4 || '');
-        setEskiAtc2(d.atc_kodu || '');
-        setAtcOneri('');
-        setKullanim(d.kullanim_sekli || '');
-        setOzellikler((d.ozellikler || []).join('\n'));
-        setKubAdresi(d.kub_adresi || '');
-        setKubEsdegerAd('');
-        setPopulasyonUyarilari(d.populasyon_uyarilari || {});
-        setKubYukleniyor(false);
-        setKubMesaji('');
-        sonKubAnahtari.current = kubAnahtari(d.urun_adi, d.etken_madde || '', d.kullanim_sekli || '');
-        setMsg('');
-        setModalOpen(true);
-      }
-    } catch (e) {
-      toast.error('Ürün detayı yüklenemedi.');
-    }
-  }
-
-  async function handleYeniFormEkle(grup) {
-    const kaynak = grup?.formlar?.[0];
-    if (!kaynak) return;
-    resetForm();
-    setSeciliFirmaId(kaynak.firma_id || '');
-    setUrunAdi(kaynak.urun_adi || '');
-    setAtcKodu(kaynak.atc_kodu_4 || '');
-    setEskiAtc2(kaynak.atc_kodu || '');
-    try {
-      const res = await fetch(`/api/urun/detail?id=${kaynak.id}`);
-      const data = await res.json();
-      if (data.success && data.urun) {
-        setEtkenMadde(data.urun.etken_madde || '');
+        setUrunler(data.urunler || []);
       }
     } catch {
-      // Etken madde elle girilebilir
+      toast.error('Ürün listesi yüklenemedi.');
     }
-    setModalOpen(true);
+    setLoading(false);
+  }, [toast]);
+
+  useEffect(() => {
+    let iptal = false;
+    if (isAdmin) {
+      fetch('/api/admin/firms')
+        .then(r => r.json())
+        .then(data => {
+          if (iptal || !data.success) return;
+          const liste = data.data || [];
+          setFirmalar(liste);
+          const varsayilan =
+            liste.find(f => f.aktif && (f.urun_sayisi || 0) > 0) ||
+            liste.find(f => (f.urun_sayisi || 0) > 0) ||
+            liste[0];
+          if (varsayilan) {
+            const idStr = String(varsayilan.id);
+            setSeciliFirmaId(idStr);
+            yukleFirmaUrunleri(idStr);
+          } else {
+            setLoading(false);
+          }
+        })
+        .catch(() => {
+          if (!iptal) setLoading(false);
+        });
+    } else {
+      const fId = currentUser?.firma_id ? String(currentUser.firma_id) : '';
+      if (fId) {
+        yukleFirmaUrunleri(fId);
+      } else {
+        setLoading(false);
+      }
+    }
+    return () => { iptal = true; };
+  }, [isAdmin, currentUser?.firma_id, yukleFirmaUrunleri]);
+
+  function handleFirmaDegis(yeniFirmaId) {
+    setSeciliFirmaId(yeniFirmaId);
+    setIncelenenUrun(null);
+    setArama('');
+    yukleFirmaUrunleri(yeniFirmaId);
   }
 
-  const grupluUrunler = useMemo(() => {
-    const map = new Map();
-    for (const u of urunler) {
-      const anahtar = normUrunAnahtari(u);
-      if (!map.has(anahtar)) {
-        map.set(anahtar, {
-          anahtar,
-          urun_adi: u.urun_adi,
-          atc_kodu_4: u.atc_kodu_4 || u.atc_kodu || '',
-          formlar: [],
+  async function handleAktifDegistir(urun, e) {
+    if (e) e.stopPropagation();
+    const yeniAktif = !urun.aktif;
+
+    setUrunler(prev => prev.map(u => (u.id === urun.id ? { ...u, aktif: yeniAktif } : u)));
+    if (incelenenUrun?.id === urun.id) {
+      setIncelenenUrun(prev => (prev ? { ...prev, aktif: yeniAktif } : prev));
+    }
+
+    try {
+      const res = await fetch(`/api/admin/urunler?id=${encodeURIComponent(urun.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aktif: yeniAktif }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      toast.success(yeniAktif ? `${urun.urun_adi} tanıtıma açıldı.` : `${urun.urun_adi} pasife alındı.`);
+    } catch {
+      setUrunler(prev => prev.map(u => (u.id === urun.id ? { ...u, aktif: urun.aktif } : u)));
+      if (incelenenUrun?.id === urun.id) {
+        setIncelenenUrun(prev => (prev ? { ...prev, aktif: urun.aktif } : prev));
+      }
+      toast.error('Ürün durumu güncellenemedi.');
+    }
+  }
+
+  async function handleKubYukle(urun, { yenidenOku = false } = {}) {
+    setKubYuklenenIdler(prev => ({ ...prev, [urun.id]: true }));
+    try {
+      const res = await fetch('/api/urun/hydrate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ urun_id: urun.id, yeniden_oku: yenidenOku }),
+      });
+      const data = await res.json();
+      if (data.success && data.bulundu && data.urun) {
+        const guncel = {
+          ...data.urun,
+          kub_hazir: true,
+          ozellik_sayisi: Array.isArray(data.urun.ozellikler) ? data.urun.ozellikler.length : 0,
+        };
+        setUrunler(prev => prev.map(u => (u.id === urun.id ? { ...u, ...guncel } : u)));
+        if (incelenenUrun?.id === urun.id) {
+          setIncelenenUrun(guncel);
+        }
+        toast.success(
+          data.kaynak === 'db'
+            ? `${urun.urun_adi} KÜB bilgileri veritabanından getirildi.`
+            : `${urun.urun_adi} KÜB bilgileri TİTCK'ten yüklendi ve kaydedildi.`
+        );
+      } else {
+        toast.error(`${urun.urun_adi} için TİTCK KÜB belgesine ulaşılamadı.`);
+      }
+    } catch {
+      toast.error('KÜB yüklenirken bağlantı hatası oluştu.');
+    } finally {
+      setKubYuklenenIdler(prev => {
+        const kopya = { ...prev };
+        delete kopya[urun.id];
+        return kopya;
+      });
+    }
+  }
+
+  async function handleIncele(urun) {
+    setIncelenenUrun(urun);
+    setDetayYukleniyor(true);
+    try {
+      // Yalnızca veritabanındaki mevcut detayı oku (hydrate=0); yüklüyse salt okunur gösterir
+      const res = await fetch(`/api/urun/detail?id=${encodeURIComponent(urun.id)}&hydrate=0`);
+      const data = await res.json();
+      if (data.success && data.urun) {
+        setIncelenenUrun({
+          ...urun,
+          ...data.urun,
         });
       }
-      map.get(anahtar).formlar.push(u);
+    } catch {
+      toast.error('Ürün detayı okunamadı.');
     }
-    return Array.from(map.values());
-  }, [urunler]);
+    setDetayYukleniyor(false);
+  }
 
   const firmaOptions = useMemo(
     () =>
-      firmalar
-        .filter((f) => f.aktif || f.id === seciliFirmaId)
-        .map((f) => ({
-          value: String(f.id),
-          label: f.firma_adi,
-          searchText: `${f.firma_adi} ${f.firma_kodu || ''}`,
-        })),
-    [firmalar, seciliFirmaId]
-  );
-
-  const atcOptions = useMemo(
-    () =>
-      atcKodlari.map((a) => ({
-        value: a.kod,
-        label: `${a.kod} — ${a.aciklama}`,
-        searchText: `${a.kod} ${a.aciklama}`,
+      firmalar.map(f => ({
+        value: String(f.id),
+        label: `${f.firma_adi}${f.aktif ? ' (Aktif)' : ''}`,
+        group: f.aktif ? 'Anlaşmalı / Aktif Firmalar' : 'Diğer TİTCK Firmaları',
+        searchText: `${f.firma_adi} ${f.firma_kodu || ''}`,
       })),
-    [atcKodlari]
+    [firmalar]
   );
 
-  const formOptions = useMemo(
-    () =>
-      farmasotikFormlar.map((f) => ({
-        value: f.ad_tr,
-        label: f.ad_tr,
-        group: f.grup,
-        searchText: `${f.ad_tr} ${f.ad_en || ''} ${f.kod || ''}`,
-      })),
-    [farmasotikFormlar]
-  );
+  const sayaclar = useMemo(() => {
+    let aktif = 0;
+    let kubHazir = 0;
+    for (const u of urunler) {
+      if (u.aktif) aktif++;
+      if (u.kub_hazir) kubHazir++;
+    }
+    return {
+      toplam: urunler.length,
+      aktif,
+      pasif: urunler.length - aktif,
+      kubHazir,
+    };
+  }, [urunler]);
 
-  if (modalOpen) {
+  const filtrelenmisUrunler = useMemo(() => {
+    const q = arama.trim().toLocaleLowerCase('tr-TR');
+    return urunler.filter(u => {
+      if (durumFiltre === 'aktif' && !u.aktif) return false;
+      if (durumFiltre === 'pasif' && u.aktif) return false;
+      if (durumFiltre === 'kub_hazir' && !u.kub_hazir) return false;
+      if (!q) return true;
+      const metin = `${u.urun_adi || ''} ${u.etken_madde || ''} ${u.kullanim_sekli || ''} ${u.atc_kodu_4 || ''}`.toLocaleLowerCase('tr-TR');
+      return metin.includes(q);
+    });
+  }, [urunler, arama, durumFiltre]);
+
+  if (incelenenUrun) {
+    const kubYukleniyor = Boolean(kubYuklenenIdler[incelenenUrun.id]);
+    const ozellikListesi = Array.isArray(incelenenUrun.ozellikler) ? incelenenUrun.ozellikler : [];
+    const endikasyonListesi = Array.isArray(incelenenUrun.endikasyonlar) ? incelenenUrun.endikasyonlar : [];
+    const kubKisitListesi = cikarKubKisitListesi(incelenenUrun.populasyon_uyarilari);
+    const kubHazir = Boolean(incelenenUrun.kub_hazir || (ozellikListesi.length > 0 && endikasyonListesi.length > 0));
+
     return (
       <div className="admin-product-page">
         <div className="admin-product-page__header">
           <div className="admin-product-page__title-wrap">
-            <Button
-              variant="ghost"
-              size="small"
-              onClick={() => { setModalOpen(false); resetForm(); }}
-            >
+            <Button variant="ghost" size="small" onClick={() => setIncelenenUrun(null)}>
               <ArrowLeft size={14} aria-hidden="true" />
               <span>Ürünlere Dön</span>
             </Button>
             <h2 className="admin-product-page__title">
-              {editUrun ? 'Ürün Düzenle' : 'Yeni Ürün / Form Ekle'}
+              {incelenenUrun.urun_adi} — {incelenenUrun.kullanim_sekli || 'Form Belirtilmedi'}
             </h2>
+            <Badge aktif={incelenenUrun.aktif} />
           </div>
+
           <div className="admin-form__actions">
-            <Button variant="ghost" size="small" onClick={() => { setModalOpen(false); resetForm(); }}>
-              İptal
-            </Button>
-            <Button variant="primary" size="small" onClick={handleKaydet} disabled={saving || kubYukleniyor}>
-              {saving ? 'Kaydediliyor...' : 'Kaydet'}
-            </Button>
-          </div>
-        </div>
-
-        <div className="admin-product-grid">
-          <section className="admin-product-section">
-            <h3 className="admin-product-section__title">Temel Ürün Bilgileri</h3>
-
-            {isAdmin && (
-              <div className="admin-form__group">
-                <label className="admin-form__label">Firma *</label>
-                <SearchableSelect
-                  value={seciliFirmaId}
-                  onChange={setSeciliFirmaId}
-                  options={firmaOptions}
-                  placeholder="Seçiniz..."
-                  searchPlaceholder="Firma ara..."
-                  preserveLegacyValue={false}
-                />
-              </div>
-            )}
-
-            <div className="admin-form__group">
-              <label className="admin-form__label">Ürün Adı *</label>
-              <input
-                className="admin-form__input"
-                value={urunAdi}
-                onChange={e => setUrunAdi(e.target.value)}
-                onBlur={() => kubBilgisiGetir()}
-                placeholder="Örn: Zitromax"
-              />
-            </div>
-
-            <div className="admin-form__group">
-              <label className="admin-form__label">Etken Madde</label>
-              <input
-                className="admin-form__input"
-                value={etkenMadde}
-                onChange={e => setEtkenMadde(e.target.value)}
-                onBlur={() => kubBilgisiGetir()}
-                placeholder="Örn: azitromisin veya amoksisilin-klavulanik asit"
-              />
-              <div className="admin-form__hint">
-                Tek etken maddeyi düz yazın; kombine ürünlerde etken maddeleri tire (-) ile ayırın.
-              </div>
-            </div>
-
-            <div className="admin-form__group">
-              <label className="admin-form__label">Farmasötik Form *</label>
-              <SearchableSelect
-                value={kullanim}
-                onChange={handleFormDegis}
-                options={formOptions}
-                placeholder="Seçiniz..."
-                searchPlaceholder="Form ara..."
-                preserveLegacyValue={true}
-              />
-            </div>
-
-            <div className="admin-form__group admin-form__group--last">
-              <label className="admin-form__label">ATC Kodu (4. Seviye) *</label>
-              <div className="admin-form__row admin-form__row--center">
-                <div className="admin-form__flex">
-                  <SearchableSelect
-                    value={atcKodu}
-                    onChange={setAtcKodu}
-                    options={atcOptions}
-                    placeholder="AI Öner ile bulun veya seçin..."
-                    searchPlaceholder="4. seviye ATC kodu veya alt grup ara..."
-                    preserveLegacyValue={false}
-                  />
-                </div>
-                <Button variant="ghost" size="small" onClick={handleAtcOner} disabled={atcYukleniyor}>
-                  {atcYukleniyor ? (
-                    <Loader2 size={14} className="ui-spin" aria-hidden="true" />
-                  ) : (
-                    <>
-                      <Sparkles size={14} aria-hidden="true" />
-                      <span>AI Öner</span>
-                    </>
-                  )}
-                </Button>
-              </div>
-              {!atcKodu && eskiAtc2 && (
-                <div className="admin-form__hint">
-                  Mevcut 2. seviye kod: {eskiAtc2} — 4. seviye ATC kodunu tanımlamak için &quot;AI Öner&quot; butonuna tıklayın.
-                </div>
-              )}
-              {atcOneri && <div className="admin-atc-oneri">{atcOneri}</div>}
-            </div>
-          </section>
-
-          <section className="admin-product-section">
-            <div className="admin-product-section__header">
-              <h3 className="admin-product-section__title">KÜB Özellikleri</h3>
-              <Button variant="ghost" size="small" onClick={() => kubBilgisiGetir({ yenidenAra: true })} disabled={kubYukleniyor}>
+            {(!kubHazir || isAdmin) && (
+              <Button
+                variant={kubHazir ? 'ghost' : 'primary'}
+                size="small"
+                onClick={() => handleKubYukle(incelenenUrun, { yenidenOku: kubHazir && isAdmin })}
+                disabled={kubYukleniyor}
+              >
                 {kubYukleniyor ? (
                   <Loader2 size={14} className="ui-spin" aria-hidden="true" />
                 ) : (
                   <Sparkles size={14} aria-hidden="true" />
                 )}
-                <span>{kubYukleniyor ? 'KÜB okunuyor...' : "KÜB'den Getir"}</span>
+                <span>
+                  {kubYukleniyor
+                    ? "TİTCK'ten Yükleniyor..."
+                    : kubHazir
+                      ? "TİTCK'ten Yenile"
+                      : "TİTCK'ten KÜB Yükle"}
+                </span>
               </Button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => handleAktifDegistir(incelenenUrun)}
+              className={`admin-toggle-btn ${incelenenUrun.aktif ? 'admin-toggle-btn--deactivate' : 'admin-toggle-btn--activate'}`}
+            >
+              {incelenenUrun.aktif ? 'Tanıtıma Kapat (Pasif Yap)' : 'Tanıtıma Aç (Aktif Yap)'}
+            </button>
+          </div>
+        </div>
+
+        <div className="admin-product-grid admin-product-grid--stretch">
+          <section className="admin-product-section">
+            <h3 className="admin-product-section__title">TİTCK Katalog Kimliği (Salt Okunur)</h3>
+            <div className="admin-readonly-list">
+              <div className="admin-readonly-item">
+                <span className="admin-readonly-item__label">Ürün Adı</span>
+                <span className="admin-readonly-item__value">{incelenenUrun.urun_adi}</span>
+              </div>
+              <div className="admin-readonly-item">
+                <span className="admin-readonly-item__label">Etken Madde</span>
+                <span className="admin-readonly-item__value">{incelenenUrun.etken_madde || 'KÜB yüklendiğinde tamamlanır'}</span>
+              </div>
+              <div className="admin-readonly-item">
+                <span className="admin-readonly-item__label">Farmasötik Form</span>
+                <span className="admin-readonly-item__value">{incelenenUrun.kullanim_sekli || '—'}</span>
+              </div>
+              <div className="admin-readonly-item">
+                <span className="admin-readonly-item__label">Tedavi Alanı (ATC)</span>
+                <span className="admin-readonly-item__value">{incelenenUrun.atc_kodu_4 || incelenenUrun.atc_kodu || '—'}</span>
+              </div>
             </div>
 
-            <textarea
-              className="admin-form__textarea admin-product-textarea"
-              value={ozellikler}
-              onChange={e => setOzellikler(e.target.value)}
-              readOnly={kubYukleniyor}
-              placeholder="Her satıra bir özellik. Ürün adı, etken madde ve farmasötik form girilince KÜB'den otomatik gelir."
-              rows={kubAdresi ? 12 : 8}
-            />
-
-            {kubAdresi && kubEsdegerAd && (
-              <div className="admin-kub-notice admin-kub-notice--info">
-                Bu markaya ait KÜB bulunamadı; aynı etken madde ve formdaki eşdeğer TİTCK KÜB&apos;ü getirildi ({kubEsdegerAd}).
-              </div>
-            )}
-            {kubAdresi && (
+            {incelenenUrun.kub_adresi && (
               <div className="admin-kub-notice">
-                <span>Özellikler TİTCK KÜB belgesinden alındı. Kaydetmeden önce kontrol edin.</span>
-                <a href={kubAdresi} target="_blank" rel="noopener noreferrer" className="admin-kub-link">
-                  <span>KÜB&apos;ü aç</span>
+                <span>Resmi TİTCK KÜB kaynağı doğrulandı (salt okunur).</span>
+                <a href={incelenenUrun.kub_adresi} target="_blank" rel="noopener noreferrer" className="admin-kub-link">
+                  <span>TİTCK KÜB PDF</span>
                   <ExternalLink size={12} aria-hidden="true" />
                 </a>
               </div>
             )}
-            {kubMesaji && <div className="admin-kub-notice admin-kub-notice--warn">{kubMesaji}</div>}
+
+            {kubKisitListesi.length > 0 && (
+              <div className="kart3-kub-strip" role="note" aria-label="KÜB Kısıtları">
+                <div className="kart3-kub-strip__header">
+                  <AlertTriangle size={13} className="kart3-kub-strip__icon" aria-hidden="true" />
+                  <span>KÜB Popülasyon Kısıtları</span>
+                </div>
+                <ul className="kart3-kub-strip__list">
+                  {kubKisitListesi.map(item => (
+                    <li key={item.key}>
+                      <strong>{item.label}:</strong> {item.mesaj}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+
+          <section className="admin-product-section">
+            <h3 className="admin-product-section__title">
+              KÜB Farmakolojik Özellikleri ({ozellikListesi.length})
+            </h3>
+            {detayYukleniyor ? (
+              <div className="admin-panel__loading">Detaylar okunuyor...</div>
+            ) : ozellikListesi.length > 0 ? (
+              <ul className="admin-readonly-bullets">
+                {ozellikListesi.map((oz, idx) => (
+                  <li key={idx}>{oz}</li>
+                ))}
+              </ul>
+            ) : (
+              <div className="admin-kub-empty">
+                <p>Bu ürünün KÜB özellikleri henüz veritabanına yüklenmemiş.</p>
+                <p className="admin-kub-empty__sub">
+                  Üstteki <strong>&quot;TİTCK&apos;ten KÜB Yükle&quot;</strong> butonuna tıklayarak şimdi yükleyebilirsiniz; yüklemezseniz temsilci ürünü ilk seçtiğinde otomatik yüklenir.
+                </p>
+              </div>
+            )}
           </section>
         </div>
 
         <section className="admin-product-section admin-product-section--full">
-          <div className="admin-product-section__header">
-            <h3 className="admin-product-section__title">
-              Onaylı Endikasyonlar ve Pozolojileri ({endikasyonlar.filter(s => s.endikasyon.trim()).length})
-            </h3>
-            <Button variant="ghost" size="small" onClick={handleEndikasyonEkle}>
-              + Endikasyon Ekle
-            </Button>
-          </div>
-
-          <div className="admin-endikasyon-list">
-            {endikasyonlar.map((satir, i) => (
-              <div key={i} className="admin-endikasyon-row">
-                <span className="admin-endikasyon-row__idx">{i + 1}</span>
-                <input
-                  className="admin-form__input"
-                  value={satir.endikasyon}
-                  onChange={e => handleEndikasyonDegis(i, 'endikasyon', e.target.value)}
-                  placeholder="Endikasyon (örn: Akut bronşit)"
-                  aria-label={`${i + 1}. endikasyon`}
-                />
-                <input
-                  className="admin-form__input"
-                  value={satir.pozoloji}
-                  onChange={e => handleEndikasyonDegis(i, 'pozoloji', e.target.value)}
-                  placeholder="Pozoloji (örn: Günde iki kez)"
-                  aria-label={`${i + 1}. endikasyonun pozolojisi`}
-                />
-                <Button
-                  variant="ghost"
-                  size="small"
-                  onClick={() => handleEndikasyonSil(i)}
-                  aria-label={`${i + 1}. endikasyonu sil`}
-                >
-                  <Trash2 size={14} aria-hidden="true" />
-                </Button>
-              </div>
-            ))}
-          </div>
-
-          <div className="admin-form__hint">
-            KÜB&apos;den gelen endikasyonlardan tanıtımını yapmadıklarınızı silebilirsiniz. Yeni satırda pozoloji bir öncekinden kopyalanır, farklıysa değiştirebilirsiniz.
-          </div>
+          <h3 className="admin-product-section__title">
+            Onaylı Endikasyonlar ve Pozolojiler ({endikasyonListesi.length})
+          </h3>
+          {detayYukleniyor ? (
+            <div className="admin-panel__loading">Yükleniyor...</div>
+          ) : endikasyonListesi.length > 0 ? (
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th className="th--nowrap">#</th>
+                    <th>Onaylı Endikasyon</th>
+                    <th>KÜB Pozolojisi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {endikasyonListesi.map((satir, idx) => (
+                    <tr key={idx}>
+                      <td className="td--muted td--nowrap">{idx + 1}</td>
+                      <td className="td--bold">{satir.endikasyon}</td>
+                      <td>{satir.pozoloji}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="admin-kub-empty">
+              Onaylı endikasyon ve pozoloji bilgileri KÜB yüklendiğinde bu alanda salt okunur olarak listelenir.
+            </div>
+          )}
         </section>
-
-        {msg && <div className="admin-form__error">{msg}</div>}
-
-        <div className="admin-product-page__footer">
-          <Button variant="ghost" size="small" onClick={() => { setModalOpen(false); resetForm(); }}>İptal</Button>
-          <Button variant="primary" size="small" onClick={handleKaydet} disabled={saving || kubYukleniyor}>
-            {saving ? 'Kaydediliyor...' : 'Kaydet'}
-          </Button>
-        </div>
       </div>
     );
   }
 
   return (
     <div>
-      <div className="admin-panel__toolbar">
-        <span className="admin-panel__count">
-          {grupluUrunler.length} ürün ({urunler.length} form) kayıtlı
-        </span>
-        <Button variant="primary" size="small" onClick={() => { resetForm(); setModalOpen(true); }}>
-          + Ürün Ekle
-        </Button>
+      {isAdmin && (
+        <div className="admin-firma-picker">
+          <SearchableSelect
+            label="Firma Kataloğu Seçiniz"
+            sheetTitle="Firma Seçiniz"
+            value={seciliFirmaId}
+            onChange={handleFirmaDegis}
+            options={firmaOptions}
+            placeholder="Firma seçiniz..."
+            searchPlaceholder="Firma adı veya kodu ara..."
+            clearable={false}
+            preserveLegacyValue={false}
+          />
+        </div>
+      )}
+
+      <div className="admin-panel__toolbar admin-panel__toolbar--wrap">
+        <div className="admin-filter-group">
+          <button
+            type="button"
+            onClick={() => setDurumFiltre('tumu')}
+            className={`admin-filter-pill${durumFiltre === 'tumu' ? ' admin-filter-pill--active' : ''}`}
+          >
+            Tümü ({sayaclar.toplam})
+          </button>
+          <button
+            type="button"
+            onClick={() => setDurumFiltre('aktif')}
+            className={`admin-filter-pill${durumFiltre === 'aktif' ? ' admin-filter-pill--active' : ''}`}
+          >
+            Tanıtımda / Aktif ({sayaclar.aktif})
+          </button>
+          <button
+            type="button"
+            onClick={() => setDurumFiltre('pasif')}
+            className={`admin-filter-pill${durumFiltre === 'pasif' ? ' admin-filter-pill--active' : ''}`}
+          >
+            Pasif ({sayaclar.pasif})
+          </button>
+          <button
+            type="button"
+            onClick={() => setDurumFiltre('kub_hazir')}
+            className={`admin-filter-pill${durumFiltre === 'kub_hazir' ? ' admin-filter-pill--active' : ''}`}
+          >
+            KÜB Yüklü ({sayaclar.kubHazir})
+          </button>
+        </div>
       </div>
 
-      {msg && <div className="admin-panel__msg">{msg}</div>}
+      <div className="admin-search-bar">
+        <Search size={15} className="admin-search-bar__icon" aria-hidden="true" />
+        <input
+          type="search"
+          className="admin-search-bar__input"
+          value={arama}
+          onChange={e => setArama(e.target.value)}
+          placeholder="Ürün adı, etken madde, form veya ATC kodu ara..."
+        />
+        {arama && (
+          <span className="admin-search-bar__count">{filtrelenmisUrunler.length} sonuç</span>
+        )}
+      </div>
 
       {loading ? (
         <div className="admin-panel__loading">Yükleniyor...</div>
@@ -610,43 +471,80 @@ export default function Urunler() {
             <thead>
               <tr>
                 <th>Ürün Adı</th>
-                <th className="th--nowrap">ATC Kodu</th>
                 <th>Farmasötik Form</th>
+                <th className="th--nowrap">ATC</th>
+                <th className="th--nowrap">TİTCK KÜB</th>
+                <th className="th--nowrap">Durum</th>
                 <th className="th--right th--nowrap">İşlem</th>
               </tr>
             </thead>
             <tbody>
-              {grupluUrunler.map(g => (
-                <tr key={g.anahtar}>
-                  <td className="td--bold td--nowrap">{g.urun_adi}</td>
-                  <td className="td--nowrap">
-                    <span className="admin-badge admin-badge--atc">
-                      {g.atc_kodu_4}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="admin-form-chips">
-                      {g.formlar.map(f => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          className="admin-form-chip"
-                          onClick={() => handleDuzenle(f)}
-                          title="Bu formu düzenle"
+              {filtrelenmisUrunler.map(u => {
+                const yukleniyor = Boolean(kubYuklenenIdler[u.id]);
+                return (
+                  <tr key={u.id}>
+                    <td>
+                      <div className="td--bold">{u.urun_adi}</div>
+                      {u.etken_madde && (
+                        <div className="admin-subtext">{u.etken_madde}</div>
+                      )}
+                    </td>
+                    <td>{u.kullanim_sekli || '—'}</td>
+                    <td className="td--nowrap">
+                      <span className="admin-badge admin-badge--atc">
+                        {u.atc_kodu_4 || u.atc_kodu || '—'}
+                      </span>
+                    </td>
+                    <td className="td--nowrap">
+                      {u.kub_hazir ? (
+                        <span className="admin-kub-ready">
+                          <CheckCircle2 size={13} aria-hidden="true" />
+                          <span>KÜB Yüklü</span>
+                        </span>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="small"
+                          onClick={() => handleKubYukle(u)}
+                          disabled={yukleniyor}
                         >
-                          {f.kullanim_sekli || 'Tanımlanmadı'}
+                          {yukleniyor ? (
+                            <Loader2 size={13} className="ui-spin" aria-hidden="true" />
+                          ) : (
+                            <Sparkles size={13} aria-hidden="true" />
+                          )}
+                          <span>{yukleniyor ? 'Yükleniyor...' : "TİTCK'ten Yükle"}</span>
+                        </Button>
+                      )}
+                    </td>
+                    <td className="td--nowrap">
+                      <Badge aktif={u.aktif} />
+                    </td>
+                    <td className="td--right td--nowrap">
+                      <div className="admin-row-actions">
+                        <Button variant="ghost" size="small" onClick={() => handleIncele(u)}>
+                          <Eye size={13} aria-hidden="true" />
+                          <span>İncele</span>
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleAktifDegistir(u, e)}
+                          className={`admin-toggle-btn ${u.aktif ? 'admin-toggle-btn--deactivate' : 'admin-toggle-btn--activate'}`}
+                        >
+                          {u.aktif ? 'Pasif Yap' : 'Aktif Yap'}
                         </button>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="td--right td--nowrap">
-                    <div className="admin-row-actions">
-                      <Button variant="ghost" size="small" onClick={() => handleYeniFormEkle(g)}>+ Form Ekle</Button>
-                      <Button variant="ghost" size="small" onClick={() => handleDuzenle(g.formlar[0])}>Düzenle</Button>
-                    </div>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {filtrelenmisUrunler.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="admin-empty-cell">
+                    Bu filtreye uygun ürün bulunamadı.
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
-import { getUrunEndikasyonlari } from '@/lib/urunEndikasyon'
+import { urunKubDoldur } from '@/lib/urunKubDoldur'
+
+export const maxDuration = 120
 
 export async function GET(request) {
   try {
@@ -10,29 +11,44 @@ export async function GET(request) {
 
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')
+    const yalnizOku = searchParams.get('hydrate') === '0'
 
     if (!id) {
       return NextResponse.json({ error: 'Eksik parametre: id' }, { status: 400 })
     }
 
-    const [{ data, error }, endikasyonlar] = await Promise.all([
-      supabase
-        .from('urunler')
-        .select('id, firma_id, atc_kodu, atc_kodu_4, urun_adi, etken_madde, kullanim_sekli, ozellikler, kub_adresi, populasyon_uyarilari, kullanim_sekli_editable, pozoloji_editable, ozellikler_editable, avantaj_editable, fayda_editable')
-        .eq('id', id)
-        .eq('aktif', true)
-        .single(),
-      getUrunEndikasyonlari(id),
-    ])
+    // Önce yetkiyi hızlıca doğrula (yetkisiz ürün için KÜB okuması tetiklenmesin)
+    const onKontrol = await urunKubDoldur(id, { yalnizOku: true })
+    if (!onKontrol?.urun) {
+      return NextResponse.json({ error: 'Ürün bulunamadı' }, { status: 404 })
+    }
 
-    if (error) throw error
-
-    if (auth.user.rol !== 'admin' && data.firma_id !== auth.user.firma_id) {
+    if (auth.user.rol !== 'admin' && onKontrol.urun.firma_id !== auth.user.firma_id) {
       return NextResponse.json({ success: false, error: 'Bu ürüne erişim yetkiniz yok' }, { status: 403 })
     }
 
-    return NextResponse.json({ success: true, urun: { ...data, endikasyonlar } })
+    if (auth.user.rol === 'kullanici' && !onKontrol.urun.aktif) {
+      return NextResponse.json({ success: false, error: 'Bu ürün tanıtıma kapalıdır' }, { status: 403 })
+    }
 
+    if (yalnizOku || onKontrol.urun.kub_hazir) {
+      return NextResponse.json({
+        success: true,
+        urun: onKontrol.urun,
+        kub_bulundu: onKontrol.bulundu,
+        kub_kaynagi: onKontrol.kaynak,
+      })
+    }
+
+    const sonuc = await urunKubDoldur(id, { yenidenOku: false })
+    return NextResponse.json({
+      success: true,
+      urun: sonuc.urun,
+      kub_bulundu: sonuc.bulundu,
+      kub_kaynagi: sonuc.kaynak,
+      esdeger_kullanildi: sonuc.esdeger_kullanildi,
+      esdeger_urun_adi: sonuc.esdeger_urun_adi,
+    })
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })
   }

@@ -76,7 +76,7 @@ export async function POST(request) {
     const { atc_kodu_4, urun_id, endikasyon, haric_tut, hasta_profili } = await request.json()
     const temizAtc4 = String(atc_kodu_4 || '').trim().toUpperCase()
 
-    if (!/^[A-Z]\d{2}[A-Z]{2}$/.test(temizAtc4)) {
+    if (!/^[A-Z]\d{2}[A-Z]{1,2}$/.test(temizAtc4)) {
       return NextResponse.json({ error: 'Geçerli bir 4. seviye ATC kodu gerekli' }, { status: 400 })
     }
 

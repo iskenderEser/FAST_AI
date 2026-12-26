@@ -5,7 +5,6 @@ import { Sparkles, Loader2, AlertTriangle } from 'lucide-react';
 import { useFastCPR } from '../../context/FastCPRContext';
 import { Accordion } from '../ui/Accordion';
 import { Button } from '../ui/Button';
-import { TextInput } from '../ui/TextInput';
 import { ReadonlyField } from '../ui/ReadonlyField';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { Pill } from '../ui/Pill';
@@ -157,6 +156,7 @@ function PatientProfileSection({
 
 function ClaimSection({
   selectedUrun,
+  kubLoading,
   selectedEndikasyon,
   onEndikasyonChange,
   dbSikayetItems,
@@ -203,12 +203,24 @@ function ClaimSection({
 
   if (!selectedUrun) return null;
 
+  if (kubLoading) {
+    return (
+      <>
+        <div className="ui-divider" />
+        <div className="ui-preview ui-preview--info kart3-kub-loading">
+          <Loader2 size={15} className="ui-spin" aria-hidden="true" />
+          <span>Ürün KÜB bilgileri TİTCK&apos;ten ilk kez yükleniyor, lütfen bekleyiniz...</span>
+        </div>
+      </>
+    );
+  }
+
   if (!hasAtc4) {
     return (
       <>
         <div className="ui-divider" />
         <div className="ui-preview ui-preview--warm">
-          Bu ürün için henüz 4. seviye ATC kodu tanımlanmamış. Lütfen Yönetici Paneli &gt; Ürünler ekranından 4. seviye ATC kodunu kaydedin.
+          Bu ürün için TİTCK kataloğunda ATC tedavi grubu tanımlı değildir.
         </div>
       </>
     );
@@ -219,7 +231,7 @@ function ClaimSection({
       <>
         <div className="ui-divider" />
         <div className="ui-preview ui-preview--warm">
-          Bu ürün için henüz onaylı endikasyon ve pozoloji tanımlanmamış. Lütfen Yönetici Paneli &gt; Ürünler ekranından ekleyiniz.
+          Bu ürünün TİTCK KÜB belgesinde onaylı endikasyon ve pozoloji bilgisine ulaşılamadı.
         </div>
       </>
     );
@@ -304,61 +316,64 @@ function ClaimSection({
 
 function CompetitorSection({
   selectedUrun,
-  farmasotikFormlar,
+  rakipKatalog,
+  selectedRakipId,
   selectedRakip,
   selectedRakipEtken,
   selectedRakipForm,
-  onRakipChange,
-  onEtkenChange,
-  onFormChange
+  onRakipKatalogSelect,
 }) {
-  const formOptions = useMemo(
-    () =>
-      farmasotikFormlar.map((f) => ({
-        value: f.ad_tr,
-        label: f.ad_tr,
-        group: f.grup,
-        searchText: `${f.ad_tr} ${f.ad_en || ''} ${f.kod || ''}`,
-      })),
-    [farmasotikFormlar]
-  );
+  const rakipOptions = useMemo(() => {
+    if (!selectedUrun || !Array.isArray(rakipKatalog)) return [];
+    const seciliMarka = normUrunAnahtari(selectedUrun);
+    const seciliAtc4 = String(selectedUrun.atc_kodu_4 || '').trim().toUpperCase();
+    const seciliAtc2 = seciliAtc4.slice(0, 3);
+
+    const ayniAtc4 = [];
+    const ayniAtc2 = [];
+    const digerleri = [];
+
+    for (const k of rakipKatalog) {
+      if (normUrunAnahtari(k) === seciliMarka) continue;
+      const kAtc4 = String(k.atc_kodu_4 || '').trim().toUpperCase();
+      const etkenEk = k.etken_madde ? ` · ${k.etken_madde}` : '';
+      const kisaEtiket = `${k.urun_adi} — ${k.kullanim_sekli}`;
+      const opt = {
+        value: String(k.id),
+        label: `${kisaEtiket}${etkenEk}`,
+        displayLabel: kisaEtiket,
+        searchText: `${k.urun_adi} ${k.etken_madde || ''} ${k.kullanim_sekli || ''} ${kAtc4}`,
+      };
+
+      if (seciliAtc4 && kAtc4 === seciliAtc4) {
+        ayniAtc4.push({ ...opt, group: `Aynı Alt Grup (${seciliAtc4})` });
+      } else if (seciliAtc2 && kAtc4.startsWith(seciliAtc2)) {
+        ayniAtc2.push({ ...opt, group: `Aynı Tedavi Grubu (${seciliAtc2})` });
+      } else {
+        digerleri.push({ ...opt, group: 'Diğer TİTCK Ürünleri' });
+      }
+    }
+
+    return [...ayniAtc4, ...ayniAtc2, ...digerleri];
+  }, [selectedUrun, rakipKatalog]);
 
   if (!selectedUrun) return null;
 
   return (
     <>
       <div className="ui-divider" />
-      <div className="kart3-rakip-header">
-        <label className="ui-field__label">Rakip Ürün Bilgileri</label>
-      </div>
-      <div className="kart3-grid3">
-        <TextInput
-          label="Ürün Adı"
-          labelVariant="subtle"
-          value={selectedRakip}
-          onChange={(e) => onRakipChange(e.target.value)}
-          placeholder="Örn: Augmentin"
-        />
-        <TextInput
-          label="Etken Madde"
-          labelVariant="subtle"
-          value={selectedRakipEtken}
-          onChange={(e) => onEtkenChange(e.target.value)}
-          placeholder="Örn: amoksisilin-klavulanik asit"
-        />
-        <SearchableSelect
-          label="Farmasötik Form"
-          labelVariant="subtle"
-          value={selectedRakipForm || ''}
-          onChange={onFormChange}
-          options={formOptions}
-          placeholder="Seçiniz..."
-          searchPlaceholder="Form ara..."
-        />
-      </div>
-      <p className="kart3-rakip-hint">
-        Kombine etken maddeleri aralarında tire &quot;-&quot; işareti ile yazın. Örnek &quot;<code className="kart3-rakip-hint__code">amoksisilin-klavulanik asit</code>&quot; gibi.
-      </p>
+      <SearchableSelect
+        label="Rakip Ürün Bilgileri (TİTCK Kataloğu)"
+        sheetTitle="Rakip Ürün Seçiniz"
+        value={selectedRakipId}
+        onChange={onRakipKatalogSelect}
+        options={rakipOptions}
+        maxMenuHeight={360}
+        maxRenderedOptions={120}
+        placeholder="Rakip ürün veya etken madde seçiniz (opsiyonel)..."
+        searchPlaceholder="Rakip ürün adı, etken madde veya form ara..."
+        preserveLegacyValue={false}
+      />
       {(selectedRakip || selectedRakipEtken || selectedRakipForm) && (
         <div className="ui-preview ui-preview--warm">
           Rakip: <strong>{selectedRakip || 'Belirtilmedi'}</strong>
@@ -377,8 +392,9 @@ function CompetitorSection({
 export default function Kart3TedaviUrun() {
   const {
     urunler,
-    farmasotikFormlar,
+    rakipKatalog,
     selectedUrun,
+    kubLoading,
     handleUrunSelect,
     usageType,
     posology,
@@ -393,10 +409,11 @@ export default function Kart3TedaviUrun() {
     handleYeniSikayetUret,
     selectedClaim,
     handleClaimChange,
+    selectedRakipId,
+    handleRakipKatalogSelect,
     selectedRakip,
-    handleRakipChange,
-    selectedRakipEtken, setSelectedRakipEtken,
-    selectedRakipForm, setSelectedRakipForm,
+    selectedRakipEtken,
+    selectedRakipForm,
   } = useFastCPR();
 
   const urunGruplari = useMemo(() => {
@@ -491,6 +508,7 @@ export default function Kart3TedaviUrun() {
           <>
             <ClaimSection
               selectedUrun={selectedUrun}
+              kubLoading={kubLoading}
               selectedEndikasyon={selectedEndikasyon}
               onEndikasyonChange={handleEndikasyonChange}
               dbSikayetItems={dbSikayetItems}
@@ -501,16 +519,17 @@ export default function Kart3TedaviUrun() {
               onClaimChange={handleClaimChange}
             />
 
-            <CompetitorSection
-              selectedUrun={selectedUrun}
-              farmasotikFormlar={farmasotikFormlar}
-              selectedRakip={selectedRakip}
-              selectedRakipEtken={selectedRakipEtken}
-              selectedRakipForm={selectedRakipForm}
-              onRakipChange={handleRakipChange}
-              onEtkenChange={setSelectedRakipEtken}
-              onFormChange={setSelectedRakipForm}
-            />
+            {!kubLoading && (
+              <CompetitorSection
+                selectedUrun={selectedUrun}
+                rakipKatalog={rakipKatalog}
+                selectedRakipId={selectedRakipId}
+                selectedRakip={selectedRakip}
+                selectedRakipEtken={selectedRakipEtken}
+                selectedRakipForm={selectedRakipForm}
+                onRakipKatalogSelect={handleRakipKatalogSelect}
+              />
+            )}
           </>
         )}
       </div>

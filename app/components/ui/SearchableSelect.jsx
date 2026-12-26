@@ -27,6 +27,7 @@ export function SearchableSelect({
   preserveLegacyValue = true,
   disabled = false,
   maxMenuHeight = 360,
+  maxRenderedOptions = 0,
   className = '',
   triggerClassName = '',
 }) {
@@ -277,36 +278,36 @@ export function SearchableSelect({
     };
   }, [open, isMobileSheet, updateMenuPosition, closeMenu]);
 
-  useEffect(() => {
-    if (!open) return;
-    const firstEnabled = filtered.findIndex((o) => !o.disabled);
-    setActiveIndex((prev) => {
-      if (prev >= 0 && prev < filtered.length && !filtered[prev]?.disabled) {
-        return prev;
-      }
-      return firstEnabled;
-    });
-  }, [open, filtered]);
+  const effectiveActiveIndex = useMemo(() => {
+    if (!open || filtered.length === 0) return -1;
+    if (activeIndex >= 0 && activeIndex < filtered.length && !filtered[activeIndex]?.disabled) {
+      return activeIndex;
+    }
+    return filtered.findIndex((o) => !o.disabled);
+  }, [open, filtered, activeIndex]);
 
   useEffect(() => {
-    if (open && activeIndex >= 0 && optionRefs.current[activeIndex]) {
-      optionRefs.current[activeIndex].scrollIntoView({ block: 'nearest' });
+    if (open && effectiveActiveIndex >= 0 && optionRefs.current[effectiveActiveIndex]) {
+      optionRefs.current[effectiveActiveIndex].scrollIntoView({ block: 'nearest' });
     }
-  }, [open, activeIndex]);
+  }, [open, effectiveActiveIndex]);
+
+  const visibleCountLimit = maxRenderedOptions > 0 ? maxRenderedOptions : filtered.length;
 
   const moveHighlight = useCallback(
     (step) => {
-      if (filtered.length === 0) return;
-      let idx = activeIndex;
-      for (let i = 0; i < filtered.length; i++) {
-        idx = (idx + step + filtered.length) % filtered.length;
+      const limit = Math.min(filtered.length, visibleCountLimit);
+      if (limit === 0) return;
+      let idx = effectiveActiveIndex >= 0 && effectiveActiveIndex < limit ? effectiveActiveIndex : 0;
+      for (let i = 0; i < limit; i++) {
+        idx = (idx + step + limit) % limit;
         if (!filtered[idx].disabled) {
           setActiveIndex(idx);
           return;
         }
       }
     },
-    [filtered, activeIndex]
+    [filtered, visibleCountLimit, effectiveActiveIndex]
   );
 
   const handleKeyDown = useCallback(
@@ -337,14 +338,14 @@ export function SearchableSelect({
         moveHighlight(-1);
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        if (activeIndex >= 0 && filtered[activeIndex]) {
-          handleSelect(filtered[activeIndex]);
+        if (effectiveActiveIndex >= 0 && filtered[effectiveActiveIndex]) {
+          handleSelect(filtered[effectiveActiveIndex]);
         }
       } else if (e.key === 'Tab') {
         closeMenu(false);
       }
     },
-    [disabled, open, searchable, openMenu, closeMenu, moveHighlight, activeIndex, filtered, handleSelect]
+    [disabled, open, searchable, openMenu, closeMenu, moveHighlight, effectiveActiveIndex, filtered, handleSelect]
   );
 
   const selectedLabel = selectedOption
@@ -376,60 +377,80 @@ export function SearchableSelect({
 
   let flatIndex = -1;
 
-  const renderOptionsList = () =>
-    filtered.length === 0 ? (
-      <div className="ui-combo__empty">{emptyText}</div>
-    ) : (
-      groups.map((grp, gIdx) => (
-        <div key={grp.group || `g-${gIdx}`} className="ui-combo__group">
-          {grp.group && (
-            <div className="ui-combo__group-label" role="presentation">
-              {grp.group}
-            </div>
-          )}
-          {grp.options.map((opt) => {
-            flatIndex += 1;
-            const currentIdx = flatIndex;
-            const isSelected = opt.value === currentVal;
-            const isActive = currentIdx === activeIndex;
-            const optionClass = [
-              'ui-combo__option',
-              isSelected ? 'ui-combo__option--selected' : '',
-              isActive ? 'ui-combo__option--active' : '',
-              opt.disabled ? 'ui-combo__option--disabled' : '',
-            ]
-              .filter(Boolean)
-              .join(' ');
+  const renderOptionsList = () => {
+    if (filtered.length === 0) {
+      return <div className="ui-combo__empty">{emptyText}</div>;
+    }
 
-            return (
-              <div
-                key={`${opt.value}-${currentIdx}`}
-                id={`${listboxId}-opt-${currentIdx}`}
-                ref={(node) => {
-                  optionRefs.current[currentIdx] = node;
-                }}
-                role="option"
-                aria-selected={isSelected}
-                aria-disabled={opt.disabled}
-                className={optionClass}
-                onMouseEnter={() => !opt.disabled && setActiveIndex(currentIdx)}
-                onMouseDown={(e) => {
-                  if (!isMobileSheet) e.preventDefault();
-                }}
-                onClick={() => handleSelect(opt)}
-              >
-                <span className="ui-combo__option-label">{opt.label}</span>
-                {isSelected && (
-                  <span className="ui-combo__check" aria-hidden="true">
-                    ✓
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ))
+    let remaining = visibleCountLimit;
+    const truncatedCount = Math.max(0, filtered.length - visibleCountLimit);
+
+    return (
+      <>
+        {groups.map((grp, gIdx) => {
+          if (remaining <= 0) return null;
+          const visibleGroupOptions = grp.options.slice(0, remaining);
+          remaining -= visibleGroupOptions.length;
+          if (visibleGroupOptions.length === 0) return null;
+
+          return (
+            <div key={grp.group || `g-${gIdx}`} className="ui-combo__group">
+              {grp.group && (
+                <div className="ui-combo__group-label" role="presentation">
+                  {grp.group}
+                </div>
+              )}
+              {visibleGroupOptions.map((opt) => {
+                flatIndex += 1;
+                const currentIdx = flatIndex;
+                const isSelected = opt.value === currentVal;
+                const isActive = currentIdx === effectiveActiveIndex;
+                const optionClass = [
+                  'ui-combo__option',
+                  isSelected ? 'ui-combo__option--selected' : '',
+                  isActive ? 'ui-combo__option--active' : '',
+                  opt.disabled ? 'ui-combo__option--disabled' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ');
+
+                return (
+                  <div
+                    key={`${opt.value}-${currentIdx}`}
+                    id={`${listboxId}-opt-${currentIdx}`}
+                    ref={(node) => {
+                      optionRefs.current[currentIdx] = node;
+                    }}
+                    role="option"
+                    aria-selected={isSelected}
+                    aria-disabled={opt.disabled}
+                    className={optionClass}
+                    onMouseEnter={() => !opt.disabled && setActiveIndex(currentIdx)}
+                    onMouseDown={(e) => {
+                      if (!isMobileSheet) e.preventDefault();
+                    }}
+                    onClick={() => handleSelect(opt)}
+                  >
+                    <span className="ui-combo__option-label">{opt.label}</span>
+                    {isSelected && (
+                      <span className="ui-combo__check" aria-hidden="true">
+                        ✓
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+        {truncatedCount > 0 && (
+          <div className="ui-combo__more-hint">
+            +{truncatedCount} ürün daha var — daraltmak için ürün adı veya etken madde yazın
+          </div>
+        )}
+      </>
     );
+  };
 
   const popover =
     open && typeof document !== 'undefined'
@@ -576,7 +597,7 @@ export function SearchableSelect({
             aria-autocomplete={searchable ? 'list' : 'none'}
             aria-controls={open ? listboxId : undefined}
             aria-activedescendant={
-              open && activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined
+              open && effectiveActiveIndex >= 0 ? `${listboxId}-opt-${effectiveActiveIndex}` : undefined
             }
             disabled={disabled}
             readOnly={!searchable || isMobileSheet}
