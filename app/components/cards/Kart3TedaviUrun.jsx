@@ -226,6 +226,7 @@ function ClaimSection({
       </div>
 
       <SearchableSelect
+        sheetTitle="Hasta Şikayeti"
         value={selectedClaim}
         onChange={onClaimChange}
         options={claimOptions}

@@ -49,7 +49,10 @@ function OtpVerificationStep({
             key={idx}
             ref={ref}
             type="tel"
-            maxLength={1}
+            inputMode="numeric"
+            pattern="[0-9]*"
+            autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+            maxLength={idx === 0 ? 6 : 1}
             className="otp-input"
             value={otpValues[idx]}
             onChange={e => onOtpChange(idx, e.target.value)}
@@ -245,11 +248,22 @@ function getDeviceFingerprint() {
   // ============================================
 
   function handleOtpChange(idx, val) {
-    if (!/^[0-9]?$/.test(val)) return;
+    const digits = String(val || '').replace(/\D/g, '');
+    if (digits.length > 1) {
+      const next = [...otpValues];
+      for (let i = 0; i < digits.length && idx + i < 6; i++) {
+        next[idx + i] = digits[i];
+      }
+      setOtpValues(next);
+      const focusIdx = Math.min(5, idx + digits.length);
+      otpRefs.current[focusIdx]?.current?.focus();
+      return;
+    }
+    if (!/^[0-9]?$/.test(digits)) return;
     const newValues = [...otpValues];
-    newValues[idx] = val;
+    newValues[idx] = digits;
     setOtpValues(newValues);
-    if (val && idx < 5) otpRefs.current[idx + 1].current?.focus();
+    if (digits && idx < 5) otpRefs.current[idx + 1].current?.focus();
   }
 
   function handleOtpKeyDown(idx, e) {
@@ -496,14 +510,17 @@ function getDeviceFingerprint() {
                 </label>
                 <input
                   type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   id="loginPhoneNumber"
-                  placeholder="numaranızı başında sıfır olmadan on hane olarak yazınız"
+                  placeholder="5XX XXX XX XX"
                   maxLength={10}
-                  autoComplete="off"
+                  autoComplete="tel-national"
                   value={phone}
                   onChange={handlePhoneChange}
-                  onKeyPress={e => { if (e.key === 'Enter') handleSendCode(); }}
+                  onKeyDown={e => { if (e.key === 'Enter') handleSendCode(); }}
                 />
+                <span className="login-field-hint">Başında sıfır olmadan 10 hane olarak giriniz.</span>
               </div>
 
               <Button variant="primary" className="w-full min-h-[52px]" onClick={handleSendCode}>

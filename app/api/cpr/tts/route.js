@@ -11,9 +11,40 @@ const VOICE_MAP = {
 }
 
 const DEFAULT_MODEL_ID = 'eleven_v4'
-const SURUM = 'fast-tts-v4-ela-efe'
+const SURUM = 'fast-tts-v5-tr-fonetik'
 const TTS_ONBELLEK_DIZINI = join(tmpdir(), 'fast-cpr-tts-cache')
 const bellekOnbellegi = new Map()
+
+const KELIME_BASI = '(?:^|(?<=[^A-Za-zÇĞİÖŞÜçğıöşüâîû0-9]))'
+const KELIME_SONU = '(?=$|[^A-Za-zÇĞİÖŞÜçğıöşüâîû0-9])'
+const TR_HARF = '[A-Za-zÇĞİÖŞÜçğıöşüâîû]'
+const TR_UNLU = '[AEIİOÖUÜaeıioöuüâîû]'
+const TR_KUCUK = '[a-zçğıöşüâîû]'
+
+const COK_HECELI_K_YUMUSAMA = new RegExp(
+  `${KELIME_BASI}(${TR_HARF}*${TR_UNLU}${TR_HARF}*${TR_UNLU})k['’]([aeıioöuü]${TR_KUCUK}*)${KELIME_SONU}`,
+  'g'
+)
+const OZEL_AD_X_EKI = new RegExp(
+  `${KELIME_BASI}(${TR_HARF}{2,})[xX]['’](${TR_KUCUK}+)${KELIME_SONU}`,
+  'g'
+)
+const OZEL_AD_KESME_AKISI = new RegExp(
+  `(${TR_KUCUK})['’](${TR_KUCUK}+)${KELIME_SONU}`,
+  'g'
+)
+
+/**
+ * Ekrandaki ve PDF'teki TDK yazımına dokunmadan, yalnızca TTS motoruna giden metinde
+ * Türkçe özel ad eklerinin doğal konuşma sesletimiyle okunmasını sağlar
+ * (ör. "Majezik’i" -> "Majeziği", "Zitromax’ı" -> "Zitromaksı", "Augmentin’i" -> "Augmentini").
+ */
+function hazirlaTtsMetni(ham = '') {
+  return String(ham || '')
+    .replace(COK_HECELI_K_YUMUSAMA, '$1ğ$2')
+    .replace(OZEL_AD_X_EKI, '$1ks$2')
+    .replace(OZEL_AD_KESME_AKISI, '$1$2')
+}
 
 const VOICE_SETTINGS = {
   stability: 0.5,
@@ -68,10 +99,11 @@ export async function POST(request) {
       )
     }
 
+    const sesMetni = hazirlaTtsMetni(metin)
     const voiceId = VOICE_MAP[voiceKey]
     const modelId = process.env.ELEVENLABS_MODEL_ID?.trim() || DEFAULT_MODEL_ID
     const anahtar = createHash('sha256')
-      .update(`${SURUM}|${voiceKey}|${voiceId}|${modelId}|${metin}`)
+      .update(`${SURUM}|${voiceKey}|${voiceId}|${modelId}|${sesMetni}`)
       .digest('hex')
 
     const onbellek = await onbellektenOku(anahtar)
@@ -96,7 +128,7 @@ export async function POST(request) {
           Accept: 'audio/mpeg',
         },
         body: JSON.stringify({
-          text: metin,
+          text: sesMetni,
           model_id: modelId,
           voice_settings: VOICE_SETTINGS,
         }),

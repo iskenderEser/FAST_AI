@@ -2,12 +2,16 @@
 
 import { useState, useRef, useEffect, useMemo, useCallback, useId } from 'react';
 import { createPortal } from 'react-dom';
+import { Search, X } from 'lucide-react';
 import { FormField } from './FormField';
 import { normalizeOptions, filterAndGroupOptions } from '../../../lib/searchableSelectUtils';
+
+const MOBILE_SHEET_MAX_WIDTH = 640;
 
 export function SearchableSelect({
   id,
   label,
+  sheetTitle,
   labelVariant = 'default',
   required = false,
   hint,
@@ -33,11 +37,23 @@ export function SearchableSelect({
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(-1);
   const [menuStyle, setMenuStyle] = useState(null);
+  const [isMobileSheet, setIsMobileSheet] = useState(false);
+  const [sheetViewport, setSheetViewport] = useState(null);
 
   const triggerRef = useRef(null);
   const inputRef = useRef(null);
+  const sheetInputRef = useRef(null);
   const menuRef = useRef(null);
   const optionRefs = useRef([]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia(`(max-width: ${MOBILE_SHEET_MAX_WIDTH}px)`);
+    const update = () => setIsMobileSheet(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   const currentVal = value !== undefined && value !== null ? String(value) : '';
 
@@ -101,14 +117,26 @@ export function SearchableSelect({
     setOpen(false);
     setQuery('');
     setActiveIndex(-1);
-    if (returnFocus) {
+    setSheetViewport(null);
+    if (returnFocus && !isMobileSheet) {
       inputRef.current?.focus();
     }
-  }, []);
+  }, [isMobileSheet]);
 
   const openMenu = useCallback(() => {
     if (disabled) return;
-    updateMenuPosition();
+    const mobileNow =
+      typeof window !== 'undefined' && window.innerWidth <= MOBILE_SHEET_MAX_WIDTH;
+    setIsMobileSheet(mobileNow);
+    if (!mobileNow) {
+      updateMenuPosition();
+    } else if (typeof window !== 'undefined' && window.visualViewport) {
+      const vv = window.visualViewport;
+      setSheetViewport({
+        top: `${Math.max(0, vv.offsetTop)}px`,
+        height: `${vv.height}px`,
+      });
+    }
     setOpen(true);
     const selectedIdx = normalized.findIndex((o) => o.value === currentVal && !o.disabled);
     setActiveIndex(selectedIdx >= 0 ? selectedIdx : normalized.findIndex((o) => !o.disabled));
@@ -118,9 +146,9 @@ export function SearchableSelect({
     (opt) => {
       if (!opt || opt.disabled) return;
       onChange?.(opt.value);
-      closeMenu(true);
+      closeMenu(!isMobileSheet);
     },
-    [onChange, closeMenu]
+    [onChange, closeMenu, isMobileSheet]
   );
 
   const handleClear = useCallback(
@@ -131,14 +159,17 @@ export function SearchableSelect({
       if (open && searchable && query) {
         setQuery('');
         setActiveIndex(0);
-        inputRef.current?.focus();
+        if (isMobileSheet) sheetInputRef.current?.focus();
+        else inputRef.current?.focus();
         return;
       }
       onChange?.('');
       setQuery('');
-      inputRef.current?.focus();
+      if (!isMobileSheet) {
+        inputRef.current?.focus();
+      }
     },
-    [disabled, open, searchable, query, onChange]
+    [disabled, open, searchable, query, onChange, isMobileSheet]
   );
 
   const handleChevronToggle = useCallback(
@@ -147,17 +178,59 @@ export function SearchableSelect({
       e.stopPropagation();
       if (disabled) return;
       if (open) {
-        closeMenu(true);
+        closeMenu(!isMobileSheet);
       } else {
         openMenu();
-        inputRef.current?.focus();
+        if (!isMobileSheet && (typeof window === 'undefined' || window.innerWidth > MOBILE_SHEET_MAX_WIDTH)) {
+          inputRef.current?.focus();
+        }
       }
     },
-    [disabled, open, closeMenu, openMenu]
+    [disabled, open, closeMenu, openMenu, isMobileSheet]
   );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !isMobileSheet || typeof window === 'undefined') {
+      return;
+    }
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const vv = window.visualViewport;
+    const syncViewport = () => {
+      if (!vv) return;
+      setSheetViewport({
+        top: `${Math.max(0, vv.offsetTop)}px`,
+        height: `${vv.height}px`,
+      });
+    };
+
+    if (vv) {
+      vv.addEventListener('resize', syncViewport);
+      vv.addEventListener('scroll', syncViewport);
+    }
+
+    function handleEscape(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeMenu(false);
+      }
+    }
+    document.addEventListener('keydown', handleEscape, true);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      if (vv) {
+        vv.removeEventListener('resize', syncViewport);
+        vv.removeEventListener('scroll', syncViewport);
+      }
+      document.removeEventListener('keydown', handleEscape, true);
+    };
+  }, [open, isMobileSheet, closeMenu]);
+
+  useEffect(() => {
+    if (!open || isMobileSheet) return;
 
     updateMenuPosition();
 
@@ -199,7 +272,7 @@ export function SearchableSelect({
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
     };
-  }, [open, updateMenuPosition, closeMenu]);
+  }, [open, isMobileSheet, updateMenuPosition, closeMenu]);
 
   useEffect(() => {
     if (!open) return;
@@ -275,15 +348,15 @@ export function SearchableSelect({
     ? (selectedOption.displayLabel || selectedOption.label)
     : '';
 
-  const inputPlaceholder = open
+  const inputPlaceholder = open && !isMobileSheet
     ? (selectedLabel || (searchable ? (searchPlaceholder || placeholder) : placeholder))
     : (selectedLabel ? '' : placeholder);
 
   const showClear =
     !disabled &&
-    ((open && searchable && query.length > 0) || (clearable && Boolean(currentVal)));
+    ((open && !isMobileSheet && searchable && query.length > 0) || (clearable && Boolean(currentVal)));
 
-  const clearTitle = open && searchable && query.length > 0
+  const clearTitle = open && !isMobileSheet && searchable && query.length > 0
     ? 'Aramayı temizle'
     : 'Seçimi temizle';
 
@@ -299,83 +372,167 @@ export function SearchableSelect({
     .join(' ');
 
   let flatIndex = -1;
-  optionRefs.current = [];
+
+  const renderOptionsList = () =>
+    filtered.length === 0 ? (
+      <div className="ui-combo__empty">{emptyText}</div>
+    ) : (
+      groups.map((grp, gIdx) => (
+        <div key={grp.group || `g-${gIdx}`} className="ui-combo__group">
+          {grp.group && (
+            <div className="ui-combo__group-label" role="presentation">
+              {grp.group}
+            </div>
+          )}
+          {grp.options.map((opt) => {
+            flatIndex += 1;
+            const currentIdx = flatIndex;
+            const isSelected = opt.value === currentVal;
+            const isActive = currentIdx === activeIndex;
+            const optionClass = [
+              'ui-combo__option',
+              isSelected ? 'ui-combo__option--selected' : '',
+              isActive ? 'ui-combo__option--active' : '',
+              opt.disabled ? 'ui-combo__option--disabled' : '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+
+            return (
+              <div
+                key={`${opt.value}-${currentIdx}`}
+                id={`${listboxId}-opt-${currentIdx}`}
+                ref={(node) => {
+                  optionRefs.current[currentIdx] = node;
+                }}
+                role="option"
+                aria-selected={isSelected}
+                aria-disabled={opt.disabled}
+                className={optionClass}
+                onMouseEnter={() => !opt.disabled && setActiveIndex(currentIdx)}
+                onMouseDown={(e) => {
+                  if (!isMobileSheet) e.preventDefault();
+                }}
+                onClick={() => handleSelect(opt)}
+              >
+                <span className="ui-combo__option-label">{opt.label}</span>
+                {isSelected && (
+                  <span className="ui-combo__check" aria-hidden="true">
+                    ✓
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ))
+    );
 
   const popover =
-    open && menuStyle && typeof document !== 'undefined'
-      ? createPortal(
-          <div
-            ref={menuRef}
-            className="ui-combo__menu"
-            style={{
-              position: menuStyle.position,
-              top: menuStyle.top,
-              bottom: menuStyle.bottom,
-              left: menuStyle.left,
-              width: menuStyle.width,
-            }}
-          >
+    open && typeof document !== 'undefined'
+      ? isMobileSheet
+        ? createPortal(
             <div
-              id={listboxId}
-              role="listbox"
-              className="ui-combo__list"
-              style={{ maxHeight: menuStyle.maxListHeight }}
+              className="ui-combo-sheet-backdrop"
+              style={sheetViewport ? { top: sheetViewport.top, height: sheetViewport.height, bottom: 'auto' } : undefined}
+              onClick={(e) => {
+                if (e.target === e.currentTarget) closeMenu(false);
+              }}
             >
-              {filtered.length === 0 ? (
-                <div className="ui-combo__empty">{emptyText}</div>
-              ) : (
-                groups.map((grp, gIdx) => (
-                  <div key={grp.group || `g-${gIdx}`} className="ui-combo__group">
-                    {grp.group && (
-                      <div className="ui-combo__group-label" role="presentation">
-                        {grp.group}
-                      </div>
-                    )}
-                    {grp.options.map((opt) => {
-                      flatIndex += 1;
-                      const currentIdx = flatIndex;
-                      const isSelected = opt.value === currentVal;
-                      const isActive = currentIdx === activeIndex;
-                      const optionClass = [
-                        'ui-combo__option',
-                        isSelected ? 'ui-combo__option--selected' : '',
-                        isActive ? 'ui-combo__option--active' : '',
-                        opt.disabled ? 'ui-combo__option--disabled' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ');
+              <div
+                ref={menuRef}
+                className="ui-combo-sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-label={sheetTitle || (typeof label === 'string' && label ? label : 'Seçim listesi')}
+              >
+                <div className="ui-combo-sheet__header">
+                  <span className="ui-combo-sheet__title">
+                    {sheetTitle || (typeof label === 'string' && label ? label : placeholder)}
+                  </span>
+                  <button
+                    type="button"
+                    className="ui-combo-sheet__close"
+                    onClick={() => closeMenu(false)}
+                    aria-label="Kapat"
+                  >
+                    <X size={18} aria-hidden="true" />
+                  </button>
+                </div>
 
-                      return (
-                        <div
-                          key={`${opt.value}-${currentIdx}`}
-                          id={`${listboxId}-opt-${currentIdx}`}
-                          ref={(node) => {
-                            optionRefs.current[currentIdx] = node;
-                          }}
-                          role="option"
-                          aria-selected={isSelected}
-                          aria-disabled={opt.disabled}
-                          className={optionClass}
-                          onMouseEnter={() => !opt.disabled && setActiveIndex(currentIdx)}
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => handleSelect(opt)}
-                        >
-                          <span className="ui-combo__option-label">{opt.label}</span>
-                          {isSelected && (
-                            <span className="ui-combo__check" aria-hidden="true">
-                              ✓
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
+                {searchable && (
+                  <div className="ui-combo-sheet__search">
+                    <Search size={16} className="ui-combo-sheet__search-icon" aria-hidden="true" />
+                    <input
+                      ref={sheetInputRef}
+                      type="search"
+                      inputMode="search"
+                      enterKeyHint="search"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      className="ui-combo-sheet__search-input"
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        setActiveIndex(0);
+                      }}
+                      placeholder={searchPlaceholder || 'Ara...'}
+                    />
+                    {query.length > 0 && (
+                      <button
+                        type="button"
+                        className="ui-combo-sheet__search-clear"
+                        onClick={() => {
+                          setQuery('');
+                          setActiveIndex(0);
+                          sheetInputRef.current?.focus();
+                        }}
+                        aria-label="Aramayı temizle"
+                      >
+                        <X size={15} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
-                ))
-              )}
-            </div>
-          </div>,
-          document.body
-        )
+                )}
+
+                <div
+                  id={listboxId}
+                  role="listbox"
+                  className="ui-combo__list ui-combo-sheet__list"
+                >
+                  {renderOptionsList()}
+                </div>
+              </div>
+            </div>,
+            document.body
+          )
+        : menuStyle
+          ? createPortal(
+              <div
+                ref={menuRef}
+                className="ui-combo__menu"
+                style={{
+                  position: menuStyle.position,
+                  top: menuStyle.top,
+                  bottom: menuStyle.bottom,
+                  left: menuStyle.left,
+                  width: menuStyle.width,
+                }}
+              >
+                <div
+                  id={listboxId}
+                  role="listbox"
+                  className="ui-combo__list"
+                  style={{ maxHeight: menuStyle.maxListHeight }}
+                >
+                  {renderOptionsList()}
+                </div>
+              </div>,
+              document.body
+            )
+          : null
       : null;
 
   const comboEl = (
@@ -384,7 +541,7 @@ export function SearchableSelect({
         ref={triggerRef}
         className={triggerClasses}
         onMouseDown={(e) => {
-          if (disabled) return;
+          if (disabled || isMobileSheet) return;
           if (e.target !== inputRef.current) {
             e.preventDefault();
             inputRef.current?.focus();
@@ -392,7 +549,7 @@ export function SearchableSelect({
         }}
         onClick={() => {
           if (disabled) return;
-          if (!searchable) {
+          if (isMobileSheet || !searchable) {
             if (open) closeMenu(false);
             else openMenu();
             return;
@@ -403,7 +560,7 @@ export function SearchableSelect({
         }}
       >
         <div className="ui-combo__input-wrap">
-          {!open && selectedLabel && (
+          {(!open || isMobileSheet) && selectedLabel && (
             <span className="ui-combo__value">{selectedLabel}</span>
           )}
           <input
@@ -419,13 +576,13 @@ export function SearchableSelect({
               open && activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined
             }
             disabled={disabled}
-            readOnly={!searchable}
+            readOnly={!searchable || isMobileSheet}
             autoComplete="off"
-            className={`ui-combo__input${!searchable ? ' ui-combo__input--readonly' : ''}${disabled ? '' : ' !cursor-pointer'}`}
-            value={open && searchable ? query : ''}
+            className={`ui-combo__input${!searchable || isMobileSheet ? ' ui-combo__input--readonly' : ''}${disabled ? '' : ' !cursor-pointer'}`}
+            value={open && !isMobileSheet && searchable ? query : ''}
             placeholder={inputPlaceholder}
             onChange={(e) => {
-              if (!searchable || disabled) return;
+              if (!searchable || disabled || isMobileSheet) return;
               setQuery(e.target.value);
               setActiveIndex(0);
               if (!open) {
@@ -442,8 +599,8 @@ export function SearchableSelect({
               type="button"
               tabIndex={-1}
               className="ui-combo__clear"
-              onMouseDown={handleClear}
-              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleClear}
               title={clearTitle}
               aria-label={clearTitle}
             >
@@ -455,8 +612,8 @@ export function SearchableSelect({
             tabIndex={-1}
             disabled={disabled}
             className="ui-combo__chevron-btn"
-            onMouseDown={handleChevronToggle}
-            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleChevronToggle}
             aria-label={open ? 'Listeyi kapat' : 'Listeyi aç'}
           >
             <span

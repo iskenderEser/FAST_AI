@@ -309,29 +309,30 @@ export default function Kart2OgrenmStili() {
         <LSATestContent />
 
         <div className="kart2__override">
-          <div className="kart2__override-label">
-            Öğrenme Stilini Seçiniz <span className="kart2__required">(zorunludur)</span>
-          </div>
-          <div className="kart2__controls">
-            <div className="kart2__pills">
-              {LEARNING_STYLES.map(s => (
-                <Pill
-                  key={s.id}
-                  variant="learning"
-                  selected={learningStyles.includes(s.id)}
-                  onClick={() => handleLearningStyleToggle(s.id)}
-                >
-                  {s.label}
-                </Pill>
-              ))}
+          <div className="kart2__override-header">
+            <div className="kart2__override-label">
+              Öğrenme Stilini Seçiniz <span className="kart2__required">(zorunludur)</span>
             </div>
             <Button
               variant="ghost"
               size="small"
+              className="kart2__toggle-all-btn"
               onClick={() => handleToggleAll(LEARNING_STYLES)}
             >
               {allSelected ? 'Seçimi Kaldır' : 'Hepsini Seç'}
             </Button>
+          </div>
+          <div className="kart2__pills">
+            {LEARNING_STYLES.map(s => (
+              <Pill
+                key={s.id}
+                variant="learning"
+                selected={learningStyles.includes(s.id)}
+                onClick={() => handleLearningStyleToggle(s.id)}
+              >
+                {s.label}
+              </Pill>
+            ))}
           </div>
         </div>
       </div>

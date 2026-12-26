@@ -9,6 +9,8 @@ import { STYLES, STYLE_LABELS } from '../constants';
 import { olusturPopulasyonNorm, bulEngelleyiciProfilUyarisi } from '@/lib/hastaProfili';
 
 const MAX_ALT_LITERATUR = 2;
+// iOS Safari asenkron fetch sonrası ses çalmayı engellemesin diye dokunuş anında HTMLAudioElement kilidini açan 1-örneklik sessiz WAV
+const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 const EMPTY_FEEDBACK_MAP = {
   activist: null,
@@ -731,9 +733,10 @@ export function useStyleCPR() {
     stopActiveAudio();
     const reqId = audioReqIdRef.current;
     const cacheKey = `${styleId}:${voice}`;
+    const audio = new Audio();
+    audio.preload = 'auto';
 
     const playFromUrl = async (objectUrl) => {
-      const audio = new Audio(objectUrl);
       activeAudioRef.current = { audio, styleId, voice };
       audio.onended = () => {
         if (activeAudioRef.current.audio === audio) {
@@ -748,6 +751,7 @@ export function useStyleCPR() {
           toast.error('Ses oynatılamadı.');
         }
       };
+      audio.src = objectUrl;
       setAudioState(prev => ({ ...prev, [styleId]: { status: 'playing', voice } }));
       await audio.play();
     };
@@ -761,6 +765,24 @@ export function useStyleCPR() {
         URL.revokeObjectURL(cached.url);
         delete audioCacheRef.current[cacheKey];
       }
+    }
+
+    // iOS Safari / mobil tarayıcılar için kullanıcı dokunuşu devam ederken ses nesnesinin kilidini senkron aç
+    try {
+      audio.src = SILENT_WAV_DATA_URI;
+      const unlockPromise = audio.play();
+      if (unlockPromise && typeof unlockPromise.then === 'function') {
+        unlockPromise
+          .then(() => {
+            if (activeAudioRef.current.audio !== audio) {
+              audio.pause();
+              audio.currentTime = 0;
+            }
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // Sessiz ön açılış desteklenmiyorsa normal akışla devam et
     }
 
     setAudioState(prev => ({ ...prev, [styleId]: { status: 'loading', voice } }));
