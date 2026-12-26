@@ -12,6 +12,7 @@ import {
   Share,
   MoreVertical,
   ArrowLeft,
+  Loader2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from './ui/Button';
@@ -31,7 +32,8 @@ function OtpVerificationStep({
   onBack,
   onResend,
   resendDisabled,
-  resendTimeLeft
+  resendTimeLeft,
+  isVerifying,
 }) {
   return (
     <>
@@ -65,13 +67,33 @@ function OtpVerificationStep({
         {otpTimerDisplay}
       </div>
 
-      <Button variant="primary" className="w-full h-14 text-lg font-semibold" onClick={onVerify}>
-        <CheckCircle2 size={18} aria-hidden="true" />
-        <span>Doğrula</span>
+      <Button
+        variant="primary"
+        className="w-full h-14 text-lg font-semibold"
+        onClick={onVerify}
+        disabled={isVerifying}
+      >
+        {isVerifying ? (
+          <>
+            <Loader2 size={18} className="ui-spin" aria-hidden="true" />
+            <span>Doğrulanıyor...</span>
+          </>
+        ) : (
+          <>
+            <CheckCircle2 size={18} aria-hidden="true" />
+            <span>Doğrula</span>
+          </>
+        )}
       </Button>
 
       <div className="otp-actions">
-        <Button variant="ghost" size="small" className="!bg-transparent !border-0 !shadow-none !rounded-none !p-0" onClick={onBack}>
+        <Button
+          variant="ghost"
+          size="small"
+          className="!bg-transparent !border-0 !shadow-none !rounded-none !p-0"
+          onClick={onBack}
+          disabled={isVerifying}
+        >
           <ArrowLeft size={14} aria-hidden="true" />
           <span>Geri Dön</span>
         </Button>
@@ -80,7 +102,7 @@ function OtpVerificationStep({
           size="small"
           className="!bg-transparent !border-0 !shadow-none !rounded-none !p-0"
           onClick={onResend}
-          disabled={resendDisabled}
+          disabled={resendDisabled || isVerifying}
         >
           {resendDisabled ? `Yeniden gönder (${resendTimeLeft}s)` : 'Yeniden gönder'}
         </Button>
@@ -148,8 +170,10 @@ export default function LoginScreen() {
   const [resendTimeLeft, setResendTimeLeft] = useState(60);
   const [resendDisabled, setResendDisabled] = useState(true);
 
-  // Mesaj state
+  // Mesaj ve yüklenme state'leri
   const [message, setMessage] = useState({ text: '', type: '' });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   // Pending auth ref
   const pendingAuth = useRef(null);
@@ -295,6 +319,7 @@ function getDeviceFingerprint() {
   // ============================================
 
   async function handleSendCode() {
+    if (isSubmitting) return;
     const company = companyCode.trim();
 
     if (!company || phone.length !== 10) {
@@ -305,6 +330,7 @@ function getDeviceFingerprint() {
     const fullPhone = '0' + phone;
     const device_id = getDeviceFingerprint();
 
+    setIsSubmitting(true);
     try {
       const response = await fetch('/api/auth/verify-otp', {
         method: 'POST',
@@ -384,6 +410,8 @@ function getDeviceFingerprint() {
 
     } catch (err) {
       showError('Bir hata oluştu: ' + err.message);
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -415,6 +443,7 @@ function getDeviceFingerprint() {
   // ============================================
 
   async function handleVerifyCode() {
+    if (isVerifying) return;
     const code = otpValues.join('');
 
     if (code.length !== 6) {
@@ -428,6 +457,7 @@ function getDeviceFingerprint() {
       return;
     }
 
+    setIsVerifying(true);
     try {
       const response = await fetch('/api/auth/verify-otp', {
         method: 'POST',
@@ -454,6 +484,8 @@ function getDeviceFingerprint() {
 
     } catch (err) {
       showError('Doğrulama hatası: ' + err.message);
+    } finally {
+      setIsVerifying(false);
     }
   }
 
@@ -523,9 +555,23 @@ function getDeviceFingerprint() {
                 <span className="login-field-hint">Başında sıfır olmadan 10 hane olarak giriniz.</span>
               </div>
 
-              <Button variant="primary" className="w-full min-h-[52px]" onClick={handleSendCode}>
-                <LogIn size={17} aria-hidden="true" />
-                <span>Giriş Yap</span>
+              <Button
+                variant="primary"
+                className="w-full min-h-[52px]"
+                onClick={handleSendCode}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 size={17} className="ui-spin" aria-hidden="true" />
+                    <span>Giriş yapılıyor...</span>
+                  </>
+                ) : (
+                  <>
+                    <LogIn size={17} aria-hidden="true" />
+                    <span>Giriş Yap</span>
+                  </>
+                )}
               </Button>
             </>
           ) : (
@@ -541,6 +587,7 @@ function getDeviceFingerprint() {
               onResend={handleResendCode}
               resendDisabled={resendDisabled}
               resendTimeLeft={resendTimeLeft}
+              isVerifying={isVerifying}
             />
           )}
         </div>
