@@ -6,8 +6,25 @@ import { getUrunEndikasyonlari, bulEndikasyon } from '@/lib/urunEndikasyon'
 import { extractCanonicalTrIngredients } from '@/lib/openFdaClient'
 import { getRakipBilgisi } from '@/lib/urunHavuzu'
 import { getPubmedKaniti, olusturPromptKanitMetni } from '@/lib/pubmedHavuzu'
-import { normalizeHastaProfili, olusturHastaProfiliEtiketi, bulProfilUyarilari, bulEngelleyiciProfilUyarisi } from '@/lib/hastaProfili'
+import { normalizeHastaProfili, olusturHastaProfiliEtiketi, bulEngelleyiciProfilUyarisi } from '@/lib/hastaProfili'
 import { formatCprAsThreeParagraphs, extractCprParts } from '@/lib/cprParagraphFormatter'
+
+const ILERI_YAS_DOZ_AYARI_KALIBI = /\b(doz\s*(?:ayar|azalt|düşür|kısıtla)|düşük\s+doz|yarı\s+doz|dozu\s*(?:azalt|düşür))\b/i
+const PEDIATRIK_POZOLOJI_KALIBI = /\b(mg\s*\/\s*kg|mcg\s*\/\s*kg|çocuk|pediatrik|bebek|aylık|\d+\s*-\s*\d+\s*yaş|\d+\s*kg)\b/i
+
+function cozumleProfilPozolojisi(pozoloji, aktifHastaProfili, populasyonUyarilari) {
+  if (aktifHastaProfili.yas_grubu === 'cocuk') {
+    if (PEDIATRIK_POZOLOJI_KALIBI.test(String(pozoloji || ''))) return pozoloji
+    return 'Bu yaş grubu için sayısal doz söylemeden doğrudan ürün önerisini sor.'
+  }
+  if (aktifHastaProfili.yas_grubu === 'ileri_yas') {
+    const ileriYasNotu = String(populasyonUyarilari?.ileri_yas || '')
+    if (ILERI_YAS_DOZ_AYARI_KALIBI.test(ileriYasNotu)) {
+      return 'Doz belirtmeden doğrudan ürün önerisini sor.'
+    }
+  }
+  return pozoloji
+}
 
 async function generateArkaPlanAtcClaim({
   hastaSikayeti,
@@ -186,8 +203,6 @@ export async function POST(request) {
         { status: 400 }
       )
     }
-    const profilUyarilari = bulProfilUyarilari(urunKaydi.populasyon_uyarilari, aktifHastaProfili)
-    const uyariMetni = profilUyarilari.map(u => `${u.kriterEtiketi}: ${u.mesaj}`).join(' ')
 
     const secilenHastaSikayeti = String(hasta_sikayeti || problem || claim || '').trim()
 
@@ -229,18 +244,11 @@ export async function POST(request) {
       hastaSikayeti: secilenHastaSikayeti,
     })
     const pozoloji = secilenEndikasyon.pozoloji
-    const eriskinDisiProfil =
-      aktifHastaProfili.yas_grubu !== 'eriskin' || aktifHastaProfili.ozel_durum !== 'yok'
-    const pozolojiNotlari = []
-    if (eriskinDisiProfil) {
-      pozolojiNotlari.push(`Bu erişkin pozolojisidir; ${hastaProfiliEtiketi} profili için doz belirtmeden hekimin KÜB dozunu değerlendirmesini iste.`)
-    }
-    if (uyariMetni) {
-      pozolojiNotlari.push(`KÜB kısıt notu: ${uyariMetni}`)
-    }
-    const promptPozoloji = pozolojiNotlari.length > 0
-      ? `${pozoloji} (${pozolojiNotlari.join(' ')})`
-      : pozoloji
+    const promptPozoloji = cozumleProfilPozolojisi(
+      pozoloji,
+      aktifHastaProfili,
+      urunKaydi.populasyon_uyarilari
+    )
 
     // Kayıtlı onaylı atc_claim varsa kullanılır, yoksa CPR ile aynı anda üretilir.
     // NOT: Veritabanına (atc_problems / atc_claims) kayıt BU AŞAMADA YAPILMAZ; yalnızca PDF Olarak Kaydet aşamasında yapılır.

@@ -122,7 +122,7 @@ export function StyleCard({
             placeholder="CPR Üret butonuna basın."
           />
         </div>
-        {gosterilecekKanitlar.length > 0 && (
+        {gosterilecekKanitlar.length > 0 ? (
           <div className="pubmed-ref-box">
             <div className="pubmed-ref-box__header">
               <div className="pubmed-ref-box__title">
@@ -217,7 +217,12 @@ export function StyleCard({
               <div className="pubmed-alt-note">{altLitState.message}</div>
             )}
           </div>
-        )}
+        ) : Boolean(cprText) && !isLoading ? (
+          <div className="pubmed-empty-box" role="status">
+            <BookOpen size={13} className="pubmed-empty-box__icon" aria-hidden="true" />
+            <span>PubMed&apos;de bu kriterlere uygun klinik çalışma bulunamadı.</span>
+          </div>
+        ) : null}
       </CardContent>
       {cprText && (
         <CardActions>
