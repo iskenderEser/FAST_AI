@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { generateText } from '@/lib/aiClient'
 import { getUrunEndikasyonlari } from '@/lib/urunEndikasyon'
-import { olusturSikayetProfilTalimati } from '@/lib/hastaProfili'
+import { olusturSikayetProfilTalimati, bulEngelleyiciProfilUyarisi } from '@/lib/hastaProfili'
 
 const YASAK_TESHIS_KALIP = /\b(tendinit|romatoid|osteoartrit|artrit|ankilozan|spondilit|bursit|lomber\s+disk|disk\s+patolojisi|tonsillofarenjit|farenjit|otitis\s+media|pnömoni|pnomoni|kandidiyazis|balanit|onikomikoz|tinea\s+pedis|tinea\s+korporis|tinea\s+kruris|dermatomikoz|odinofaji|lenfadenopati|dismenore|ülserasyon|ulserasyon)\b/i
 
@@ -94,11 +94,20 @@ export async function POST(request) {
     if (urun_id) {
       const { data: urunKaydi } = await supabase
         .from('urunler')
-        .select('id, firma_id, ozellikler')
+        .select('id, firma_id, ozellikler, populasyon_uyarilari')
         .eq('id', urun_id)
         .maybeSingle()
 
       if (urunKaydi && (auth.user.rol === 'admin' || urunKaydi.firma_id === auth.user.firma_id)) {
+        const engelUyari = bulEngelleyiciProfilUyarisi(urunKaydi.populasyon_uyarilari, hasta_profili)
+        if (engelUyari) {
+          return NextResponse.json(
+            {
+              error: `Bu profil (${engelUyari.kriterEtiketi}) için KÜB kısıtı nedeniyle şikâyet üretimi kapalıdır: ${engelUyari.mesaj}`,
+            },
+            { status: 400 }
+          )
+        }
         endikasyonSatirlari = await getUrunEndikasyonlari(urunKaydi.id)
         urunOzellikleri = Array.isArray(urunKaydi.ozellikler) ? urunKaydi.ozellikler.filter(Boolean) : []
       }

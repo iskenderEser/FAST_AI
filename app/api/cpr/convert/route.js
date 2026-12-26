@@ -6,7 +6,7 @@ import { getUrunEndikasyonlari, bulEndikasyon } from '@/lib/urunEndikasyon'
 import { extractCanonicalTrIngredients } from '@/lib/openFdaClient'
 import { getRakipBilgisi } from '@/lib/urunHavuzu'
 import { getPubmedKaniti, olusturPromptKanitMetni } from '@/lib/pubmedHavuzu'
-import { normalizeHastaProfili, olusturHastaProfiliEtiketi, bulProfilUyarilari } from '@/lib/hastaProfili'
+import { normalizeHastaProfili, olusturHastaProfiliEtiketi, bulProfilUyarilari, bulEngelleyiciProfilUyarisi } from '@/lib/hastaProfili'
 import { formatCprAsThreeParagraphs, extractCprParts } from '@/lib/cprParagraphFormatter'
 
 async function generateArkaPlanAtcClaim({
@@ -177,6 +177,15 @@ export async function POST(request) {
       )
     }
 
+    const engelleyiciUyari = bulEngelleyiciProfilUyarisi(urunKaydi.populasyon_uyarilari, aktifHastaProfili)
+    if (engelleyiciUyari) {
+      return NextResponse.json(
+        {
+          error: `${urun}, ${engelleyiciUyari.kriterEtiketi} profili için tanıtıma kapalıdır: ${engelleyiciUyari.mesaj}`,
+        },
+        { status: 400 }
+      )
+    }
     const profilUyarilari = bulProfilUyarilari(urunKaydi.populasyon_uyarilari, aktifHastaProfili)
     const uyariMetni = profilUyarilari.map(u => `${u.kriterEtiketi}: ${u.mesaj}`).join(' ')
 

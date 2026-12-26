@@ -6,7 +6,7 @@ import { useFastCPR } from '../../../../context/FastCPRContext';
 import { useToast } from '../../../ui/Toast';
 import { buildDocDefinition, sanitizeFilename, downloadPDF, openPDF } from '../../../../utils/pdfUtils';
 import { STYLES, STYLE_LABELS } from '../constants';
-import { olusturPopulasyonNorm } from '@/lib/hastaProfili';
+import { olusturPopulasyonNorm, bulEngelleyiciProfilUyarisi } from '@/lib/hastaProfili';
 
 const MAX_ALT_LITERATUR = 2;
 
@@ -101,7 +101,10 @@ export function useStyleCPR() {
     };
   }, []);
 
-  const kartAcik = selectedUrun && selectedClaimText && learningStyles.length > 0;
+  const tanitimEngelli = Boolean(
+    selectedUrun && bulEngelleyiciProfilUyarisi(selectedUrun.populasyon_uyarilari, hastaProfili)
+  );
+  const kartAcik = !tanitimEngelli && selectedUrun && selectedClaimText && learningStyles.length > 0;
   const visibleStyles = learningStyles.length > 0
     ? STYLES.filter(s => learningStyles.includes(s.id))
     : [];

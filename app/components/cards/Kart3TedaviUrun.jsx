@@ -14,6 +14,7 @@ import {
   CINSIYET_SECENEKLERI,
   OZEL_DURUM_SECENEKLERI,
   bulProfilUyarilari,
+  bulEngelleyiciProfilUyarisi,
 } from '@/lib/hastaProfili';
 
 // ============================================
@@ -66,6 +67,7 @@ function PatientProfileSection({
   const gebelikUygun =
     hastaProfili.yas_grubu === 'eriskin' && hastaProfili.cinsiyet !== 'erkek';
   const profilUyarilari = bulProfilUyarilari(selectedUrun.populasyon_uyarilari, hastaProfili);
+  const engelleyiciUyari = bulEngelleyiciProfilUyarisi(selectedUrun.populasyon_uyarilari, hastaProfili);
   const hamEtken = String(selectedUrun.etken_madde || selectedUrun.urun_adi || '').trim();
   const etkenAdi = hamEtken
     ? hamEtken.charAt(0).toLocaleUpperCase('tr-TR') + hamEtken.slice(1)
@@ -138,6 +140,9 @@ function PatientProfileSection({
                     {etkenAdi}, {u.kriterEtiketi} grubu için önerilmemektedir!
                   </strong>
                   <span>{u.mesaj}</span>
+                  {engelleyiciUyari?.key === u.key && (
+                    <span>Bu profil için şikâyet ve CPR üretimi KÜB kısıtı nedeniyle kapatılmıştır.</span>
+                  )}
                 </div>
               </div>
             ))}
@@ -395,6 +400,9 @@ export default function Kart3TedaviUrun() {
   );
 
   const isProductSelected = !!selectedUrun;
+  const tanitimEngelli = Boolean(
+    selectedUrun && bulEngelleyiciProfilUyarisi(selectedUrun.populasyon_uyarilari, hastaProfili)
+  );
 
   return (
     <Accordion
@@ -429,26 +437,30 @@ export default function Kart3TedaviUrun() {
           onChange={handleHastaProfiliChange}
         />
 
-        <ClaimSection
-          selectedUrun={selectedUrun}
-          dbSikayetItems={dbSikayetItems}
-          aiSikayetItems={aiSikayetItems}
-          sikayetLoading={sikayetLoading}
-          onYeniSikayetUret={handleYeniSikayetUret}
-          selectedClaim={selectedClaim}
-          onClaimChange={handleClaimChange}
-        />
+        {!tanitimEngelli && (
+          <>
+            <ClaimSection
+              selectedUrun={selectedUrun}
+              dbSikayetItems={dbSikayetItems}
+              aiSikayetItems={aiSikayetItems}
+              sikayetLoading={sikayetLoading}
+              onYeniSikayetUret={handleYeniSikayetUret}
+              selectedClaim={selectedClaim}
+              onClaimChange={handleClaimChange}
+            />
 
-        <CompetitorSection
-          selectedUrun={selectedUrun}
-          farmasotikFormlar={farmasotikFormlar}
-          selectedRakip={selectedRakip}
-          selectedRakipEtken={selectedRakipEtken}
-          selectedRakipForm={selectedRakipForm}
-          onRakipChange={handleRakipChange}
-          onEtkenChange={setSelectedRakipEtken}
-          onFormChange={setSelectedRakipForm}
-        />
+            <CompetitorSection
+              selectedUrun={selectedUrun}
+              farmasotikFormlar={farmasotikFormlar}
+              selectedRakip={selectedRakip}
+              selectedRakipEtken={selectedRakipEtken}
+              selectedRakipForm={selectedRakipForm}
+              onRakipChange={handleRakipChange}
+              onEtkenChange={setSelectedRakipEtken}
+              onFormChange={setSelectedRakipForm}
+            />
+          </>
+        )}
       </div>
     </Accordion>
   );

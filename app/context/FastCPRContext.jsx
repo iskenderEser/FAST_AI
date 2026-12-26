@@ -7,6 +7,7 @@ import {
   normalizeHastaProfili,
   olusturHastaProfiliEtiketi,
   olusturPopulasyonNorm,
+  bulEngelleyiciProfilUyarisi,
 } from '@/lib/hastaProfili';
 
 const FastCPRContext = createContext(null);
@@ -238,6 +239,15 @@ export function FastCPRProvider({ children }) {
 
         if (u.atc_kodu_4) {
           const aktifPop = olusturPopulasyonNorm(hastaProfili);
+          const engelUyari = bulEngelleyiciProfilUyarisi(u.populasyon_uyarilari, hastaProfili);
+          if (engelUyari) {
+            setDbSikayetItems([]);
+            setProblems([]);
+            setClaims([]);
+            setAiSikayetItems([]);
+            setSikayetLoading(false);
+            return;
+          }
           // 4. Seviye ATC akışı: önce DB'deki profil eşleşen onaylı atc_problems kayıtlarına bak (0 token)
           const contentRes  = await fetch(`/api/cpr/get-content?atc4=${encodeURIComponent(u.atc_kodu_4)}&pop=${encodeURIComponent(aktifPop)}`);
           const contentData = await contentRes.json();
@@ -301,6 +311,25 @@ export function FastCPRProvider({ children }) {
         altLitByStyle,
         feedbackIds,
       });
+
+      const engelUyari = bulEngelleyiciProfilUyarisi(selectedUrun.populasyon_uyarilari, yeniProfil);
+      if (engelUyari) {
+        aktifProfilAnahtarRef.current = yeniAnahtar;
+        setSikayetLoading(false);
+        setDbSikayetItems([]);
+        setAiSikayetItems([]);
+        setSelectedSikayetObj(null);
+        setSelectedClaim('');
+        setSelectedClaimText('');
+        setSelectedProblem('');
+        setPosology(pozolojiBul(selectedUrun.endikasyonlar, ''));
+        setCprTexts({ activist: '', reflector: '', theorist: '', pragmatist: '' });
+        setCprMetaByStyle({});
+        setAltLitByStyle({});
+        setFeedbackIds({ activist: null, reflector: null, theorist: null, pragmatist: null });
+        setHastaProfili(yeniProfil);
+        return;
+      }
 
       const kayitli = profilBellekRef.current.get(yeniAnahtar);
       const istekSuruyor = sikayetIstekleriRef.current.has(yeniAnahtar);
