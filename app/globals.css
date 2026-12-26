@@ -3677,6 +3677,37 @@ body {
   color: var(--muted);
 }
 
+.admin-form-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-form-chip {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle, #f8fafc);
+  color: var(--text, #0f172a);
+  font-size: 12px;
+  line-height: 1.3;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.admin-form-chip:hover {
+  border-color: var(--color-primary, #003cbb);
+  background: var(--color-info-surface, #eef2ff);
+  color: var(--color-primary, #003cbb);
+}
+
+.admin-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .pubmed-ref-box__list {
   display: flex;
   flex-direction: column;

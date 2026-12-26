@@ -14,6 +14,11 @@ function kubAnahtari(ad, etken, form) {
   return [ad, etken, form].map(d => d.trim().toLocaleLowerCase('tr-TR')).join('|');
 }
 
+function normUrunAnahtari(urun) {
+  const ad = String(urun?.urun_adi || '').trim().toLocaleLowerCase('tr-TR').replace(/ı/g, 'i');
+  return `${urun?.firma_id || ''}::${ad}`;
+}
+
 export default function Urunler() {
   const { currentUser } = useAuth();
   const { toast } = useToast();
@@ -299,6 +304,43 @@ export default function Urunler() {
     }
   }
 
+  async function handleYeniFormEkle(grup) {
+    const kaynak = grup?.formlar?.[0];
+    if (!kaynak) return;
+    resetForm();
+    setSeciliFirmaId(kaynak.firma_id || '');
+    setUrunAdi(kaynak.urun_adi || '');
+    setAtcKodu(kaynak.atc_kodu_4 || '');
+    setEskiAtc2(kaynak.atc_kodu || '');
+    try {
+      const res = await fetch(`/api/urun/detail?id=${kaynak.id}`);
+      const data = await res.json();
+      if (data.success && data.urun) {
+        setEtkenMadde(data.urun.etken_madde || '');
+      }
+    } catch {
+      // Etken madde elle girilebilir
+    }
+    setModalOpen(true);
+  }
+
+  const grupluUrunler = useMemo(() => {
+    const map = new Map();
+    for (const u of urunler) {
+      const anahtar = normUrunAnahtari(u);
+      if (!map.has(anahtar)) {
+        map.set(anahtar, {
+          anahtar,
+          urun_adi: u.urun_adi,
+          atc_kodu_4: u.atc_kodu_4 || u.atc_kodu || '',
+          formlar: [],
+        });
+      }
+      map.get(anahtar).formlar.push(u);
+    }
+    return Array.from(map.values());
+  }, [urunler]);
+
   const firmaOptions = useMemo(
     () =>
       firmalar
@@ -335,7 +377,9 @@ export default function Urunler() {
   return (
     <div>
       <div className="admin-panel__toolbar">
-        <span className="admin-panel__count">{urunler.length} ürün kayıtlı</span>
+        <span className="admin-panel__count">
+          {grupluUrunler.length} ürün ({urunler.length} form) kayıtlı
+        </span>
         <Button variant="primary" size="small" onClick={() => { resetForm(); setModalOpen(true); }}>
           + Ürün Ekle
         </Button>
@@ -357,17 +401,34 @@ export default function Urunler() {
               </tr>
             </thead>
             <tbody>
-              {urunler.map(u => (
-                <tr key={u.id}>
-                  <td className="admin-table td--bold">{u.urun_adi}</td>
+              {grupluUrunler.map(g => (
+                <tr key={g.anahtar}>
+                  <td className="admin-table td--bold">{g.urun_adi}</td>
                   <td>
                     <span className="admin-badge admin-badge--atc">
-                      {u.atc_kodu_4 || u.atc_kodu}
+                      {g.atc_kodu_4}
                     </span>
                   </td>
-                  <td className="admin-table td--muted">{u.kullanim_sekli || '—'}</td>
+                  <td>
+                    <div className="admin-form-chips">
+                      {g.formlar.map(f => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          className="admin-form-chip"
+                          onClick={() => handleDuzenle(f)}
+                          title="Bu formu düzenle"
+                        >
+                          {f.kullanim_sekli || 'Tanımlanmadı'}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
                   <td className="admin-table td--right">
-                    <Button variant="ghost" size="small" onClick={() => handleDuzenle(u)}>Düzenle</Button>
+                    <div className="admin-row-actions">
+                      <Button variant="ghost" size="small" onClick={() => handleYeniFormEkle(g)}>+ Form Ekle</Button>
+                      <Button variant="ghost" size="small" onClick={() => handleDuzenle(g.formlar[0])}>Düzenle</Button>
+                    </div>
                   </td>
                 </tr>
               ))}

@@ -20,7 +20,12 @@ import {
 // PRODUCT DETAILS SECTION
 // ============================================
 
-function ProductDetailsSection({ selectedUrun, usageType, posology }) {
+function normUrunAnahtari(urun) {
+  const ad = String(urun?.urun_adi || '').trim().toLocaleLowerCase('tr-TR').replace(/ı/g, 'i');
+  return `${urun?.firma_id || ''}::${ad}`;
+}
+
+function ProductDetailsSection({ selectedUrun, usageType, posology, formSecenekleri = [], onFormSelect }) {
   if (!selectedUrun) return null;
 
   return (
@@ -28,7 +33,22 @@ function ProductDetailsSection({ selectedUrun, usageType, posology }) {
       <div className="ui-divider" />
       <div className="kart3-grid3">
         <ReadonlyField label="Tedavi Alanı" value={selectedUrun.atc_kodu_4 || 'Tanımlanmadı'} />
-        <ReadonlyField label="Farmasötik Form" value={usageType} />
+        {formSecenekleri.length > 1 ? (
+          <SearchableSelect
+            label="Farmasötik Form"
+            labelVariant="subtle"
+            value={String(selectedUrun.id)}
+            onChange={(val) => {
+              if (val && val !== String(selectedUrun.id)) onFormSelect(val);
+            }}
+            options={formSecenekleri}
+            placeholder="Form seçiniz..."
+            searchPlaceholder="Form ara..."
+            preserveLegacyValue={false}
+          />
+        ) : (
+          <ReadonlyField label="Farmasötik Form" value={usageType} />
+        )}
         <ReadonlyField label="Pozoloji" value={posology} placeholder="Şikâyet seçilince gelir" />
       </div>
     </>
@@ -321,14 +341,54 @@ export default function Kart3TedaviUrun() {
     selectedRakipForm, setSelectedRakipForm,
   } = useFastCPR();
 
+  const urunGruplari = useMemo(() => {
+    const map = new Map();
+    for (const u of urunler) {
+      const anahtar = normUrunAnahtari(u);
+      if (!map.has(anahtar)) {
+        map.set(anahtar, {
+          anahtar,
+          urun_adi: u.urun_adi,
+          atc_kodu_4: u.atc_kodu_4 || '',
+          formlar: [],
+        });
+      }
+      map.get(anahtar).formlar.push(u);
+    }
+    return Array.from(map.values());
+  }, [urunler]);
+
+  const seciliGrup = useMemo(() => {
+    if (!selectedUrun) return null;
+    const anahtar = normUrunAnahtari(selectedUrun);
+    return urunGruplari.find((g) => g.anahtar === anahtar) || null;
+  }, [selectedUrun, urunGruplari]);
+
   const urunOptions = useMemo(
     () =>
-      urunler.map((u) => ({
-        value: String(u.id),
-        label: u.urun_adi,
-        searchText: `${u.urun_adi} ${u.atc_kodu_4 || ''}`,
+      urunGruplari.map((g) => {
+        const aktifFormUrunu =
+          seciliGrup?.anahtar === g.anahtar
+            ? String(selectedUrun.id)
+            : String(g.formlar[0].id);
+        const formMetni = g.formlar.map((f) => f.kullanim_sekli || '').filter(Boolean).join(' ');
+        return {
+          value: aktifFormUrunu,
+          label: g.urun_adi,
+          searchText: `${g.urun_adi} ${g.atc_kodu_4} ${formMetni}`,
+        };
+      }),
+    [urunGruplari, seciliGrup, selectedUrun]
+  );
+
+  const urunFormOptions = useMemo(
+    () =>
+      (seciliGrup?.formlar || []).map((f) => ({
+        value: String(f.id),
+        label: f.kullanim_sekli || 'Tanımlanmadı',
+        searchText: `${f.kullanim_sekli || ''}`,
       })),
-    [urunler]
+    [seciliGrup]
   );
 
   const isProductSelected = !!selectedUrun;
@@ -355,6 +415,8 @@ export default function Kart3TedaviUrun() {
           selectedUrun={selectedUrun}
           usageType={usageType}
           posology={posology}
+          formSecenekleri={urunFormOptions}
+          onFormSelect={handleUrunSelect}
         />
 
         <PatientProfileSection
