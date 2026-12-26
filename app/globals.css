@@ -3256,7 +3256,34 @@ body {
 
 .ui-combo__list {
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-1) 0;
+}
+
+.ui-combo__list::-webkit-scrollbar {
+  width: 9px;
+}
+
+.ui-combo__list::-webkit-scrollbar-track {
+  background: var(--surface-page);
+  border-left: 1px solid var(--border-subtle);
+}
+
+.ui-combo__list::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--surface-page);
+}
+
+.ui-combo__list::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .ui-combo__list {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 var(--surface-page);
+  }
 }
 
 .ui-combo__group + .ui-combo__group {
@@ -3444,6 +3471,10 @@ body {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 4px 0 10px;
+}
+
+.ui-combo-sheet__list::-webkit-scrollbar {
+  width: 6px;
 }
 
 .ui-combo-sheet__list .ui-combo__option {

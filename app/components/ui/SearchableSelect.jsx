@@ -26,6 +26,7 @@ export function SearchableSelect({
   clearable = true,
   preserveLegacyValue = true,
   disabled = false,
+  maxMenuHeight = 360,
   className = '',
   triggerClassName = '',
 }) {
@@ -82,11 +83,13 @@ export function SearchableSelect({
     const margin = 8;
     const gap = 4;
 
+    const targetMaxHeight = Math.max(160, Number(maxMenuHeight) || 360);
     const spaceBelow = viewportHeight - rect.bottom - margin;
     const spaceAbove = rect.top - margin;
-    const openUpward = spaceBelow < 240 && spaceAbove > spaceBelow;
+    const minPreferredSpace = Math.min(targetMaxHeight, 336);
+    const openUpward = spaceBelow < minPreferredSpace && spaceAbove > spaceBelow + 48;
     const availableHeight = openUpward ? spaceAbove - gap : spaceBelow - gap;
-    const maxListHeight = Math.max(120, Math.min(260, availableHeight - 8));
+    const maxListHeight = Math.max(140, Math.min(targetMaxHeight, availableHeight - 8));
 
     const width = Math.min(Math.max(rect.width, 200), viewportWidth - margin * 2);
     let left = rect.left;
@@ -111,7 +114,7 @@ export function SearchableSelect({
         maxListHeight: `${maxListHeight}px`,
       });
     }
-  }, []);
+  }, [maxMenuHeight]);
 
   const closeMenu = useCallback((returnFocus = false) => {
     setOpen(false);

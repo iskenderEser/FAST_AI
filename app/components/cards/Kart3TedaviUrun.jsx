@@ -273,6 +273,7 @@ function ClaimSection({
 
       <SearchableSelect
         sheetTitle="Hasta Şikayeti"
+        maxMenuHeight={388}
         value={selectedClaim}
         onChange={onClaimChange}
         options={claimOptions}
