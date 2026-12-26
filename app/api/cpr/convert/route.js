@@ -178,17 +178,7 @@ export async function POST(request) {
     }
 
     const profilUyarilari = bulProfilUyarilari(urunKaydi.populasyon_uyarilari, aktifHastaProfili)
-    const engelleyiciUyari = profilUyarilari.find(u =>
-      /kontrendike|kullanılmamalı/i.test(u.mesaj)
-    )
-    if (engelleyiciUyari) {
-      return NextResponse.json(
-        {
-          error: `${urun}, ${engelleyiciUyari.kriterEtiketi} profili için uygun değildir: ${engelleyiciUyari.mesaj}`,
-        },
-        { status: 400 }
-      )
-    }
+    const uyariMetni = profilUyarilari.map(u => `${u.kriterEtiketi}: ${u.mesaj}`).join(' ')
 
     const secilenHastaSikayeti = String(hasta_sikayeti || problem || claim || '').trim()
 
@@ -232,8 +222,15 @@ export async function POST(request) {
     const pozoloji = secilenEndikasyon.pozoloji
     const eriskinDisiProfil =
       aktifHastaProfili.yas_grubu !== 'eriskin' || aktifHastaProfili.ozel_durum !== 'yok'
-    const promptPozoloji = eriskinDisiProfil
-      ? `${pozoloji} (Not: Bu erişkin pozolojisidir; ${hastaProfiliEtiketi} profili için doz belirtmeden hekimin KÜB dozunu değerlendirmesini iste.)`
+    const pozolojiNotlari = []
+    if (eriskinDisiProfil) {
+      pozolojiNotlari.push(`Bu erişkin pozolojisidir; ${hastaProfiliEtiketi} profili için doz belirtmeden hekimin KÜB dozunu değerlendirmesini iste.`)
+    }
+    if (uyariMetni) {
+      pozolojiNotlari.push(`KÜB kısıt notu: ${uyariMetni}`)
+    }
+    const promptPozoloji = pozolojiNotlari.length > 0
+      ? `${pozoloji} (${pozolojiNotlari.join(' ')})`
       : pozoloji
 
     // Kayıtlı onaylı atc_claim varsa kullanılır, yoksa CPR ile aynı anda üretilir.

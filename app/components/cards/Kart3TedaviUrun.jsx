@@ -66,7 +66,10 @@ function PatientProfileSection({
   const gebelikUygun =
     hastaProfili.yas_grubu === 'eriskin' && hastaProfili.cinsiyet !== 'erkek';
   const profilUyarilari = bulProfilUyarilari(selectedUrun.populasyon_uyarilari, hastaProfili);
-  const etkenAdi = selectedUrun.etken_madde || selectedUrun.urun_adi;
+  const hamEtken = String(selectedUrun.etken_madde || selectedUrun.urun_adi || '').trim();
+  const etkenAdi = hamEtken
+    ? hamEtken.charAt(0).toLocaleUpperCase('tr-TR') + hamEtken.slice(1)
+    : '';
 
   return (
     <>
