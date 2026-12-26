@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import { kubOku } from '@/lib/kubClient'
-import { havuzdaBul } from '@/lib/urunHavuzu'
+import { havuzdaBul, adNorm } from '@/lib/urunHavuzu'
 
 // KÜB web'de arandığı için yanıt uzun sürebilir (saniye)
 export const maxDuration = 120
@@ -35,7 +35,14 @@ export async function POST(request) {
       })
     }
 
-    const kub = await kubOku({ ...aranan, yenidenOku })
+    let kub = await kubOku({ ...aranan, esdegerKabul: false, yenidenOku })
+    let esdegerKullanildi = false
+    if (!kub) {
+      kub = await kubOku({ ...aranan, esdegerKabul: true, yenidenOku })
+      if (kub && kub.urun_adi && adNorm(kub.urun_adi) !== adNorm(urun_adi)) {
+        esdegerKullanildi = true
+      }
+    }
     if (!kub) return NextResponse.json({ success: true, bulundu: false })
 
     return NextResponse.json({
@@ -45,6 +52,8 @@ export async function POST(request) {
       ozellikler: kub.ozellikler,
       endikasyonlar: kub.endikasyonlar,
       populasyon_uyarilari: kub.populasyon_uyarilari || {},
+      esdeger_kullanildi: esdegerKullanildi,
+      esdeger_urun_adi: esdegerKullanildi ? kub.urun_adi : '',
     })
   } catch (err) {
     console.error('KÜB okuma hatası:', err.message)

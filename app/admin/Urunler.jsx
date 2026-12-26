@@ -47,6 +47,7 @@ export default function Urunler() {
 
   // Özelliklerin okunduğu KÜB'ün adresi; boşsa özellikler elle girilmiştir
   const [kubAdresi, setKubAdresi]           = useState('');
+  const [kubEsdegerAd, setKubEsdegerAd]     = useState('');
   const [populasyonUyarilari, setPopulasyonUyarilari] = useState({});
   const [kubYukleniyor, setKubYukleniyor]   = useState(false);
   const [kubMesaji, setKubMesaji]           = useState('');
@@ -148,6 +149,7 @@ export default function Urunler() {
     setKubYukleniyor(false);
     if (sonuc?.bulundu) {
       setKubAdresi(sonuc.kub_adresi);
+      setKubEsdegerAd(sonuc.esdeger_kullanildi ? (sonuc.esdeger_urun_adi || 'eşdeğer ürün') : '');
       setPopulasyonUyarilari(sonuc.populasyon_uyarilari || {});
       setOzellikler(sonuc.ozellikler.join('\n'));
       // Yeni üründe veya yönetici "KÜB'den Getir" butonuna bastığında endikasyonlar da KÜB'den yenilenir
@@ -159,6 +161,7 @@ export default function Urunler() {
     // Önceki KÜB başka ürüne aitse bilgisi ekranda kalmasın
     if (kubAdresi) {
       setKubAdresi('');
+      setKubEsdegerAd('');
       setPopulasyonUyarilari({});
       setOzellikler('');
       if (!editUrun) setEndikasyonlar([BOS_ENDIKASYON]);
@@ -266,7 +269,7 @@ export default function Urunler() {
     setUrunAdi(''); setEtkenMadde(''); setEndikasyonlar([BOS_ENDIKASYON]);
     setAtcKodu(''); setEskiAtc2(''); setAtcOneri('');
     setKullanim(''); setOzellikler('');
-    setKubAdresi(''); setPopulasyonUyarilari({}); setKubYukleniyor(false); setKubMesaji('');
+    setKubAdresi(''); setKubEsdegerAd(''); setPopulasyonUyarilari({}); setKubYukleniyor(false); setKubMesaji('');
     sonKubAnahtari.current = '';
     setEditUrun(null); setMsg('');
   }
@@ -292,6 +295,7 @@ export default function Urunler() {
         setKullanim(d.kullanim_sekli || '');
         setOzellikler((d.ozellikler || []).join('\n'));
         setKubAdresi(d.kub_adresi || '');
+        setKubEsdegerAd('');
         setPopulasyonUyarilari(d.populasyon_uyarilari || {});
         setKubYukleniyor(false);
         setKubMesaji('');
@@ -548,6 +552,11 @@ export default function Urunler() {
             placeholder="Ürün adı, etken madde ve farmasötik form girilince KÜB'den gelir."
             rows={kubAdresi ? 10 : 3}
           />
+          {kubAdresi && kubEsdegerAd && (
+            <div className="admin-form__hint">
+              Bu markaya ait KÜB bulunamadı; aynı etken madde ve formdaki eşdeğer TİTCK KÜB&apos;ü getirildi ({kubEsdegerAd}).
+            </div>
+          )}
           {kubAdresi && (
             <div className="admin-form__hint">
               Özellikler KÜB&apos;den alındı. Kaydetmeden önce kontrol edin, hata varsa düzeltin:{' '}
