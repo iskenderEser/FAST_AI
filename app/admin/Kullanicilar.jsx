@@ -147,17 +147,17 @@ export default function Kullanicilar() {
                 <th>Tel (son 4)</th>
                 <th>Rol</th>
                 <th>Durum</th>
-                <th className="admin-table th--right">İşlem</th>
+                <th className="th--right th--nowrap">İşlem</th>
               </tr>
             </thead>
             <tbody>
               {kullanicilar.map(k => (
                 <tr key={k.id}>
-                  <td className="admin-table td--bold">{k.ad_soyad}</td>
-                  <td className="admin-table td--muted">****{k.telefon_son4}</td>
+                  <td className="td--bold td--nowrap">{k.ad_soyad}</td>
+                  <td className="td--muted td--nowrap">****{k.telefon_son4}</td>
                   <td><RolBadge rol={k.rol} /></td>
                   <td><Badge aktif={k.aktif} /></td>
-                  <td className="admin-table td--right">
+                  <td className="td--right td--nowrap">
                     <button
                       onClick={() => handleToggle(k.id, k.aktif)}
                       className={`admin-toggle-btn ${k.aktif ? 'admin-toggle-btn--deactivate' : 'admin-toggle-btn--activate'}`}

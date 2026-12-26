@@ -27,40 +27,47 @@ export default function AdminContent() {
   return (
     <div className="admin-layout">
 
-      <div className="admin-header">
-        <div>
-          <div className="admin-header__logo">
-            <button type="button" className="cursor-pointer" onClick={ekraniYenile} aria-label="Ekranı yenile" title="Yenile">
-              <img src="/fast_logo.svg" alt="FAST AI" className="brand-logo brand-logo--header" />
-            </button>
-            <span className="admin-header__panel-title">— {baslik}</span>
+      <header className="admin-header">
+        <div className="admin-shell admin-header__inner">
+          <div>
+            <div className="admin-header__logo">
+              <button type="button" className="cursor-pointer" onClick={ekraniYenile} aria-label="Ekranı yenile" title="Yenile">
+                <img src="/fast_logo.svg" alt="FAST AI" className="brand-logo brand-logo--header" />
+              </button>
+              <span className="admin-header__panel-title">— {baslik}</span>
+            </div>
+            <div className="admin-header__subtitle">{currentUser?.ad_soyad || currentUser?.rol}</div>
           </div>
-          <div className="admin-header__subtitle">{currentUser?.ad_soyad || currentUser?.rol}</div>
+          <Button variant="ghost" size="small" onClick={logout}>Çıkış</Button>
         </div>
-        <Button variant="ghost" size="small" onClick={logout}>Çıkış</Button>
-      </div>
+      </header>
 
-      <div className="admin-tabs">
-        {TABS.map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            onClick={() => setActiveTab(id)}
-            className={`admin-tab${activeTab === id ? ' admin-tab--active' : ''}`}
-          >
-            <Icon size={15} aria-hidden="true" />
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="admin-body">
-        <div className="admin-card">
-          {activeTab === 'firmalar'     && <Firmalar />}
-          {activeTab === 'kullanicilar' && <Kullanicilar />}
-          {activeTab === 'urunler'      && <Urunler />}
-          {activeTab === 'raporlar'     && <Raporlar />}
+      <nav className="admin-tabs" aria-label="Panel sekmeleri">
+        <div className="admin-shell admin-tabs__inner">
+          {TABS.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`admin-tab${activeTab === id ? ' admin-tab--active' : ''}`}
+            >
+              <Icon size={15} aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
-      </div>
+      </nav>
+
+      <main className="admin-body">
+        <div className="admin-shell">
+          <div className={`admin-card${activeTab === 'raporlar' ? ' admin-card--flush' : ''}`}>
+            {activeTab === 'firmalar'     && <Firmalar />}
+            {activeTab === 'kullanicilar' && <Kullanicilar />}
+            {activeTab === 'urunler'      && <Urunler />}
+            {activeTab === 'raporlar'     && <Raporlar />}
+          </div>
+        </div>
+      </main>
 
     </div>
   );

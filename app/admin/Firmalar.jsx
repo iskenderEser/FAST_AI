@@ -95,16 +95,16 @@ export default function Firmalar() {
                 <th>Firma Kodu</th>
                 <th>Firma Adı</th>
                 <th>Durum</th>
-                <th className="admin-table th--right">İşlem</th>
+                <th className="th--right th--nowrap">İşlem</th>
               </tr>
             </thead>
             <tbody>
               {firmalar.map(f => (
                 <tr key={f.id}>
-                  <td className="admin-table td--bold">{f.firma_kodu}</td>
+                  <td className="td--bold td--nowrap">{f.firma_kodu}</td>
                   <td>{f.firma_adi}</td>
                   <td><Badge aktif={f.aktif} /></td>
-                  <td className="admin-table td--right">
+                  <td className="td--right td--nowrap">
                     <button
                       onClick={() => handleToggle(f.id, f.aktif)}
                       className={`admin-toggle-btn ${f.aktif ? 'admin-toggle-btn--deactivate' : 'admin-toggle-btn--activate'}`}

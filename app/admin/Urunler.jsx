@@ -1,10 +1,9 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Sparkles, Loader2, Trash2 } from 'lucide-react';
+import { Sparkles, Loader2, Trash2, ArrowLeft, ExternalLink } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
-import { Modal } from '../components/ui/Modal';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
 import { useToast } from '../components/ui/Toast';
 
@@ -378,6 +377,218 @@ export default function Urunler() {
     [farmasotikFormlar]
   );
 
+  if (modalOpen) {
+    return (
+      <div className="admin-product-page">
+        <div className="admin-product-page__header">
+          <div className="admin-product-page__title-wrap">
+            <Button
+              variant="ghost"
+              size="small"
+              onClick={() => { setModalOpen(false); resetForm(); }}
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Ürünlere Dön</span>
+            </Button>
+            <h2 className="admin-product-page__title">
+              {editUrun ? 'Ürün Düzenle' : 'Yeni Ürün / Form Ekle'}
+            </h2>
+          </div>
+          <div className="admin-form__actions">
+            <Button variant="ghost" size="small" onClick={() => { setModalOpen(false); resetForm(); }}>
+              İptal
+            </Button>
+            <Button variant="primary" size="small" onClick={handleKaydet} disabled={saving || kubYukleniyor}>
+              {saving ? 'Kaydediliyor...' : 'Kaydet'}
+            </Button>
+          </div>
+        </div>
+
+        <div className="admin-product-grid">
+          <section className="admin-product-section">
+            <h3 className="admin-product-section__title">Temel Ürün Bilgileri</h3>
+
+            {isAdmin && (
+              <div className="admin-form__group">
+                <label className="admin-form__label">Firma *</label>
+                <SearchableSelect
+                  value={seciliFirmaId}
+                  onChange={setSeciliFirmaId}
+                  options={firmaOptions}
+                  placeholder="Seçiniz..."
+                  searchPlaceholder="Firma ara..."
+                  preserveLegacyValue={false}
+                />
+              </div>
+            )}
+
+            <div className="admin-form__group">
+              <label className="admin-form__label">Ürün Adı *</label>
+              <input
+                className="admin-form__input"
+                value={urunAdi}
+                onChange={e => setUrunAdi(e.target.value)}
+                onBlur={() => kubBilgisiGetir()}
+                placeholder="Örn: Zitromax"
+              />
+            </div>
+
+            <div className="admin-form__group">
+              <label className="admin-form__label">Etken Madde</label>
+              <input
+                className="admin-form__input"
+                value={etkenMadde}
+                onChange={e => setEtkenMadde(e.target.value)}
+                onBlur={() => kubBilgisiGetir()}
+                placeholder="Örn: azitromisin veya amoksisilin-klavulanik asit"
+              />
+              <div className="admin-form__hint">
+                Tek etken maddeyi düz yazın; kombine ürünlerde etken maddeleri tire (-) ile ayırın.
+              </div>
+            </div>
+
+            <div className="admin-form__group">
+              <label className="admin-form__label">Farmasötik Form *</label>
+              <SearchableSelect
+                value={kullanim}
+                onChange={handleFormDegis}
+                options={formOptions}
+                placeholder="Seçiniz..."
+                searchPlaceholder="Form ara..."
+                preserveLegacyValue={true}
+              />
+            </div>
+
+            <div className="admin-form__group admin-form__group--last">
+              <label className="admin-form__label">ATC Kodu (4. Seviye) *</label>
+              <div className="admin-form__row admin-form__row--center">
+                <div className="admin-form__flex">
+                  <SearchableSelect
+                    value={atcKodu}
+                    onChange={setAtcKodu}
+                    options={atcOptions}
+                    placeholder="AI Öner ile bulun veya seçin..."
+                    searchPlaceholder="4. seviye ATC kodu veya alt grup ara..."
+                    preserveLegacyValue={false}
+                  />
+                </div>
+                <Button variant="ghost" size="small" onClick={handleAtcOner} disabled={atcYukleniyor}>
+                  {atcYukleniyor ? (
+                    <Loader2 size={14} className="ui-spin" aria-hidden="true" />
+                  ) : (
+                    <>
+                      <Sparkles size={14} aria-hidden="true" />
+                      <span>AI Öner</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+              {!atcKodu && eskiAtc2 && (
+                <div className="admin-form__hint">
+                  Mevcut 2. seviye kod: {eskiAtc2} — 4. seviye ATC kodunu tanımlamak için &quot;AI Öner&quot; butonuna tıklayın.
+                </div>
+              )}
+              {atcOneri && <div className="admin-atc-oneri">{atcOneri}</div>}
+            </div>
+          </section>
+
+          <section className="admin-product-section">
+            <div className="admin-product-section__header">
+              <h3 className="admin-product-section__title">KÜB Özellikleri</h3>
+              <Button variant="ghost" size="small" onClick={() => kubBilgisiGetir({ yenidenAra: true })} disabled={kubYukleniyor}>
+                {kubYukleniyor ? (
+                  <Loader2 size={14} className="ui-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles size={14} aria-hidden="true" />
+                )}
+                <span>{kubYukleniyor ? 'KÜB okunuyor...' : "KÜB'den Getir"}</span>
+              </Button>
+            </div>
+
+            <textarea
+              className="admin-form__textarea admin-product-textarea"
+              value={ozellikler}
+              onChange={e => setOzellikler(e.target.value)}
+              readOnly={kubYukleniyor}
+              placeholder="Her satıra bir özellik. Ürün adı, etken madde ve farmasötik form girilince KÜB'den otomatik gelir."
+              rows={kubAdresi ? 12 : 8}
+            />
+
+            {kubAdresi && kubEsdegerAd && (
+              <div className="admin-kub-notice admin-kub-notice--info">
+                Bu markaya ait KÜB bulunamadı; aynı etken madde ve formdaki eşdeğer TİTCK KÜB&apos;ü getirildi ({kubEsdegerAd}).
+              </div>
+            )}
+            {kubAdresi && (
+              <div className="admin-kub-notice">
+                <span>Özellikler TİTCK KÜB belgesinden alındı. Kaydetmeden önce kontrol edin.</span>
+                <a href={kubAdresi} target="_blank" rel="noopener noreferrer" className="admin-kub-link">
+                  <span>KÜB&apos;ü aç</span>
+                  <ExternalLink size={12} aria-hidden="true" />
+                </a>
+              </div>
+            )}
+            {kubMesaji && <div className="admin-kub-notice admin-kub-notice--warn">{kubMesaji}</div>}
+          </section>
+        </div>
+
+        <section className="admin-product-section admin-product-section--full">
+          <div className="admin-product-section__header">
+            <h3 className="admin-product-section__title">
+              Onaylı Endikasyonlar ve Pozolojileri ({endikasyonlar.filter(s => s.endikasyon.trim()).length})
+            </h3>
+            <Button variant="ghost" size="small" onClick={handleEndikasyonEkle}>
+              + Endikasyon Ekle
+            </Button>
+          </div>
+
+          <div className="admin-endikasyon-list">
+            {endikasyonlar.map((satir, i) => (
+              <div key={i} className="admin-endikasyon-row">
+                <span className="admin-endikasyon-row__idx">{i + 1}</span>
+                <input
+                  className="admin-form__input"
+                  value={satir.endikasyon}
+                  onChange={e => handleEndikasyonDegis(i, 'endikasyon', e.target.value)}
+                  placeholder="Endikasyon (örn: Akut bronşit)"
+                  aria-label={`${i + 1}. endikasyon`}
+                />
+                <input
+                  className="admin-form__input"
+                  value={satir.pozoloji}
+                  onChange={e => handleEndikasyonDegis(i, 'pozoloji', e.target.value)}
+                  placeholder="Pozoloji (örn: Günde iki kez)"
+                  aria-label={`${i + 1}. endikasyonun pozolojisi`}
+                />
+                <Button
+                  variant="ghost"
+                  size="small"
+                  onClick={() => handleEndikasyonSil(i)}
+                  aria-label={`${i + 1}. endikasyonu sil`}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </Button>
+              </div>
+            ))}
+          </div>
+
+          <div className="admin-form__hint">
+            KÜB&apos;den gelen endikasyonlardan tanıtımını yapmadıklarınızı silebilirsiniz. Yeni satırda pozoloji bir öncekinden kopyalanır, farklıysa değiştirebilirsiniz.
+          </div>
+        </section>
+
+        {msg && <div className="admin-form__error">{msg}</div>}
+
+        <div className="admin-product-page__footer">
+          <Button variant="ghost" size="small" onClick={() => { setModalOpen(false); resetForm(); }}>İptal</Button>
+          <Button variant="primary" size="small" onClick={handleKaydet} disabled={saving || kubYukleniyor}>
+            {saving ? 'Kaydediliyor...' : 'Kaydet'}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <div className="admin-panel__toolbar">
@@ -399,16 +610,16 @@ export default function Urunler() {
             <thead>
               <tr>
                 <th>Ürün Adı</th>
-                <th>ATC Kodu</th>
+                <th className="th--nowrap">ATC Kodu</th>
                 <th>Farmasötik Form</th>
-                <th className="admin-table th--right">İşlem</th>
+                <th className="th--right th--nowrap">İşlem</th>
               </tr>
             </thead>
             <tbody>
               {grupluUrunler.map(g => (
                 <tr key={g.anahtar}>
-                  <td className="admin-table td--bold">{g.urun_adi}</td>
-                  <td>
+                  <td className="td--bold td--nowrap">{g.urun_adi}</td>
+                  <td className="td--nowrap">
                     <span className="admin-badge admin-badge--atc">
                       {g.atc_kodu_4}
                     </span>
@@ -428,7 +639,7 @@ export default function Urunler() {
                       ))}
                     </div>
                   </td>
-                  <td className="admin-table td--right">
+                  <td className="td--right td--nowrap">
                     <div className="admin-row-actions">
                       <Button variant="ghost" size="small" onClick={() => handleYeniFormEkle(g)}>+ Form Ekle</Button>
                       <Button variant="ghost" size="small" onClick={() => handleDuzenle(g.formlar[0])}>Düzenle</Button>
@@ -440,178 +651,6 @@ export default function Urunler() {
           </table>
         </div>
       )}
-
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => { setModalOpen(false); resetForm(); }}
-        title={editUrun ? 'Ürün Düzenle' : 'Yeni Ürün Ekle'}
-        size="default"
-      >
-        {isAdmin && (
-          <div className="admin-form__group">
-            <label className="admin-form__label">Firma *</label>
-            <SearchableSelect
-              value={seciliFirmaId}
-              onChange={setSeciliFirmaId}
-              options={firmaOptions}
-              placeholder="Seçiniz..."
-              searchPlaceholder="Firma ara..."
-              preserveLegacyValue={false}
-            />
-          </div>
-        )}
-
-        <div className="admin-form__group">
-          <label className="admin-form__label">Ürün Adı *</label>
-          <input className="admin-form__input" value={urunAdi} onChange={e => setUrunAdi(e.target.value)} onBlur={() => kubBilgisiGetir()} placeholder="Örn: Zitromax" />
-        </div>
-
-        <div className="admin-form__group">
-          <label className="admin-form__label">Etken Madde</label>
-          <input
-            className="admin-form__input"
-            value={etkenMadde}
-            onChange={e => setEtkenMadde(e.target.value)}
-            onBlur={() => kubBilgisiGetir()}
-            placeholder="Örn: azitromisin veya amoksisilin-klavulanik asit"
-          />
-          <div className="admin-form__hint">
-            Tek etken maddeyi düz yazın; kombine ürünlerde etken maddeleri tire (-) ile ayırın.
-          </div>
-        </div>
-
-        <div className="admin-form__group">
-          <label className="admin-form__label">Farmasötik Form *</label>
-          <SearchableSelect
-            value={kullanim}
-            onChange={handleFormDegis}
-            options={formOptions}
-            placeholder="Seçiniz..."
-            searchPlaceholder="Form ara..."
-            preserveLegacyValue={true}
-          />
-        </div>
-
-        <div className="admin-form__group">
-          <label className="admin-form__label">Onaylı Endikasyonlar ve Pozolojileri *</label>
-          {endikasyonlar.map((satir, i) => (
-            <div key={i} className="admin-form__group admin-form__row admin-form__row--center">
-              <div className="admin-form__flex">
-                <input
-                  className="admin-form__input"
-                  value={satir.endikasyon}
-                  onChange={e => handleEndikasyonDegis(i, 'endikasyon', e.target.value)}
-                  placeholder="Endikasyon (örn: Dismenore)"
-                  aria-label={`${i + 1}. endikasyon`}
-                />
-              </div>
-              <div className="admin-form__flex">
-                <input
-                  className="admin-form__input"
-                  value={satir.pozoloji}
-                  onChange={e => handleEndikasyonDegis(i, 'pozoloji', e.target.value)}
-                  placeholder="Pozoloji (örn: Günde iki kez)"
-                  aria-label={`${i + 1}. endikasyonun pozolojisi`}
-                />
-              </div>
-              <Button
-                variant="ghost"
-                size="small"
-                onClick={() => handleEndikasyonSil(i)}
-                aria-label={`${i + 1}. endikasyonu sil`}
-              >
-                <Trash2 size={14} aria-hidden="true" />
-              </Button>
-            </div>
-          ))}
-          <Button variant="ghost" size="small" onClick={handleEndikasyonEkle}>+ Endikasyon Ekle</Button>
-          <div className="admin-form__hint">
-            KÜB&apos;den gelen endikasyonlardan tanıtımını yapmadıklarınızı silin. Yeni satırda pozoloji bir öncekinden kopyalanır, farklıysa değiştirin.
-          </div>
-        </div>
-
-        <div className="admin-form__group">
-          <div className="admin-form__row admin-form__row--center">
-            <div className="admin-form__flex">
-              <label className="admin-form__label">Özellikler (her satır bir özellik)</label>
-            </div>
-            <Button variant="ghost" size="small" onClick={() => kubBilgisiGetir({ yenidenAra: true })} disabled={kubYukleniyor}>
-              {kubYukleniyor ? (
-                <Loader2 size={14} className="ui-spin" aria-hidden="true" />
-              ) : (
-                <Sparkles size={14} aria-hidden="true" />
-              )}
-              <span>{kubYukleniyor ? 'KÜB okunuyor...' : "KÜB'den Getir"}</span>
-            </Button>
-          </div>
-          <textarea
-            className="admin-form__textarea"
-            value={ozellikler}
-            onChange={e => setOzellikler(e.target.value)}
-            readOnly={kubYukleniyor}
-            placeholder="Ürün adı, etken madde ve farmasötik form girilince KÜB'den gelir."
-            rows={kubAdresi ? 10 : 3}
-          />
-          {kubAdresi && kubEsdegerAd && (
-            <div className="admin-form__hint">
-              Bu markaya ait KÜB bulunamadı; aynı etken madde ve formdaki eşdeğer TİTCK KÜB&apos;ü getirildi ({kubEsdegerAd}).
-            </div>
-          )}
-          {kubAdresi && (
-            <div className="admin-form__hint">
-              Özellikler KÜB&apos;den alındı. Kaydetmeden önce kontrol edin, hata varsa düzeltin:{' '}
-              <a href={kubAdresi} target="_blank" rel="noopener noreferrer">KÜB&apos;ü aç</a>
-            </div>
-          )}
-          {kubAdresi && (
-            <div className="admin-form__hint">
-              <small><em>Bilgiler TİTCK web sitesinden alınmıştır.</em></small>
-            </div>
-          )}
-          {kubMesaji && <div className="admin-form__hint">{kubMesaji}</div>}
-        </div>
-
-        <div className="admin-form__group admin-form__group--last">
-          <label className="admin-form__label">ATC Kodu (4. Seviye) *</label>
-          <div className="admin-form__row admin-form__row--center">
-            <div className="admin-form__flex">
-              <SearchableSelect
-                value={atcKodu}
-                onChange={setAtcKodu}
-                options={atcOptions}
-                placeholder="AI Öner ile bulun veya seçin..."
-                searchPlaceholder="4. seviye ATC kodu veya alt grup ara..."
-                preserveLegacyValue={false}
-              />
-            </div>
-            <Button variant="ghost" size="small" onClick={handleAtcOner} disabled={atcYukleniyor}>
-              {atcYukleniyor ? (
-                <Loader2 size={14} className="ui-spin" aria-hidden="true" />
-              ) : (
-                <>
-                  <Sparkles size={14} aria-hidden="true" />
-                  <span>AI Öner</span>
-                </>
-              )}
-            </Button>
-          </div>
-          {!atcKodu && eskiAtc2 && (
-            <div className="admin-form__hint">
-              Mevcut 2. seviye kod: {eskiAtc2} — 4. seviye ATC kodunu tanımlamak için &quot;AI Öner&quot; butonuna tıklayın.
-            </div>
-          )}
-          {atcOneri && <div className="admin-atc-oneri">{atcOneri}</div>}
-        </div>
-
-        {msg && <div className="admin-form__error">{msg}</div>}
-
-        <div className="admin-form__actions">
-          <Button variant="ghost" size="small" onClick={() => { setModalOpen(false); resetForm(); }}>İptal</Button>
-          <Button variant="primary" size="small" onClick={handleKaydet} disabled={saving || kubYukleniyor}>
-            {saving ? 'Kaydediliyor...' : 'Kaydet'}
-          </Button>
-        </div>
-      </Modal>
     </div>
   );
 }
