@@ -237,17 +237,15 @@ export function FastCPRProvider({ children }) {
         setUsageType(u.kullanim_sekli || '');
         setPosology(pozolojiBul(u.endikasyonlar, ''));
 
+        const engelUyari = bulEngelleyiciProfilUyarisi(u.populasyon_uyarilari, hastaProfili);
+        const aktifProfil = engelUyari ? VARSAYILAN_HASTA_PROFILI : hastaProfili;
+        const aktifPop = olusturPopulasyonNorm(aktifProfil);
+        if (engelUyari) {
+          setHastaProfili(VARSAYILAN_HASTA_PROFILI);
+          aktifProfilAnahtarRef.current = `${urunId}::${aktifPop}`;
+        }
+
         if (u.atc_kodu_4) {
-          const aktifPop = olusturPopulasyonNorm(hastaProfili);
-          const engelUyari = bulEngelleyiciProfilUyarisi(u.populasyon_uyarilari, hastaProfili);
-          if (engelUyari) {
-            setDbSikayetItems([]);
-            setProblems([]);
-            setClaims([]);
-            setAiSikayetItems([]);
-            setSikayetLoading(false);
-            return;
-          }
           // 4. Seviye ATC akışı: önce DB'deki profil eşleşen onaylı atc_problems kayıtlarına bak (0 token)
           const contentRes  = await fetch(`/api/cpr/get-content?atc4=${encodeURIComponent(u.atc_kodu_4)}&pop=${encodeURIComponent(aktifPop)}`);
           const contentData = await contentRes.json();
@@ -258,7 +256,7 @@ export function FastCPRProvider({ children }) {
 
           // DB'de bu profile ait henüz onaylı kayıt yoksa otomatik 10 hasta şikâyeti üret
           if (kayitliItems.length === 0) {
-            await fetchYeniSikayetOnerileri(u, [], hastaProfili);
+            await fetchYeniSikayetOnerileri(u, [], aktifProfil);
           }
         }
       }

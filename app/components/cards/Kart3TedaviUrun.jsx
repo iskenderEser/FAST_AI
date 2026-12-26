@@ -12,10 +12,16 @@ import { Pill } from '../ui/Pill';
 import {
   YAS_GRUBU_SECENEKLERI,
   CINSIYET_SECENEKLERI,
-  OZEL_DURUM_SECENEKLERI,
-  bulProfilUyarilari,
   bulEngelleyiciProfilUyarisi,
 } from '@/lib/hastaProfili';
+
+const KUB_KISIT_ETIKETLERI = [
+  { key: 'cocuk', label: 'Çocuk (0–17)' },
+  { key: 'ileri_yas', label: 'İleri Yaş (65+)' },
+  { key: 'gebelik', label: 'Gebelik / Emzirme' },
+  { key: 'bobrek', label: 'Böbrek yetmezliği' },
+  { key: 'karaciger', label: 'Karaciğer yetmezliği' },
+];
 
 // ============================================
 // PRODUCT DETAILS SECTION
@@ -64,14 +70,17 @@ function PatientProfileSection({
 }) {
   if (!selectedUrun) return null;
 
-  const gebelikUygun =
-    hastaProfili.yas_grubu === 'eriskin' && hastaProfili.cinsiyet !== 'erkek';
-  const profilUyarilari = bulProfilUyarilari(selectedUrun.populasyon_uyarilari, hastaProfili);
-  const engelleyiciUyari = bulEngelleyiciProfilUyarisi(selectedUrun.populasyon_uyarilari, hastaProfili);
   const hamEtken = String(selectedUrun.etken_madde || selectedUrun.urun_adi || '').trim();
   const etkenAdi = hamEtken
     ? hamEtken.charAt(0).toLocaleUpperCase('tr-TR') + hamEtken.slice(1)
     : '';
+  const uyarilarObj =
+    selectedUrun.populasyon_uyarilari && typeof selectedUrun.populasyon_uyarilari === 'object'
+      ? selectedUrun.populasyon_uyarilari
+      : {};
+  const kubKisitlari = KUB_KISIT_ETIKETLERI
+    .map((item) => ({ ...item, mesaj: String(uyarilarObj[item.key] || '').trim() }))
+    .filter((item) => item.mesaj);
 
   return (
     <>
@@ -85,16 +94,24 @@ function PatientProfileSection({
         <div className="kart3-profil-row">
           <span className="kart3-profil-row__label">Yaş Grubu</span>
           <div className="kart3-profil-chips">
-            {YAS_GRUBU_SECENEKLERI.map((opt) => (
-              <Pill
-                key={opt.id}
-                variant="default"
-                selected={hastaProfili.yas_grubu === opt.id}
-                onClick={() => onChange('yas_grubu', opt.id)}
-              >
-                {opt.label}
-              </Pill>
-            ))}
+            {YAS_GRUBU_SECENEKLERI.map((opt) => {
+              const yasEngel = bulEngelleyiciProfilUyarisi(
+                selectedUrun.populasyon_uyarilari,
+                { ...hastaProfili, yas_grubu: opt.id, ozel_durum: 'yok' }
+              );
+              return (
+                <Pill
+                  key={opt.id}
+                  variant="default"
+                  selected={hastaProfili.yas_grubu === opt.id}
+                  disabled={Boolean(yasEngel)}
+                  title={yasEngel ? yasEngel.mesaj : undefined}
+                  onClick={() => onChange('yas_grubu', opt.id)}
+                >
+                  {opt.label}
+                </Pill>
+              );
+            })}
           </div>
         </div>
 
@@ -114,38 +131,19 @@ function PatientProfileSection({
           </div>
         </div>
 
-        <div className="kart3-profil-row">
-          <span className="kart3-profil-row__label">Özel Durum</span>
-          <div className="kart3-profil-chips">
-            {OZEL_DURUM_SECENEKLERI.filter(opt => opt.id !== 'gebelik' || gebelikUygun).map((opt) => (
-              <Pill
-                key={opt.id}
-                variant="default"
-                selected={hastaProfili.ozel_durum === opt.id}
-                onClick={() => onChange('ozel_durum', opt.id)}
-              >
-                {opt.label}
-              </Pill>
-            ))}
-          </div>
-        </div>
-
-        {profilUyarilari.length > 0 && (
-          <div className="kart3-profil-warnings" role="alert">
-            {profilUyarilari.map((u) => (
-              <div key={u.key} className="kart3-profil-warning">
-                <AlertTriangle size={14} className="kart3-profil-warning__icon" aria-hidden="true" />
-                <div className="kart3-profil-warning__text">
-                  <strong>
-                    {etkenAdi}, {u.kriterEtiketi} grubu için önerilmemektedir!
-                  </strong>
-                  <span>{u.mesaj}</span>
-                  {engelleyiciUyari?.key === u.key && (
-                    <span>Bu profil için şikâyet ve CPR üretimi KÜB kısıtı nedeniyle kapatılmıştır.</span>
-                  )}
-                </div>
-              </div>
-            ))}
+        {kubKisitlari.length > 0 && (
+          <div className="kart3-kub-strip" role="note" aria-label="KÜB Kısıtları">
+            <div className="kart3-kub-strip__header">
+              <AlertTriangle size={13} className="kart3-kub-strip__icon" aria-hidden="true" />
+              <span>KÜB Kısıtları{etkenAdi ? ` — ${etkenAdi}` : ''}</span>
+            </div>
+            <ul className="kart3-kub-strip__list">
+              {kubKisitlari.map((item) => (
+                <li key={item.key}>
+                  <strong>{item.label}:</strong> {item.mesaj}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>
