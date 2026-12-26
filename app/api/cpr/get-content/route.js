@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { NextResponse } from 'next/server'
+import { normEndikasyonAnahtari } from '@/lib/hastaProfili'
 
 export async function GET(request) {
   try {
@@ -48,6 +49,7 @@ export async function GET(request) {
     if (atc_kodu_4) {
       const temizAtc4 = String(atc_kodu_4).trim().toUpperCase()
       const temizPop = String(searchParams.get('pop') || 'eriskin').trim().toLowerCase() || 'eriskin'
+      const arananEndikasyon = normEndikasyonAnahtari(searchParams.get('endikasyon') || '')
       const popListe =
         temizPop === 'eriskin_kadin' || temizPop === 'eriskin_erkek'
           ? ['eriskin', temizPop]
@@ -77,7 +79,11 @@ export async function GET(request) {
         claimBySira.set(Number(c.sira), c.claim)
       })
 
-      const items = (problems || []).map(p => ({
+      const suzulmusProblemler = arananEndikasyon
+        ? (problems || []).filter(p => normEndikasyonAnahtari(p.endikasyon) === arananEndikasyon)
+        : (problems || [])
+
+      const items = suzulmusProblemler.map(p => ({
         sira: p.sira,
         problem: p.problem,
         endikasyon: p.endikasyon || '',
@@ -91,7 +97,7 @@ export async function GET(request) {
         atc_kodu_4: temizAtc4,
         populasyon_norm: temizPop,
         items,
-        problems: problems || [],
+        problems: suzulmusProblemler,
         claims: claims || [],
       })
     }

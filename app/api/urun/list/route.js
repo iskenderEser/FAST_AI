@@ -29,7 +29,37 @@ export async function GET(request) {
     const { data, error } = await query
     if (error) throw error
 
-    return NextResponse.json({ success: true, urunler: data })
+    const urunListesi = data || []
+    const urunIdleri = urunListesi.map(u => u.id).filter(Boolean)
+    const endikasyonHaritasi = new Map()
+
+    if (urunIdleri.length > 0) {
+      const { data: endSatirlari, error: endHata } = await supabase
+        .from('urun_endikasyonlar')
+        .select('urun_id, sira, endikasyon, pozoloji')
+        .in('urun_id', urunIdleri)
+        .order('sira', { ascending: true })
+
+      if (!endHata && Array.isArray(endSatirlari)) {
+        for (const satir of endSatirlari) {
+          if (!endikasyonHaritasi.has(satir.urun_id)) {
+            endikasyonHaritasi.set(satir.urun_id, [])
+          }
+          endikasyonHaritasi.get(satir.urun_id).push({
+            sira: satir.sira,
+            endikasyon: satir.endikasyon,
+            pozoloji: satir.pozoloji,
+          })
+        }
+      }
+    }
+
+    const zenginUrunler = urunListesi.map(u => ({
+      ...u,
+      endikasyonlar: endikasyonHaritasi.get(u.id) || [],
+    }))
+
+    return NextResponse.json({ success: true, urunler: zenginUrunler })
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })
   }

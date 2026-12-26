@@ -56,7 +56,7 @@ function ProductDetailsSection({ selectedUrun, usageType, posology, formSecenekl
         ) : (
           <ReadonlyField label="Farmasötik Form" value={usageType} />
         )}
-        <ReadonlyField label="Pozoloji" value={posology} placeholder="Şikâyet seçilince gelir" />
+        <ReadonlyField label="Pozoloji" value={posology} placeholder="Endikasyon seçilince gelir" />
       </div>
     </>
   );
@@ -157,6 +157,8 @@ function PatientProfileSection({
 
 function ClaimSection({
   selectedUrun,
+  selectedEndikasyon,
+  onEndikasyonChange,
   dbSikayetItems,
   aiSikayetItems,
   sikayetLoading,
@@ -165,9 +167,25 @@ function ClaimSection({
   onClaimChange,
 }) {
   const hasAtc4 = Boolean(selectedUrun?.atc_kodu_4);
+  const endikasyonYuklendi = Array.isArray(selectedUrun?.endikasyonlar);
+
+  const endikasyonOptions = useMemo(() => {
+    const satirlar = Array.isArray(selectedUrun?.endikasyonlar) ? selectedUrun.endikasyonlar : [];
+    const seen = new Set();
+    const opts = [];
+    for (const satir of satirlar) {
+      const ad = String(satir?.endikasyon || '').trim();
+      if (!ad) continue;
+      const key = ad.toLocaleLowerCase('tr-TR');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      opts.push({ value: ad, label: ad, searchText: ad });
+    }
+    return opts;
+  }, [selectedUrun]);
 
   const claimOptions = useMemo(() => {
-    if (!hasAtc4) return [];
+    if (!hasAtc4 || !selectedEndikasyon) return [];
     const seen = new Set();
     const opts = [];
     for (const item of [...aiSikayetItems, ...dbSikayetItems]) {
@@ -181,7 +199,7 @@ function ClaimSection({
       });
     }
     return opts;
-  }, [hasAtc4, aiSikayetItems, dbSikayetItems]);
+  }, [hasAtc4, selectedEndikasyon, aiSikayetItems, dbSikayetItems]);
 
   if (!selectedUrun) return null;
 
@@ -196,6 +214,18 @@ function ClaimSection({
     );
   }
 
+  if (endikasyonYuklendi && endikasyonOptions.length === 0) {
+    return (
+      <>
+        <div className="ui-divider" />
+        <div className="ui-preview ui-preview--warm">
+          Bu ürün için henüz onaylı endikasyon ve pozoloji tanımlanmamış. Lütfen Yönetici Paneli &gt; Ürünler ekranından ekleyiniz.
+        </div>
+      </>
+    );
+  }
+
+  const endikasyonBekleniyor = !selectedEndikasyon;
   const butonEtiketi = dbSikayetItems.length === 0 && aiSikayetItems.length > 0
     ? 'Yeniden Üret'
     : 'Yeni Şikâyet Üret';
@@ -203,13 +233,29 @@ function ClaimSection({
   return (
     <>
       <div className="ui-divider" />
+      {endikasyonOptions.length === 1 ? (
+        <ReadonlyField label="Onaylı Endikasyon" value={endikasyonOptions[0].label} />
+      ) : (
+        <SearchableSelect
+          label="Onaylı Endikasyon"
+          sheetTitle="Onaylı Endikasyon"
+          value={selectedEndikasyon}
+          onChange={onEndikasyonChange}
+          options={endikasyonOptions}
+          placeholder="Endikasyon seçiniz..."
+          searchPlaceholder="Endikasyon ara..."
+          preserveLegacyValue={false}
+        />
+      )}
+
+      <div className="ui-divider" />
       <div className="kart3-sikayet-header">
         <label className="ui-field__label">Hasta Şikayeti</label>
         <Button
           variant="ghost"
           size="small"
           onClick={onYeniSikayetUret}
-          disabled={sikayetLoading}
+          disabled={endikasyonBekleniyor || sikayetLoading}
         >
           {sikayetLoading ? (
             <>
@@ -230,11 +276,13 @@ function ClaimSection({
         value={selectedClaim}
         onChange={onClaimChange}
         options={claimOptions}
-        disabled={sikayetLoading && claimOptions.length === 0}
+        disabled={endikasyonBekleniyor || (sikayetLoading && claimOptions.length === 0)}
         placeholder={
-          sikayetLoading && claimOptions.length === 0
-            ? 'Hasta şikâyetleri üretiliyor...'
-            : 'Şikayet seçiniz...'
+          endikasyonBekleniyor
+            ? 'Önce onaylı endikasyon seçiniz...'
+            : sikayetLoading && claimOptions.length === 0
+              ? 'Hasta şikâyetleri üretiliyor...'
+              : 'Şikayet seçiniz...'
         }
         searchPlaceholder="Şikayet ara..."
         preserveLegacyValue={false}
@@ -307,9 +355,9 @@ function CompetitorSection({
           searchPlaceholder="Form ara..."
         />
       </div>
-      <strong className="kart3-rakip-hint">
+      <p className="kart3-rakip-hint">
         Kombine etken maddeleri aralarında tire &quot;-&quot; işareti ile yazın. Örnek &quot;<code className="kart3-rakip-hint__code">amoksisilin-klavulanik asit</code>&quot; gibi.
-      </strong>
+      </p>
       {(selectedRakip || selectedRakipEtken || selectedRakipForm) && (
         <div className="ui-preview ui-preview--warm">
           Rakip: <strong>{selectedRakip || 'Belirtilmedi'}</strong>
@@ -336,6 +384,8 @@ export default function Kart3TedaviUrun() {
     hastaProfili,
     hastaProfiliEtiketi,
     handleHastaProfiliChange,
+    selectedEndikasyon,
+    handleEndikasyonChange,
     dbSikayetItems,
     aiSikayetItems,
     sikayetLoading,
@@ -440,6 +490,8 @@ export default function Kart3TedaviUrun() {
           <>
             <ClaimSection
               selectedUrun={selectedUrun}
+              selectedEndikasyon={selectedEndikasyon}
+              onEndikasyonChange={handleEndikasyonChange}
               dbSikayetItems={dbSikayetItems}
               aiSikayetItems={aiSikayetItems}
               sikayetLoading={sikayetLoading}

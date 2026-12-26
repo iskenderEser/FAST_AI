@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { generateText } from '@/lib/aiClient'
-import { getUrunEndikasyonlari } from '@/lib/urunEndikasyon'
+import { getUrunEndikasyonlari, bulEndikasyon } from '@/lib/urunEndikasyon'
 import { olusturSikayetProfilTalimati, bulProfilUyarilari, bulEngelleyiciProfilUyarisi } from '@/lib/hastaProfili'
 
 const YASAK_TESHIS_KALIP = /\b(tendinit|romatoid|osteoartrit|artrit|ankilozan|spondilit|bursit|lomber\s+disk|disk\s+patolojisi|tonsillofarenjit|farenjit|otitis\s+media|pnömoni|pnomoni|kandidiyazis|balanit|onikomikoz|tinea\s+pedis|tinea\s+korporis|tinea\s+kruris|dermatomikoz|odinofaji|lenfadenopati|dismenore|ülserasyon|ulserasyon)\b/i
@@ -59,7 +59,9 @@ function parseSikayetListesi(rawText, endikasyonSatirlari = []) {
     seen.add(key)
     sonuc.push({
       problem: metin,
-      endikasyon: endikasyonSatirlari[ham.no - 1]?.endikasyon || '',
+      endikasyon:
+        endikasyonSatirlari[ham.no - 1]?.endikasyon ||
+        (endikasyonSatirlari.length === 1 ? endikasyonSatirlari[0].endikasyon : ''),
     })
     if (sonuc.length === 10) break
   }
@@ -71,7 +73,7 @@ export async function POST(request) {
     const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
     if (!auth.ok) return auth.response
 
-    const { atc_kodu_4, urun_id, haric_tut, hasta_profili } = await request.json()
+    const { atc_kodu_4, urun_id, endikasyon, haric_tut, hasta_profili } = await request.json()
     const temizAtc4 = String(atc_kodu_4 || '').trim().toUpperCase()
 
     if (!/^[A-Z]\d{2}[A-Z]{2}$/.test(temizAtc4)) {
@@ -130,10 +132,20 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Hasta şikâyeti promptu bulunamadı' }, { status: 404 })
     }
 
+    const istekEndikasyon = String(endikasyon || '').trim()
+    const eslesenEndikasyon = istekEndikasyon
+      ? bulEndikasyon(endikasyonSatirlari, istekEndikasyon)
+      : null
+    const hedefEndikasyonSatirlari = eslesenEndikasyon
+      ? [eslesenEndikasyon]
+      : istekEndikasyon
+        ? [{ endikasyon: istekEndikasyon }]
+        : endikasyonSatirlari
+
     const sablonDegiskenleri = {
       atc_grubu: `${temizAtc4}${atcAciklama ? ` — ${atcAciklama}` : ''}`,
-      endikasyonlar: endikasyonSatirlari.length > 0
-        ? endikasyonSatirlari.map((e, i) => `\n${i + 1}. ${e.endikasyon}`).join('')
+      endikasyonlar: hedefEndikasyonSatirlari.length > 0
+        ? hedefEndikasyonSatirlari.map((e, i) => `\n${i + 1}. ${e.endikasyon}`).join('')
         : 'belirtilmedi',
       ozellikler: urunOzellikleri.length > 0
         ? urunOzellikleri.map(o => `- ${o}`).join('\n')
@@ -149,7 +161,11 @@ export async function POST(request) {
     )
     const profilTalimati = olusturSikayetProfilTalimati(hasta_profili)
     const uyariMetni = profilUyarilari.map(u => `${u.kriterEtiketi}: ${u.mesaj}`).join(' ')
+    const tekEndikasyonNotu = hedefEndikasyonSatirlari.length === 1
+      ? `SEÇİLİ ONAYLI ENDİKASYON (üreteceğin 10 hasta şikâyetinin tamamı yalnızca bu onaylı endikasyona ait olmalıdır; başka hastalık veya tabloya kayma ve endikasyon_no değerini 1 yaz):\n${hedefEndikasyonSatirlari[0].endikasyon}`
+      : ''
     const profilEk = [
+      tekEndikasyonNotu,
       profilTalimati
         ? `HEDEF HASTA PROFİLİ (üreteceğin şikâyetlerin tamamını bu profile uygun seç):\n${profilTalimati}`
         : '',
@@ -161,13 +177,13 @@ export async function POST(request) {
 
     let adaylar = parseSikayetListesi(
       await generateText(prompt, { temperature: 0.5, maxOutputTokens: 1500 }),
-      endikasyonSatirlari
+      hedefEndikasyonSatirlari
     )
 
     // Tıbbi terim filtresine takılan olursa tek seferde eksikleri tamamla
     if (adaylar.length < 10) {
       const yedekYanit = await generateText(prompt, { temperature: 0.6, maxOutputTokens: 1500 })
-      const ekAdaylar = parseSikayetListesi(yedekYanit, endikasyonSatirlari)
+      const ekAdaylar = parseSikayetListesi(yedekYanit, hedefEndikasyonSatirlari)
       const mevcutAnahtarlar = new Set(adaylar.map(a => a.problem.toLocaleLowerCase('tr-TR')))
       for (const ek of ekAdaylar) {
         const k = ek.problem.toLocaleLowerCase('tr-TR')

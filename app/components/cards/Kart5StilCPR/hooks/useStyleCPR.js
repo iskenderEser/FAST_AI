@@ -6,7 +6,7 @@ import { useFastCPR } from '../../../../context/FastCPRContext';
 import { useToast } from '../../../ui/Toast';
 import { buildDocDefinition, sanitizeFilename, downloadPDF, openPDF } from '../../../../utils/pdfUtils';
 import { STYLES, STYLE_LABELS } from '../constants';
-import { olusturPopulasyonNorm, bulEngelleyiciProfilUyarisi } from '@/lib/hastaProfili';
+import { olusturPopulasyonNorm, olusturBaglamAnahtari, bulEngelleyiciProfilUyarisi } from '@/lib/hastaProfili';
 
 const MAX_ALT_LITERATUR = 2;
 // iOS Safari asenkron fetch sonrası ses çalmayı engellemesin diye dokunuş anında HTMLAudioElement kilidini açan 1-örneklik sessiz WAV
@@ -32,6 +32,7 @@ export function useStyleCPR() {
   const {
     learningStyles,
     selectedUrun,
+    selectedEndikasyon,
     selectedSikayetObj,
     setSelectedSikayetObj,
     setDbSikayetItems,
@@ -203,7 +204,7 @@ export function useStyleCPR() {
     const hedefYazilanIndex = typeof secenekler?.targetIndex === 'number' ? secenekler.targetIndex : 0;
 
     const istekProfilAnahtari = selectedUrun?.id
-      ? `${selectedUrun.id}::${olusturPopulasyonNorm(hastaProfili)}`
+      ? olusturBaglamAnahtari(selectedUrun.id, hastaProfili, selectedEndikasyon)
       : '';
     const istekRakipAnahtari = [selectedRakip, selectedRakipEtken, selectedRakipForm]
       .map(s => String(s || '').trim())
@@ -244,7 +245,7 @@ export function useStyleCPR() {
           hasta_sikayeti: hastaSikayeti,
           atc_claim: mevcutAtcClaim,
           kullanim_sekli: usageType,
-          endikasyon: selectedSikayetObj?.endikasyon || '',
+          endikasyon: selectedSikayetObj?.endikasyon || selectedEndikasyon || '',
           rakip: selectedRakip,
           rakip_etken: selectedRakipEtken,
           rakip_form: selectedRakipForm,
@@ -362,6 +363,7 @@ export function useStyleCPR() {
     feedbackIds,
     currentUser,
     selectedUrun,
+    selectedEndikasyon,
     selectedSikayetObj,
     setSelectedSikayetObj,
     selectedClaimText,
@@ -452,6 +454,7 @@ export function useStyleCPR() {
       const kayitEndikasyon =
         pdfRecord.endikasyon ||
         selectedSikayetObj?.endikasyon ||
+        selectedEndikasyon ||
         (selectedUrun?.endikasyonlar?.length === 1 ? selectedUrun.endikasyonlar[0].endikasyon : '');
       setCprTexts(prev => ({ ...prev, [styleId]: eslesenCprItem.cpr }));
       setCprMetaByStyle(prev => ({
@@ -498,6 +501,7 @@ export function useStyleCPR() {
     await openPDF(docDef, fileName);
   }, [
     hazirPdfModal,
+    selectedEndikasyon,
     selectedSikayetObj,
     selectedUrun,
     hastaProfili,
@@ -587,7 +591,7 @@ export function useStyleCPR() {
           urun_id: selectedUrun.id,
           atc_kodu_4: selectedUrun.atc_kodu_4 || '',
           hasta_sikayeti: hastaSikayeti,
-          endikasyon: stilMeta?.endikasyon || selectedSikayetObj?.endikasyon || '',
+          endikasyon: stilMeta?.endikasyon || selectedSikayetObj?.endikasyon || selectedEndikasyon || '',
           atc_claim: atcClaimMetni,
           stil_kodu: birincilStil,
           rakip_urun: selectedRakip || '',
@@ -663,6 +667,7 @@ export function useStyleCPR() {
     }
   }, [
     selectedUrun,
+    selectedEndikasyon,
     learningStyles,
     cprTexts,
     cprMetaByStyle,
@@ -832,12 +837,13 @@ export function useStyleCPR() {
     const hedefEndikasyon =
       meta?.endikasyon ||
       selectedSikayetObj?.endikasyon ||
+      selectedEndikasyon ||
       (selectedUrun?.endikasyonlar?.length === 1 ? selectedUrun.endikasyonlar[0].endikasyon : '');
 
     if (!selectedUrun?.id || !hedefEndikasyon || mevcut.loading || mevcut.exhausted) return;
     if (mevcut.requestsUsed >= MAX_ALT_LITERATUR) return;
 
-    const istekProfilAnahtari = `${selectedUrun.id}::${olusturPopulasyonNorm(hastaProfili)}`;
+    const istekProfilAnahtari = olusturBaglamAnahtari(selectedUrun.id, hastaProfili, selectedEndikasyon || hedefEndikasyon);
     const istekRakipAnahtari = [selectedRakip, selectedRakipEtken, selectedRakipForm]
       .map(s => String(s || '').trim())
       .join('|');
@@ -963,6 +969,7 @@ export function useStyleCPR() {
     cprMetaByStyle,
     altLitByStyle,
     selectedUrun,
+    selectedEndikasyon,
     selectedSikayetObj,
     usageType,
     selectedRakip,

@@ -3722,7 +3722,10 @@ body {
 }
 
 .kart3-rakip-hint {
+  margin: 0;
   font-size: 11px;
+  font-weight: 400;
+  font-style: italic;
   color: var(--muted);
 }
 
@@ -3732,7 +3735,8 @@ body {
   background: #eef2ff;
   color: var(--color-primary);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 400;
+  font-style: italic;
 }
 
 /* ── PUBMED CLINICAL EVIDENCE CITATION BOX ──────────── */
