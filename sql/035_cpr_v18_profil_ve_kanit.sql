@@ -1,11 +1,3 @@
--- Profil, Problemden Özellik Seçimi ve PubMed Kanıtlı Güncelleme (temel v18)
--- Çalışan ve doğrulanan temel v13 (id = 57) birebir base alınmıştır.
--- Yalnızca 3 temiz ekleme yapılmıştır:
---   1. {hasta_profili} desteği (Claim ve Recommendation profille tutarlı kurulur)
---   2. Özellik seçiminin Claim'deki etkiden değil, doğrudan hasta şikâyeti (semptom)/problemin ihtiyacından gelmesi
---   3. {klinik_kanit} verisinin (varsa ve aynı özelliğin/problemin devamıysa) sayısal doğrulukla destekleyici kullanımı
--- Çelişkili kelime yasağı eklenmemiştir. Eski kayıtlar silinmez, yalnızca aktif = false yapılır.
-
 BEGIN;
 
 UPDATE public.cpr_prompts
@@ -43,17 +35,18 @@ Yazmadan önce şu sırayla düşün, düşündüklerini yazma:
 
 Sonra Proposition paragrafını bu tek özellik üzerinden şu sırayla yaz:
 
-1. Özellik: Cümleye {urun} ticari adıyla başla ve ürünün kendi etken madde adını kullanma. Doğrudan seçtiğin bu üstün farmakodinamik, farmakokinetik veya farmasötik özelliği somut KÜB verisiyle tanımla. Bu özelliğin belirlediğin klinik ihtiyaca nasıl hizmet ettiğini tek bir neden-sonuç cümlesiyle yaz.
+1. Özellik: Cümleye {urun} ticari adıyla başla ve ürünün kendi etken madde adını kullanma. Seçtiğin farmakodinamik, farmakokinetik veya farmasötik özelliği somut KÜB verisiyle tanımla. Bu özelliğin {endikasyon} tedavisinde nasıl katkı sağladığını tek bir neden-sonuç cümlesiyle yaz.
 
 2. Avantaj: Cümleye "Bu sayede," ile başla. Birinci cümlenin öznesi {urun} olduğu için ürün adını ve ölçüm detaylarını tekrar etme. Rakibin ticari adını değil, yalnızca etken maddesini yaz. Aşağıdaki sıraya göre tek bir cümle kur:
-- "Klinik çalışma kanıtı" doğrudan karşılaştırmalı ise: çalışmadaki sonucu ve varsa sayısal oranı değiştirmeden olumlu bir fiille yaz.
+- "Klinik çalışma kanıtı" doğrudan karşılaştırmalı ise: çalışmadaki sonucu ve varsa sayısal oranı değiştirmeden olumlu bir fiille yaz. Çalışma eşdeğer etkinlik gösteriyorsa bunu üstünlük gibi yazma. Varsa tolerabilite veya güvenlilik avantajını yaz; yoksa "benzer klinik etkinlik sağlar" ifadesini kullan.
 - Doğrudan karşılaştırmalı kanıt yoksa ve rakip KÜB'üne göre aynı parametrede ürün öndeyse: rakibin KÜB değerini "... olan [rakibin etken maddesine] göre" yapısıyla belirt ve ilacın neyi daha iyi yaptığını sade konuşma Türkçesiyle yaz.
-- Doğrudan karşılaştırmalı kanıt yoksa ve rakip KÜB'ünde aynı parametre ya da üstünlük yoksa: "Bu sayede, benzer etki gösteren [rakibin etken maddesi] kadar ve hatta daha fazla [klinik etki] sağlar." yapısını kur. Rakibin önde olduğu özellikleri anma.
+- Doğrudan karşılaştırmalı kanıt yoksa ve rakip KÜB'ünde aynı parametre ya da üstünlük yoksa avantaj cümlesini yazma; Özellik'ten doğrudan Yarar'a geç. Rakibin önde olduğu özellikleri anma.
 - Rakip seçilmemişse veya rakibin KÜB verisine ulaşılamamışsa avantaj cümlesini yazma.
 
 3. Yarar: Cümleye "Böylece hastalarınız," ile başla.
 - Bu cümleyi doğrudan avantajdaki klinik üstünlüğün, avantaj cümlesi yoksa özellikteki klinik etkinin doğal sonucu olarak kur.
 - Claim'deki örnek olayı tekrar etme ve etki cümlesini tersine çevirerek yazma. O etkinin altında yatan sorunun çözülmesiyle hastanın günlük yaşamında ve tedavisinde elde ettiği somut kazanımı tek bir neden-sonuç cümlesiyle ifade et.
+- "Klinik çalışma kanıtı" doğrudan karşılaştırmalı değilse, bu çalışmayı Avantaj cümlesine yazma. Bu çalışmayı, sunduğun yararı destekleyen bir kanıt olarak Yarar cümlesinde kısaca an ("... çalışmalarda da gösterildiği gibi").
 
 
 ÜÇÜNCÜ BÖLÜM: RECOMMENDATION

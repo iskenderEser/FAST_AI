@@ -320,7 +320,7 @@ export function useStyleCPR() {
       setTimeout(() => setBtnState(prev => ({ ...prev, [styleId]: 'idle' })), 2000);
     } catch (err) {
       console.error('Dönüşüm hatası:', err);
-      toast.error('CPR üretilirken bir hata oluştu.');
+      toast.error(err?.message || 'CPR üretilirken bir hata oluştu.');
       setBtnState(prev => ({ ...prev, [styleId]: 'error' }));
       setTimeout(() => setBtnState(prev => ({ ...prev, [styleId]: 'idle' })), 3000);
     } finally {
@@ -416,18 +416,23 @@ export function useStyleCPR() {
 
     if (styleId && eslesenCprItem?.cpr) {
       const kayitKanitlar = Array.isArray(pdfRecord.pubmed_kanitlari) ? pdfRecord.pubmed_kanitlari : [];
-      const kayitDuzey = pdfRecord.pubmed_kanit_duzeyi || (kayitKanitlar.length > 0 ? 'karsilastirmali' : 'yok');
+      const kayitDuzey = pdfRecord.pubmed_kanit_duzeyi || (kayitKanitlar.length > 0 ? 'urun_klinik' : 'yok');
+      const kayitEndikasyon =
+        pdfRecord.endikasyon ||
+        selectedSikayetObj?.endikasyon ||
+        (selectedUrun?.endikasyonlar?.length === 1 ? selectedUrun.endikasyonlar[0].endikasyon : '');
       setCprTexts(prev => ({ ...prev, [styleId]: eslesenCprItem.cpr }));
       setCprMetaByStyle(prev => ({
         ...prev,
         [styleId]: {
           hasta_sikayeti: pdfRecord.hasta_sikayeti || pdfRecord.claim || '',
-          endikasyon: pdfRecord.endikasyon || '',
+          endikasyon: kayitEndikasyon,
           atc_claim: pdfRecord.atc_claim || '',
           parts: pdfRecord.parts || null,
           pubmed_kanit_duzeyi: kayitDuzey,
           pubmed_kanitlari: kayitKanitlar,
           hasta_profili: pdfRecord.hasta_profili || '',
+          populasyon_norm: olusturPopulasyonNorm(hastaProfili),
           rakip_urun: pdfRecord.rakip_urun || '',
           rakip_etken: pdfRecord.rakip_etken || '',
           rakip_form: pdfRecord.rakip_form || '',
@@ -458,7 +463,16 @@ export function useStyleCPR() {
     });
     const fileName = sanitizeFilename(`FAST_CPR_${pdfRecord.urun || 'Rapor'}.pdf`);
     await openPDF(docDef, fileName);
-  }, [hazirPdfModal, setCprTexts, setCprMetaByStyle, setAltLitByStyle, setFeedbackIds]);
+  }, [
+    hazirPdfModal,
+    selectedSikayetObj,
+    selectedUrun,
+    hastaProfili,
+    setCprTexts,
+    setCprMetaByStyle,
+    setAltLitByStyle,
+    setFeedbackIds,
+  ]);
 
   const handleHazirPdfHayir = useCallback(async () => {
     const { styleId } = hazirPdfModal;
@@ -762,8 +776,18 @@ export function useStyleCPR() {
       message: '',
     };
 
-    if (!selectedUrun?.id || !meta?.endikasyon || mevcut.loading || mevcut.exhausted) return;
+    const hedefEndikasyon =
+      meta?.endikasyon ||
+      selectedSikayetObj?.endikasyon ||
+      (selectedUrun?.endikasyonlar?.length === 1 ? selectedUrun.endikasyonlar[0].endikasyon : '');
+
+    if (!selectedUrun?.id || !hedefEndikasyon || mevcut.loading || mevcut.exhausted) return;
     if (mevcut.requestsUsed >= MAX_ALT_LITERATUR) return;
+
+    const istekProfilAnahtari = `${selectedUrun.id}::${olusturPopulasyonNorm(hastaProfili)}`;
+    const istekRakipAnahtari = [selectedRakip, selectedRakipEtken, selectedRakipForm]
+      .map(s => String(s || '').trim())
+      .join('|');
 
     const haricPmidler = Array.from(
       new Set(
@@ -785,7 +809,7 @@ export function useStyleCPR() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           urun_id: selectedUrun.id,
-          endikasyon: meta.endikasyon,
+          endikasyon: hedefEndikasyon,
           kullanim_sekli: usageType,
           rakip: selectedRakip,
           rakip_etken: selectedRakipEtken,
@@ -797,60 +821,102 @@ export function useStyleCPR() {
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Alternatif çalışma aranamadı.');
 
+      const profilAyni =
+        !aktifProfilAnahtarRef?.current ||
+        aktifProfilAnahtarRef.current === istekProfilAnahtari;
+      const rakipAyni = aktifRakipRef.current === istekRakipAnahtari;
+
+      if (!rakipAyni) return;
+
+      let guncelAltLit;
+      let guncelMetaYama = null;
       if (!data.found || !data.kanit) {
-        setAltLitByStyle(prev => ({
-          ...prev,
-          [styleId]: {
-            ...mevcut,
-            loading: false,
-            exhausted: true,
-            requestsUsed: mevcut.requestsUsed + 1,
-            message: data.message || 'Kriterlere uyan başka klinik çalışma bulunamadı.',
-          },
-        }));
-        return;
-      }
-
-      const yeniKayit = { kanitDuzeyi: data.kanit_duzeyi, kanitlar: [data.kanit] };
-      const yeniHistory = [...mevcut.history, yeniKayit];
-      const yeniIndex = yeniHistory.length - 1;
-
-      setAltLitByStyle(prev => ({
-        ...prev,
-        [styleId]: {
+        guncelAltLit = {
+          ...mevcut,
+          loading: false,
+          exhausted: true,
+          requestsUsed: mevcut.requestsUsed + 1,
+          message: data.message || 'Kriterlere uyan başka klinik çalışma bulunamadı.',
+        };
+      } else {
+        const yeniKayit = { kanitDuzeyi: data.kanit_duzeyi, kanitlar: [data.kanit] };
+        const yeniHistory = [...mevcut.history, yeniKayit];
+        guncelAltLit = {
           loading: false,
           history: yeniHistory,
-          activeIndex: yeniIndex,
+          activeIndex: yeniHistory.length - 1,
           requestsUsed: mevcut.requestsUsed + 1,
           exhausted: mevcut.requestsUsed + 1 >= MAX_ALT_LITERATUR,
           message: '',
-        },
-      }));
-      setCprMetaByStyle(prev => ({
-        ...prev,
-        [styleId]: {
-          ...(prev[styleId] || {}),
+        };
+        guncelMetaYama = {
           pubmed_kanit_duzeyi: yeniKayit.kanitDuzeyi,
           pubmed_kanitlari: yeniKayit.kanitlar,
-        },
+        };
+      }
+
+      if (!profilAyni) {
+        if (profilBellekRef?.current) {
+          const kayit = profilBellekRef.current.get(istekProfilAnahtari);
+          if (kayit) {
+            profilBellekRef.current.set(istekProfilAnahtari, {
+              ...kayit,
+              altLitByStyle: { ...(kayit.altLitByStyle || {}), [styleId]: guncelAltLit },
+              ...(guncelMetaYama
+                ? {
+                    cprMetaByStyle: {
+                      ...(kayit.cprMetaByStyle || {}),
+                      [styleId]: {
+                        ...((kayit.cprMetaByStyle || {})[styleId] || {}),
+                        ...guncelMetaYama,
+                      },
+                    },
+                  }
+                : {}),
+            });
+          }
+        }
+        return;
+      }
+
+      setAltLitByStyle(prev => ({
+        ...prev,
+        [styleId]: guncelAltLit,
       }));
+      if (guncelMetaYama) {
+        setCprMetaByStyle(prev => ({
+          ...prev,
+          [styleId]: {
+            ...(prev[styleId] || {}),
+            ...guncelMetaYama,
+          },
+        }));
+      }
     } catch (err) {
       console.error('Alternatif literatür hatası:', err);
       toast.error('Alternatif çalışma aranırken hata oluştu.');
-      setAltLitByStyle(prev => ({
-        ...prev,
-        [styleId]: { ...mevcut, loading: false },
-      }));
+      if (
+        (!aktifProfilAnahtarRef?.current || aktifProfilAnahtarRef.current === istekProfilAnahtari) &&
+        aktifRakipRef.current === istekRakipAnahtari
+      ) {
+        setAltLitByStyle(prev => ({
+          ...prev,
+          [styleId]: { ...mevcut, loading: false },
+        }));
+      }
     }
   }, [
     cprMetaByStyle,
     altLitByStyle,
     selectedUrun,
+    selectedSikayetObj,
     usageType,
     selectedRakip,
     selectedRakipEtken,
     selectedRakipForm,
     hastaProfili,
+    profilBellekRef,
+    aktifProfilAnahtarRef,
     setAltLitByStyle,
     setCprMetaByStyle,
     toast,

@@ -6,7 +6,7 @@ import { getUrunEndikasyonlari, bulEndikasyon } from '@/lib/urunEndikasyon'
 import { extractCanonicalTrIngredients } from '@/lib/openFdaClient'
 import { getRakipBilgisi } from '@/lib/urunHavuzu'
 import { getPubmedKaniti } from '@/lib/pubmedHavuzu'
-import { normalizeHastaProfili, olusturHastaProfiliEtiketi } from '@/lib/hastaProfili'
+import { normalizeHastaProfili, olusturHastaProfiliEtiketi, bulProfilUyarilari } from '@/lib/hastaProfili'
 import { formatCprAsThreeParagraphs, extractCprParts } from '@/lib/cprParagraphFormatter'
 
 async function generateArkaPlanAtcClaim({
@@ -156,7 +156,7 @@ export async function POST(request) {
 
     const { data: urunKaydi } = await supabase
       .from('urunler')
-      .select('id, firma_id, atc_kodu, atc_kodu_4, etken_madde')
+      .select('id, firma_id, atc_kodu, atc_kodu_4, etken_madde, populasyon_uyarilari')
       .eq('id', urun_id)
       .eq('aktif', true)
       .single()
@@ -172,6 +172,19 @@ export async function POST(request) {
     if (!urunKaydi.atc_kodu_4) {
       return NextResponse.json(
         { error: 'Bu ürün için 4. seviye ATC kodu tanımlanmamış.' },
+        { status: 400 }
+      )
+    }
+
+    const profilUyarilari = bulProfilUyarilari(urunKaydi.populasyon_uyarilari, aktifHastaProfili)
+    const engelleyiciUyari = profilUyarilari.find(u =>
+      /kontrendike|kullanılmamalı/i.test(u.mesaj)
+    )
+    if (engelleyiciUyari) {
+      return NextResponse.json(
+        {
+          error: `${urun}, ${engelleyiciUyari.kriterEtiketi} profili için uygun değildir: ${engelleyiciUyari.mesaj}`,
+        },
         { status: 400 }
       )
     }
@@ -216,6 +229,11 @@ export async function POST(request) {
       hastaSikayeti: secilenHastaSikayeti,
     })
     const pozoloji = secilenEndikasyon.pozoloji
+    const eriskinDisiProfil =
+      aktifHastaProfili.yas_grubu !== 'eriskin' || aktifHastaProfili.ozel_durum !== 'yok'
+    const promptPozoloji = eriskinDisiProfil
+      ? `${pozoloji} (Not: Bu erişkin pozolojisidir; ${hastaProfiliEtiketi} profili için doz belirtmeden hekimin KÜB dozunu değerlendirmesini iste.)`
+      : pozoloji
 
     // Kayıtlı onaylı atc_claim varsa kullanılır, yoksa CPR ile aynı anda üretilir.
     // NOT: Veritabanına (atc_problems / atc_claims) kayıt BU AŞAMADA YAPILMAZ; yalnızca PDF Olarak Kaydet aşamasında yapılır.
@@ -301,7 +319,7 @@ export async function POST(request) {
         urun,
         etken_madde:    urunKaydi.etken_madde || 'belirtilmedi',
         kullanim_sekli,
-        pozoloji,
+        pozoloji:       promptPozoloji,
         ozellikler:     Array.isArray(ozellikler)
           ? ozellikler.map(o => `- ${o}`).join('\n')
           : (ozellikler || ''),
@@ -340,7 +358,7 @@ export async function POST(request) {
         urun,
         etken_madde:    urunKaydi.etken_madde || 'belirtilmedi',
         kullanim_sekli,
-        pozoloji,
+        pozoloji:       promptPozoloji,
         ozellikler:     Array.isArray(ozellikler)
           ? ozellikler.map(o => `- ${o}`).join('\n')
           : (ozellikler || ''),

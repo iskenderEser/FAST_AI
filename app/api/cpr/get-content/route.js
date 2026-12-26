@@ -48,12 +48,16 @@ export async function GET(request) {
     if (atc_kodu_4) {
       const temizAtc4 = String(atc_kodu_4).trim().toUpperCase()
       const temizPop = String(searchParams.get('pop') || 'eriskin').trim().toLowerCase() || 'eriskin'
+      const popListe =
+        temizPop === 'eriskin_kadin' || temizPop === 'eriskin_erkek'
+          ? ['eriskin', temizPop]
+          : [temizPop]
       const [{ data: problems, error: probErr }, { data: claims, error: claimErr }] = await Promise.all([
         supabase
           .from('atc_problems')
           .select('id, sira, problem, endikasyon, secim_sayisi, populasyon_norm')
           .eq('atc_kodu', temizAtc4)
-          .eq('populasyon_norm', temizPop)
+          .in('populasyon_norm', popListe)
           .eq('aktif', true)
           .order('secim_sayisi', { ascending: false })
           .order('sira', { ascending: true }),

@@ -351,6 +351,7 @@ export function FastCPRProvider({ children }) {
       }
 
       aktifProfilAnahtarRef.current = yeniAnahtar;
+      setSikayetLoading(false);
       setDbSikayetItems([]);
       setPosology(pozolojiBul(selectedUrun.endikasyonlar, ''));
       setAiSikayetItems([]);
