@@ -11,6 +11,9 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Sparkles,
+  Loader2,
+  CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
@@ -56,9 +59,10 @@ export default function TegUrunler() {
   const [durumFiltre, setDurumFiltre] = useState('tumu');
   const [loading, setLoading] = useState(true);
 
-  // Salt okunur detay görünümü
+  // Salt okunur detay görünümü ve içerik yükleme durumu
   const [incelenenUrun, setIncelenenUrun] = useState(null);
   const [detayYukleniyor, setDetayYukleniyor] = useState(false);
+  const [icerikYuklenenIdler, setIcerikYuklenenIdler] = useState({});
 
   const yukleTegFirmalar = useCallback(async () => {
     if (!isAdmin) return;
@@ -286,6 +290,49 @@ export default function TegUrunler() {
     }
   }
 
+  async function handleIcerikYukle(urun, { yenidenOku = false } = {}) {
+    setIcerikYuklenenIdler(prev => ({ ...prev, [urun.id]: true }));
+    try {
+      const res = await fetch('/api/teg/hydrate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ teg_urun_id: urun.id, yeniden_oku: yenidenOku }),
+      });
+      const data = await res.json();
+      if (data.success && data.bulundu && data.urun) {
+        const guncel = {
+          ...data.urun,
+          icerik_hazir: true,
+          bilesen_sayisi: Array.isArray(data.urun.bilesenler) ? data.urun.bilesenler.length : 0,
+          ozellik_sayisi: Array.isArray(data.urun.ozellikler) ? data.urun.ozellikler.length : 0,
+        };
+        const oncedenHazir = Boolean(urun.icerik_hazir);
+        setUrunler(prev => prev.map(u => (u.id === urun.id ? { ...u, ...guncel } : u)));
+        if (!oncedenHazir) {
+          setSayaclar(prev => ({ ...prev, icerik_hazir: prev.icerik_hazir + 1 }));
+        }
+        if (incelenenUrun?.id === urun.id) {
+          setIncelenenUrun(guncel);
+        }
+        toast.success(
+          data.kaynak === 'db'
+            ? `${urun.urun_adi} içerik kartı veritabanından getirildi.`
+            : `${urun.urun_adi} içerik kartı okundu ve kalıcı kaydedildi.`
+        );
+      } else {
+        toast.error(data.error || `${urun.urun_adi} için güvenilir etiket içerik tablosu bulunamadı.`);
+      }
+    } catch {
+      toast.error('İçerik kartı yüklenirken bağlantı hatası oluştu.');
+    } finally {
+      setIcerikYuklenenIdler(prev => {
+        const kopya = { ...prev };
+        delete kopya[urun.id];
+        return kopya;
+      });
+    }
+  }
+
   async function handleIncele(urun) {
     setIncelenenUrun(urun);
     setDetayYukleniyor(true);
@@ -304,8 +351,13 @@ export default function TegUrunler() {
   const toplamSayfa = Math.max(1, Math.ceil(toplamEslesen / SAYFA_BOYUTU));
 
   if (incelenenUrun) {
+    const icerikYukleniyor = Boolean(icerikYuklenenIdler[incelenenUrun.id]);
     const bilesenListesi = Array.isArray(incelenenUrun.bilesenler) ? incelenenUrun.bilesenler : [];
+    const ozellikListesi = Array.isArray(incelenenUrun.ozellikler) ? incelenenUrun.ozellikler : [];
     const beyanListesi = Array.isArray(incelenenUrun.beyanlar) ? incelenenUrun.beyanlar : [];
+    const yasVeKullanim = incelenenUrun.yas_ve_kullanim && typeof incelenenUrun.yas_ve_kullanim === 'object' ? incelenenUrun.yas_ve_kullanim : {};
+    const mevzuatKontrolleri = Array.isArray(yasVeKullanim.mevzuat_kontrolleri) ? yasVeKullanim.mevzuat_kontrolleri : [];
+    const icerikHazir = Boolean(incelenenUrun.icerik_hazir || bilesenListesi.length > 0);
 
     return (
       <div className="admin-product-page">
@@ -320,6 +372,28 @@ export default function TegUrunler() {
           </div>
 
           <div className="admin-form__actions">
+            {(!icerikHazir || isAdmin) && (
+              <Button
+                variant={icerikHazir ? 'ghost' : 'primary'}
+                size="small"
+                onClick={() => handleIcerikYukle(incelenenUrun, { yenidenOku: icerikHazir && isAdmin })}
+                disabled={icerikYukleniyor}
+              >
+                {icerikYukleniyor ? (
+                  <Loader2 size={14} className="ui-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles size={14} aria-hidden="true" />
+                )}
+                <span>
+                  {icerikYukleniyor
+                    ? 'İçerik Okunuyor...'
+                    : icerikHazir
+                      ? 'İçeriği Yeniden Oku'
+                      : 'İçerik Kartını Yükle'}
+                </span>
+              </Button>
+            )}
+
             <button
               type="button"
               onClick={() => handleAktifDegistir(incelenenUrun)}
@@ -363,6 +437,18 @@ export default function TegUrunler() {
                 <span className="admin-readonly-item__label">Form</span>
                 <span className="admin-readonly-item__value">{incelenenUrun.farmasotik_form || 'Belirtilmemiş'}</span>
               </div>
+              {yasVeKullanim.yas_grubu && (
+                <div className="admin-readonly-item">
+                  <span className="admin-readonly-item__label">Yaş Grubu</span>
+                  <span className="admin-readonly-item__value">{yasVeKullanim.yas_grubu}</span>
+                </div>
+              )}
+              {yasVeKullanim.gunluk_doz && (
+                <div className="admin-readonly-item">
+                  <span className="admin-readonly-item__label">Günlük Doz</span>
+                  <span className="admin-readonly-item__value">{yasVeKullanim.gunluk_doz}</span>
+                </div>
+              )}
               <div className="admin-readonly-item">
                 <span className="admin-readonly-item__label">Veri Kaynağı</span>
                 <span className="admin-readonly-item__value">{incelenenUrun.veri_kaynagi || '—'}</span>
@@ -371,7 +457,7 @@ export default function TegUrunler() {
 
             {incelenenUrun.icerik_adresi && (
               <div className="admin-kub-notice">
-                <span>Resmi etiket / içerik kaynağı kayıtlı.</span>
+                <span>Resmi etiket / içerik kaynağı doğrulandı (salt okunur).</span>
                 <a href={incelenenUrun.icerik_adresi} target="_blank" rel="noopener noreferrer" className="admin-kub-link">
                   <span>Kaynak Sayfa</span>
                   <ExternalLink size={12} aria-hidden="true" />
@@ -379,44 +465,91 @@ export default function TegUrunler() {
               </div>
             )}
 
-            {incelenenUrun.mevzuat_uyarisi && (
-              <div className="kart3-kub-strip" role="note" aria-label="Mevzuat Uyarısı">
+            {(incelenenUrun.mevzuat_uyarisi || yasVeKullanim.uyarilar || mevzuatKontrolleri.length > 0) && (
+              <div className="kart3-kub-strip" role="note" aria-label="Mevzuat ve Etiket Uyarıları">
                 <div className="kart3-kub-strip__header">
                   <AlertTriangle size={13} className="kart3-kub-strip__icon" aria-hidden="true" />
-                  <span>Mevzuat Uyarısı</span>
+                  <span>Mevzuat ve Etiket Uyarıları</span>
                 </div>
-                <p className="admin-teg-warn-text">{incelenenUrun.mevzuat_uyarisi}</p>
+                <ul className="kart3-kub-strip__list">
+                  {incelenenUrun.mevzuat_uyarisi && (
+                    <li>{incelenenUrun.mevzuat_uyarisi}</li>
+                  )}
+                  {yasVeKullanim.uyarilar && (
+                    <li><strong>Etiket Uyarısı:</strong> {yasVeKullanim.uyarilar}</li>
+                  )}
+                  {mevzuatKontrolleri.map((mk, idx) => (
+                    mk.uyari ? (
+                      <li key={idx}><strong>{mk.bilesen}:</strong> {mk.uyari}</li>
+                    ) : null
+                  ))}
+                </ul>
               </div>
             )}
           </section>
 
           <section className="admin-product-section">
             <h3 className="admin-product-section__title">
-              Etiket Bileşenleri &amp; Formülasyon ({bilesenListesi.length})
+              Formülasyon Özellikleri ({ozellikListesi.length})
             </h3>
             {detayYukleniyor ? (
               <div className="admin-panel__loading">Detaylar okunuyor...</div>
-            ) : bilesenListesi.length > 0 ? (
+            ) : ozellikListesi.length > 0 ? (
               <ul className="admin-readonly-bullets">
-                {bilesenListesi.map((b, idx) => (
-                  <li key={idx}>
-                    <strong>{b.ad || b.bilesen}</strong>
-                    {b.kimyasal_form ? ` (${b.kimyasal_form})` : ''}
-                    {b.miktar ? ` — ${b.miktar} ${b.birim || ''}` : ''}
-                    {b.brd_yuzde ? ` (%${b.brd_yuzde} BRD)` : ''}
-                  </li>
+                {ozellikListesi.map((oz, idx) => (
+                  <li key={idx}>{oz}</li>
                 ))}
               </ul>
             ) : (
               <div className="admin-kub-empty">
-                <p>Bu ürünün etiket içerik kartı henüz veritabanına yüklenmemiş.</p>
+                <p>Bu ürünün içerik kartı henüz veritabanına yüklenmemiş.</p>
                 <p className="admin-kub-empty__sub">
-                  İçerik ve pozoloji okuma adımı bağlandığında, ürün ilk seçildiğinde otomatik olarak kalıcı kaydedilecektir.
+                  Üstteki <strong>&quot;İçerik Kartını Yükle&quot;</strong> butonuna tıklayarak şimdi okuyabilir ve kalıcı kaydedebilirsiniz.
                 </p>
               </div>
             )}
           </section>
         </div>
+
+        <section className="admin-product-section admin-product-section--full">
+          <h3 className="admin-product-section__title">
+            Etiket Bileşenleri ({bilesenListesi.length})
+          </h3>
+          {detayYukleniyor ? (
+            <div className="admin-panel__loading">Yükleniyor...</div>
+          ) : bilesenListesi.length > 0 ? (
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Bileşen</th>
+                    <th>Kimyasal / Şelat Formu</th>
+                    <th className="th--nowrap">Miktar</th>
+                    <th className="th--nowrap">%BRD</th>
+                    <th className="th--nowrap">Porsiyon</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bilesenListesi.map((b, idx) => (
+                    <tr key={idx}>
+                      <td className="td--bold">{b.ad || b.bilesen}</td>
+                      <td>{b.kimyasal_form || '—'}</td>
+                      <td className="td--nowrap">
+                        {b.miktar !== null && b.miktar !== undefined ? `${b.miktar} ${b.birim || ''}` : '—'}
+                      </td>
+                      <td className="td--nowrap">{b.brd_yuzde !== null && b.brd_yuzde !== undefined ? `%${b.brd_yuzde}` : '—'}</td>
+                      <td className="td--nowrap td--muted">{b.porsiyon || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="admin-kub-empty">
+              Bileşen tablosu içerik kartı yüklendiğinde bu alanda salt okunur olarak listelenir.
+            </div>
+          )}
+        </section>
 
         <section className="admin-product-section admin-product-section--full">
           <h3 className="admin-product-section__title">
@@ -566,6 +699,7 @@ export default function TegUrunler() {
                   <th>Ürün Adı / Marka</th>
                   <th>Ana Firma</th>
                   <th className="th--nowrap">Form</th>
+                  <th className="th--nowrap">İçerik</th>
                   <th>Durum</th>
                   <th className="th--right th--nowrap">İşlem</th>
                 </tr>
@@ -589,6 +723,16 @@ export default function TegUrunler() {
                     </td>
                     <td className="td--muted">{u.ana_firma || 'Bilinmiyor'}</td>
                     <td className="td--nowrap td--muted">{u.farmasotik_form || '—'}</td>
+                    <td className="td--nowrap">
+                      {u.icerik_hazir ? (
+                        <span className="admin-kub-ready">
+                          <CheckCircle2 size={13} aria-hidden="true" />
+                          <span>Hazır</span>
+                        </span>
+                      ) : (
+                        <span className="td--muted">—</span>
+                      )}
+                    </td>
                     <td><Badge aktif={u.aktif} /></td>
                     <td className="td--right td--nowrap">
                       <div className="admin-toolbar-actions admin-toolbar-actions--end">
@@ -614,7 +758,7 @@ export default function TegUrunler() {
                 ))}
                 {urunler.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="admin-empty-cell">
+                    <td colSpan={7} className="admin-empty-cell">
                       {!isAdmin && sayaclar.toplam === 0
                         ? 'Firmanıza bağlı henüz Takviye Edici Gıda (TEG) ürünü bulunmuyor.'
                         : 'Filtre veya arama kriterine uygun TEG ürünü bulunamadı.'}
