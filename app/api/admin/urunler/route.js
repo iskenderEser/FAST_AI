@@ -4,6 +4,7 @@ import { hazirlaEndikasyonSatirlari, kaydetUrunEndikasyonlari } from '@/lib/urun
 import { titckAdresiMi } from '@/lib/kubClient'
 import { sahipsizUrunuBul } from '@/lib/urunHavuzu'
 import { sifirlaKatalogOnbellegi } from '@/app/api/urun/katalog/route'
+import { kaydetAdminAudit } from '@/lib/adminAudit'
 import { NextResponse } from 'next/server'
 
 const POPULASYON_ANAHTARLARI = ['cocuk', 'ileri_yas', 'gebelik', 'bobrek', 'karaciger']
@@ -172,6 +173,14 @@ export async function PATCH(request) {
         .select()
         .single()
       if (error) throw error
+      await kaydetAdminAudit({
+        baslik: 'Ürün tanıtım durumu güncellendi',
+        detay: `${data.urun_adi} · ${data.aktif ? 'Tanıtımda' : 'Tanıtım dışı'}`,
+        yapi: 'med',
+        ikon: 'box',
+        kullanici_id: auth.user.kullanici_id,
+        firma_id: data.firma_id || null,
+      })
       return NextResponse.json({ success: true, data })
     }
 
@@ -252,6 +261,14 @@ export async function PATCH(request) {
     if (error) throw error
     if (endikasyonSatirlari) await kaydetUrunEndikasyonlari(data.id, endikasyonSatirlari)
     sifirlaKatalogOnbellegi()
+    await kaydetAdminAudit({
+      baslik: 'Ürün tanıtım durumu güncellendi',
+      detay: `${data.urun_adi} · ${data.aktif ? 'Tanıtımda' : 'Tanıtım dışı'}`,
+      yapi: 'med',
+      ikon: 'box',
+      kullanici_id: auth.user.kullanici_id,
+      firma_id: data.firma_id || null,
+    })
     return NextResponse.json({ success: true, data })
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 })

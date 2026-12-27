@@ -1,0 +1,1471 @@
+/* ============================================
+   FAST ADMIN — Platform & Firma Yönetim Arayüzü
+   Mockup yerleşimi + FAST Kurumsal Renkleri (theme.css)
+   ============================================ */
+
+.fadmin-app {
+  --fa-navy: #111d32;
+  --fa-navy-hover: #1b2d4b;
+  --fa-navy-active: #243b61;
+  --fa-ink: #111827;
+  --fa-muted: #64748b;
+  --fa-line: #e2e8f0;
+  --fa-bg: #f5f7fb;
+  --fa-white: #ffffff;
+  --fa-blue: #003cbb;
+  --fa-blue-bright: #0b5fff;
+  --fa-blue-soft: #eff4ff;
+  --fa-teal: #168b85;
+  --fa-teal-soft: #e9f7f5;
+  --fa-orange: #ff751f;
+  --fa-red: #e30a17;
+  --fa-green: #16795b;
+  --fa-shadow: 0 3px 12px rgba(17, 29, 50, 0.04);
+  --fa-radius: 15px;
+
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  background: var(--fa-bg);
+  color: var(--fa-ink);
+  font-family: var(--sans);
+  font-size: 14px;
+}
+
+/* ── SOL YAN MENÜ (SIDEBAR) ─────────────────────────── */
+
+.fadmin-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: var(--fa-navy);
+  color: #eff4ff;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 16px 16px;
+  overflow-y: auto;
+  z-index: 85;
+}
+
+.fadmin-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 8px 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.fadmin-brand-logo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 0;
+  border-radius: 10px;
+  padding: 6px 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.fadmin-brand-logo {
+  height: 22px;
+  width: auto;
+  display: block;
+}
+
+.fadmin-brand-meta {
+  min-width: 0;
+}
+
+.fadmin-brand-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.fadmin-brand-sub {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: #93a6c2;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fadmin-nav {
+  display: flex;
+  flex-direction: column;
+}
+
+.fadmin-nav-label {
+  font-size: 10px;
+  letter-spacing: 1.15px;
+  text-transform: uppercase;
+  color: #7e92b0;
+  font-weight: 700;
+  margin: 22px 11px 7px;
+}
+
+.fadmin-nav-btn {
+  display: flex;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #c2d0e3;
+  text-align: left;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  margin: 2px 0;
+  font-weight: 550;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.fadmin-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.fadmin-nav-btn--active {
+  background: var(--fa-navy-active);
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 var(--fa-orange);
+}
+
+.fadmin-sidebar-foot {
+  margin-top: auto;
+  padding: 18px 6px 0;
+}
+
+.fadmin-user-note {
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  padding-top: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fadmin-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--fa-blue);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.fadmin-user-info {
+  min-width: 0;
+}
+
+.fadmin-user-info strong {
+  display: block;
+  font-size: 13px;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fadmin-user-info small {
+  display: block;
+  font-size: 11px;
+  color: #9babc2;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── ÜST ÇUBUK & ANA SAYFA ──────────────────────────── */
+
+.fadmin-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fadmin-topbar {
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 30px;
+  background: var(--fa-white);
+  border-bottom: 1px solid var(--fa-line);
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.fadmin-crumb {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--fa-muted);
+  white-space: nowrap;
+}
+
+.fadmin-crumb strong {
+  color: var(--fa-ink);
+  font-weight: 700;
+}
+
+.fadmin-top-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fadmin-mobile-toggle {
+  display: none;
+}
+
+.fadmin-mobile-backdrop {
+  display: none;
+}
+
+.fadmin-page {
+  max-width: 1520px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 26px 30px 46px;
+}
+
+.fadmin-page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.fadmin-page-heading h1 {
+  font-size: 27px;
+  line-height: 1.2;
+  margin: 0 0 6px;
+  letter-spacing: -0.7px;
+  font-weight: 760;
+  color: var(--fa-ink);
+}
+
+.fadmin-subtitle {
+  margin: 0;
+  color: var(--fa-muted);
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+/* ── BUTONLAR ───────────────────────────────────────── */
+
+.fadmin-btn {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--fa-line);
+  border-radius: 9px;
+  padding: 8px 12px;
+  color: var(--fa-ink);
+  background: var(--fa-white);
+  font-weight: 600;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.fadmin-btn:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.fadmin-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.fadmin-btn--primary {
+  border-color: var(--fa-blue);
+  background: var(--fa-blue);
+  color: #ffffff;
+  padding: 9px 15px;
+  font-size: 13px;
+}
+
+.fadmin-btn--primary:hover:not(:disabled) {
+  background: var(--fa-blue-bright);
+  border-color: var(--fa-blue-bright);
+}
+
+.fadmin-btn--teg {
+  border-color: var(--fa-teal);
+  background: var(--fa-teal);
+  color: #ffffff;
+  padding: 9px 15px;
+  font-size: 13px;
+}
+
+.fadmin-btn--teg:hover:not(:disabled) {
+  background: #117570;
+  border-color: #117570;
+}
+
+.fadmin-btn--danger {
+  color: var(--fa-red);
+}
+
+.fadmin-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: 0;
+  color: var(--fa-blue);
+  font-size: 12px;
+  font-weight: 650;
+  padding: 4px 0;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.fadmin-text-link:hover {
+  text-decoration: underline;
+}
+
+/* ── YAPI SEÇİCİ (SCOPEBAR — SADECE 2 RESMİ YAPI) ──── */
+
+.fadmin-scopebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.fadmin-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--fa-line);
+  padding: 4px;
+  background: var(--fa-white);
+  border-radius: 11px;
+  box-shadow: var(--fa-shadow);
+}
+
+.fadmin-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  border: 0;
+  padding: 8px 14px;
+  border-radius: 8px;
+  color: var(--fa-muted);
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.fadmin-seg-btn:hover {
+  background: #f1f5f9;
+  color: var(--fa-ink);
+}
+
+.fadmin-seg-btn--med-active {
+  background: var(--fa-blue);
+  color: #ffffff;
+}
+
+.fadmin-seg-btn--med-active:hover {
+  background: var(--fa-blue);
+  color: #ffffff;
+}
+
+.fadmin-seg-btn--teg-active {
+  background: var(--fa-teal);
+  color: #ffffff;
+}
+
+.fadmin-seg-btn--teg-active:hover {
+  background: var(--fa-teal);
+  color: #ffffff;
+}
+
+.fadmin-scope-caption {
+  font-size: 12px;
+  color: var(--fa-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* ── İKİ DEV YAPI ÖZET KARTLARI ─────────────────────── */
+
+.fadmin-structures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.fadmin-structure {
+  background: var(--fa-white);
+  border: 1px solid var(--fa-line);
+  border-top: 3px solid var(--st-accent);
+  border-radius: var(--fa-radius);
+  padding: 20px 21px 17px;
+  box-shadow: var(--fa-shadow);
+  min-width: 0;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.fadmin-structure--med {
+  --st-accent: var(--fa-blue);
+  --st-soft: var(--fa-blue-soft);
+}
+
+.fadmin-structure--teg {
+  --st-accent: var(--fa-teal);
+  --st-soft: var(--fa-teal-soft);
+}
+
+.fadmin-structure--selected {
+  border-color: var(--st-accent);
+  box-shadow: 0 0 0 1px var(--st-accent), 0 4px 16px rgba(0, 60, 187, 0.07);
+}
+
+.fadmin-structure-top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.fadmin-structure-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--st-soft);
+  color: var(--st-accent);
+  flex-shrink: 0;
+}
+
+.fadmin-structure h2 {
+  font-size: 17px;
+  margin: 0 0 3px;
+  letter-spacing: -0.3px;
+}
+
+.fadmin-structure-sub {
+  font-size: 11.5px;
+  color: var(--fa-muted);
+}
+
+.fadmin-arrow-btn {
+  margin-left: auto;
+  border: 1px solid var(--fa-line);
+  background: var(--fa-white);
+  color: var(--st-accent);
+  border-radius: 8px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.fadmin-arrow-btn:hover {
+  background: var(--st-soft);
+}
+
+.fadmin-source-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 16px 0 15px;
+}
+
+.fadmin-source-tag {
+  font-size: 11px;
+  background: var(--st-soft);
+  color: var(--st-accent);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-weight: 650;
+}
+
+.fadmin-structure-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid var(--fa-line);
+  padding-top: 13px;
+}
+
+.fadmin-structure-stat > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.fadmin-structure-stat > div + div {
+  padding-left: 12px;
+  border-left: 1px solid var(--fa-line);
+}
+
+.fadmin-structure-stat strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.1;
+  font-weight: 760;
+  letter-spacing: -0.5px;
+}
+
+.fadmin-structure-stat span {
+  font-size: 11px;
+  display: block;
+  color: var(--fa-muted);
+  margin-top: 4px;
+}
+
+/* ── METRİK KARTLARI VE PANELLER ────────────────────── */
+
+.fadmin-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 22px 0 12px;
+}
+
+.fadmin-section-head h2 {
+  font-size: 16px;
+  margin: 0;
+  letter-spacing: -0.2px;
+}
+
+.fadmin-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 13px;
+}
+
+.fadmin-metric {
+  background: var(--fa-white);
+  border: 1px solid var(--fa-line);
+  border-radius: 12px;
+  padding: 16px 17px;
+  box-shadow: var(--fa-shadow);
+  min-width: 0;
+}
+
+.fadmin-metric-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fa-muted);
+  font-weight: 600;
+}
+
+.fadmin-metric-value {
+  font-size: 28px;
+  font-weight: 760;
+  letter-spacing: -0.9px;
+  margin: 9px 0 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fadmin-metric-foot {
+  font-size: 11px;
+  color: var(--fa-muted);
+}
+
+.fadmin-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 13px;
+  margin-bottom: 17px;
+}
+
+.fadmin-mini {
+  background: var(--fa-white);
+  border: 1px solid var(--fa-line);
+  border-radius: 12px;
+  padding: 16px 17px;
+  box-shadow: var(--fa-shadow);
+}
+
+.fadmin-mini h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--fa-muted);
+  font-weight: 550;
+}
+
+.fadmin-mini strong {
+  display: block;
+  font-size: 25px;
+  letter-spacing: -0.8px;
+}
+
+.fadmin-mini small {
+  display: block;
+  color: var(--fa-muted);
+  font-size: 11px;
+  margin-top: 6px;
+}
+
+.fadmin-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(290px, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.fadmin-report-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.fadmin-panel {
+  background: var(--fa-white);
+  border: 1px solid var(--fa-line);
+  border-radius: var(--fa-radius);
+  box-shadow: var(--fa-shadow);
+  min-width: 0;
+}
+
+.fadmin-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 18px 19px 0;
+}
+
+.fadmin-panel-head h2,
+.fadmin-panel-head h3 {
+  font-size: 15px;
+  letter-spacing: -0.2px;
+  margin: 0;
+}
+
+.fadmin-panel-head p {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--fa-muted);
+}
+
+.fadmin-panel-body {
+  padding: 18px 19px;
+}
+
+/* ── GRAFİK & HALKA (CHART & RING) ──────────────────── */
+
+.fadmin-chart-legend {
+  display: flex;
+  gap: 15px;
+  font-size: 11.5px;
+  color: var(--fa-muted);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.fadmin-dot {
+  width: 9px;
+  height: 9px;
+  display: inline-block;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+
+.fadmin-chart {
+  height: 202px;
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  position: relative;
+}
+
+.fadmin-chart-y {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #8795a8;
+  padding: 0 4px 23px 0;
+  text-align: right;
+  flex-shrink: 0;
+  width: 34px;
+}
+
+.fadmin-plot {
+  flex: 1;
+  position: relative;
+  display: flex;
+  justify-content: space-around;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fadmin-gridlines {
+  position: absolute;
+  inset: 3px 0 23px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.fadmin-gridline {
+  border-top: 1px dashed #e3e8ef;
+}
+
+.fadmin-plotgroup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1;
+  min-width: 0;
+}
+
+.fadmin-bars {
+  height: calc(100% - 23px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.fadmin-bar {
+  width: 26%;
+  max-width: 18px;
+  min-width: 6px;
+  border-radius: 4px 4px 0 0;
+  transition: height 0.25s ease;
+}
+
+.fadmin-plotlabel {
+  height: 23px;
+  font-size: 10.5px;
+  display: grid;
+  place-items: center;
+  color: var(--fa-muted);
+  white-space: nowrap;
+}
+
+.fadmin-ring-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.fadmin-ring {
+  width: 106px;
+  height: 106px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.fadmin-ring::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  background: var(--fa-white);
+  border-radius: 50%;
+}
+
+.fadmin-ring-inner {
+  z-index: 1;
+  text-align: center;
+}
+
+.fadmin-ring-inner strong {
+  font-size: 24px;
+  letter-spacing: -0.8px;
+}
+
+.fadmin-ring-inner span {
+  display: block;
+  font-size: 10px;
+  color: var(--fa-muted);
+  margin-top: 2px;
+}
+
+.fadmin-ring-labels {
+  flex: 1;
+}
+
+.fadmin-ring-label {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 11.5px;
+  color: var(--fa-muted);
+  padding: 6px 0;
+}
+
+.fadmin-ring-label b {
+  margin-left: auto;
+  color: var(--fa-ink);
+  font-size: 13px;
+}
+
+.fadmin-quality-list {
+  display: grid;
+  gap: 12px;
+}
+
+.fadmin-quality-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--fa-muted);
+}
+
+.fadmin-quality-row b {
+  color: var(--fa-ink);
+}
+
+.fadmin-progress {
+  grid-column: 1 / -1;
+  height: 6px;
+  background: #edf1f6;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.fadmin-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 10px;
+}
+
+.fadmin-rank-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 1.3fr) 1fr 38px;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
+  margin: 13px 0;
+}
+
+.fadmin-rank-row > span {
+  color: var(--fa-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fadmin-rank-row > b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fadmin-rank-row .fadmin-progress {
+  grid-column: auto;
+  height: 8px;
+}
+
+/* ── FİLTRE ÇUBUĞU VE TABLO ─────────────────────────── */
+
+.fadmin-toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 18px;
+  flex-wrap: wrap;
+}
+
+.fadmin-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.fadmin-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--fa-line);
+  background: var(--fa-white);
+  border-radius: 9px;
+  padding: 0 11px;
+  min-width: 230px;
+  height: 38px;
+  color: #8795a8;
+}
+
+.fadmin-search input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  min-width: 0;
+  width: 100%;
+  color: var(--fa-ink);
+  font-size: 12.5px;
+}
+
+.fadmin-select {
+  height: 38px;
+  border: 1px solid var(--fa-line);
+  border-radius: 9px;
+  background: var(--fa-white);
+  color: var(--fa-ink);
+  padding: 0 11px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.fadmin-table-wrap {
+  overflow-x: auto;
+}
+
+.fadmin-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 650px;
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.fadmin-table th {
+  background: #f8fafc;
+  color: #5b6b82;
+  padding: 11px 17px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  border-top: 1px solid var(--fa-line);
+}
+
+.fadmin-table td {
+  border-top: 1px solid #edf0f5;
+  padding: 13px 17px;
+  vertical-align: middle;
+}
+
+.fadmin-table td strong {
+  font-weight: 650;
+  display: block;
+  margin-bottom: 3px;
+  color: var(--fa-ink);
+}
+
+.fadmin-table td small {
+  display: block;
+  font-size: 11px;
+  color: var(--fa-muted);
+  line-height: 1.4;
+}
+
+.fadmin-table tbody tr:hover {
+  background: #f9fbff;
+}
+
+.fadmin-table-foot {
+  padding: 13px 18px;
+  color: var(--fa-muted);
+  font-size: 11.5px;
+  border-top: 1px solid var(--fa-line);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* ── ROZETLER & BİLGİ BANTLARI ──────────────────────── */
+
+.fadmin-badge {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  line-height: 1.1;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.fadmin-badge--med {
+  color: var(--fa-blue);
+  background: var(--fa-blue-soft);
+}
+
+.fadmin-badge--teg {
+  color: var(--fa-teal);
+  background: var(--fa-teal-soft);
+}
+
+.fadmin-badge--on {
+  color: var(--fa-green);
+  background: #e7f6f0;
+}
+
+.fadmin-badge--off {
+  color: #64748b;
+  background: #f1f5f9;
+}
+
+.fadmin-badge--warn {
+  color: #9a5b13;
+  background: #fff3dd;
+}
+
+.fadmin-badge--bad {
+  color: var(--fa-red);
+  background: #fdecea;
+}
+
+.fadmin-badge--on::before,
+.fadmin-badge--off::before,
+.fadmin-badge--warn::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.fadmin-tagstack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.fadmin-info-band {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  background: #eff4ff;
+  border: 1px solid #dbe6fe;
+  color: #1e3a8a;
+  border-radius: 11px;
+  padding: 13px 15px;
+  margin-bottom: 16px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.fadmin-info-band--teg {
+  background: #eaf7f5;
+  border-color: #cdece7;
+  color: #135e59;
+}
+
+.fadmin-info-band--warn {
+  background: #fff8eb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.fadmin-info-band strong {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 700;
+}
+
+.fadmin-empty {
+  padding: 36px 20px;
+  text-align: center;
+  line-height: 1.6;
+  color: var(--fa-muted);
+  font-size: 13px;
+}
+
+.fadmin-note {
+  font-size: 11.5px;
+  color: var(--fa-muted);
+  line-height: 1.6;
+  margin: 13px 0 0;
+}
+
+/* ── DENETİM İZİ (AUDIT ROWS) ───────────────────────── */
+
+.fadmin-audit-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--fa-line);
+}
+
+.fadmin-audit-row:last-child {
+  border-bottom: 0;
+}
+
+.fadmin-audit-icon {
+  background: #f1f5f9;
+  border-radius: 9px;
+  color: #475569;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.fadmin-audit-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.fadmin-audit-body strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--fa-ink);
+}
+
+.fadmin-audit-body p {
+  font-size: 11.5px;
+  margin: 3px 0 0;
+  color: var(--fa-muted);
+  line-height: 1.45;
+}
+
+.fadmin-audit-time {
+  font-size: 11px;
+  color: var(--fa-muted);
+  white-space: nowrap;
+}
+
+/* ── SAĞ ÇEKMECE (DRAWER) & FORM ALANLARI ───────────── */
+
+.fadmin-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.44);
+  z-index: 950;
+  animation: fadeIn 0.16s ease;
+}
+
+.fadmin-drawer {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: min(600px, 100%);
+  background: var(--fa-white);
+  box-shadow: -18px 0 50px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-direction: column;
+}
+
+.fadmin-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--fa-line);
+  gap: 14px;
+}
+
+.fadmin-eyebrow {
+  font-size: 10px;
+  letter-spacing: 1.1px;
+  color: var(--fa-muted);
+  font-weight: 750;
+  text-transform: uppercase;
+  margin-bottom: 5px;
+}
+
+.fadmin-drawer-head h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  letter-spacing: -0.4px;
+}
+
+.fadmin-drawer-head p {
+  margin: 0;
+  color: var(--fa-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.fadmin-drawer-content {
+  padding: 20px 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.fadmin-drawer-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 15px 24px;
+  border-top: 1px solid var(--fa-line);
+  background: #fafbfd;
+}
+
+.fadmin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.fadmin-field label {
+  font-size: 12px;
+  color: #475569;
+  font-weight: 650;
+}
+
+.fadmin-input {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--fa-line);
+  border-radius: 9px;
+  background: var(--fa-white);
+  color: var(--fa-ink);
+  padding: 9px 12px;
+  font-size: 13px;
+}
+
+.fadmin-input:focus {
+  outline: none;
+  border-color: var(--fa-blue-bright);
+  box-shadow: 0 0 0 2px rgba(11, 95, 255, 0.16);
+}
+
+.fadmin-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fa-ink);
+  font-size: 13px;
+  padding: 11px 12px;
+  border: 1px solid var(--fa-line);
+  border-radius: 9px;
+  background: var(--fa-white);
+  cursor: pointer;
+}
+
+.fadmin-check + .fadmin-check {
+  margin-top: 6px;
+}
+
+.fadmin-check input {
+  accent-color: var(--fa-blue);
+}
+
+.fadmin-kv {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--fa-line);
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.fadmin-kv > span:first-child {
+  color: var(--fa-muted);
+}
+
+.fadmin-kv strong {
+  font-weight: 600;
+  color: var(--fa-ink);
+}
+
+.fadmin-detail-group {
+  margin-bottom: 20px;
+}
+
+.fadmin-detail-group h3 {
+  font-size: 13.5px;
+  margin: 0 0 9px;
+  color: var(--fa-ink);
+}
+
+.fadmin-detail-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: #334155;
+}
+
+.fadmin-detail-list li {
+  margin: 5px 0;
+}
+
+.fadmin-choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.fadmin-choice {
+  background: var(--fa-white);
+  border: 1px solid var(--fa-line);
+  border-radius: 11px;
+  text-align: left;
+  padding: 15px;
+  color: var(--fa-ink);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.fadmin-choice:hover {
+  border-color: var(--fa-blue);
+  background: #f8faff;
+}
+
+.fadmin-choice--teg:hover {
+  border-color: var(--fa-teal);
+  background: var(--fa-teal-soft);
+}
+
+.fadmin-choice strong {
+  display: block;
+  margin: 8px 0 5px;
+  font-size: 13.5px;
+}
+
+.fadmin-choice span {
+  display: block;
+  color: var(--fa-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+/* ── CANLI TEST KAPSAYICI ───────────────────────────── */
+
+.fadmin-test-bar {
+  background: var(--fa-white);
+  border: 1px solid var(--fa-line);
+  border-radius: var(--fa-radius);
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  box-shadow: var(--fa-shadow);
+  display: grid;
+  grid-template-columns: minmax(260px, 440px) 1fr auto;
+  gap: 16px;
+  align-items: end;
+}
+
+.fadmin-test-stage {
+  max-width: 920px;
+}
+
+.fadmin-test-stage .main-container {
+  padding: 0;
+  max-width: 100%;
+}
+
+/* ── MOBİL UYUMLULUK ────────────────────────────────── */
+
+@media (max-width: 1100px) {
+  .fadmin-app {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .fadmin-page {
+    padding: 22px;
+  }
+  .fadmin-topbar {
+    padding: 0 22px;
+  }
+  .fadmin-metric-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .fadmin-grid-2,
+  .fadmin-test-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 780px) {
+  .fadmin-app {
+    display: block;
+  }
+  .fadmin-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 252px;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+  }
+  .fadmin-sidebar--open {
+    transform: translateX(0);
+    box-shadow: 10px 0 36px rgba(15, 23, 42, 0.35);
+  }
+  .fadmin-mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.4);
+    z-index: 80;
+  }
+  .fadmin-mobile-toggle {
+    display: inline-flex;
+  }
+  .fadmin-topbar {
+    height: 60px;
+    padding: 0 14px;
+  }
+  .fadmin-page {
+    padding: 18px 14px 36px;
+  }
+  .fadmin-page-heading {
+    flex-wrap: wrap;
+  }
+  .fadmin-page-heading h1 {
+    font-size: 23px;
+  }
+  .fadmin-structures,
+  .fadmin-report-grid,
+  .fadmin-choice-grid {
+    grid-template-columns: 1fr;
+  }
+  .fadmin-mini-grid {
+    grid-template-columns: 1fr;
+  }
+  .fadmin-kv {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+}

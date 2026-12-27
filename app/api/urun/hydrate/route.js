@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import { urunKubDoldur } from '@/lib/urunKubDoldur'
+import { kaydetAdminAudit } from '@/lib/adminAudit'
 
 export const maxDuration = 120
 
@@ -27,6 +28,17 @@ export async function POST(request) {
     // Yönetici için veritabanında zaten KÜB varsa salt okunur mevcut veri döner; yeniden okutma yalnızca admin yetkisindedir
     const yenidenOku = auth.user.rol === 'admin' && govde?.yeniden_oku === true
     const sonuc = await urunKubDoldur(urunId, { yenidenOku })
+
+    if (sonuc?.bulundu && sonuc?.urun) {
+      await kaydetAdminAudit({
+        baslik: yenidenOku ? 'KÜB kartı TİTCK kaynağından yenilendi' : 'KÜB kartı doğrulandı',
+        detay: `${sonuc.urun.urun_adi} · Beşeri Tıbbi Ürünler`,
+        yapi: 'med',
+        ikon: 'file',
+        kullanici_id: auth.user.kullanici_id,
+        firma_id: sonuc.urun.firma_id || null,
+      })
+    }
 
     return NextResponse.json({
       success: true,

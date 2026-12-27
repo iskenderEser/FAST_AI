@@ -39,9 +39,10 @@ function pozolojiBul(endikasyonlar, endikasyon) {
   return new Set(satirlar.map(s => s.pozoloji)).size === 1 ? satirlar[0]?.pozoloji || '' : '';
 }
 
-export function FastCPRProvider({ children }) {
+export function FastCPRProvider({ children, overrideFirmaId = null }) {
 
   const { currentUser } = useAuth();
+  const etkinFirmaId = overrideFirmaId || currentUser?.firma_id || null;
 
   // ─── Ürün Listesi ───────────────────────────────────────────────
   const [urunler, setUrunler] = useState([]);
@@ -124,8 +125,7 @@ export function FastCPRProvider({ children }) {
     if (!currentUser) return;
     async function loadUrunler() {
       try {
-        const firmaId = currentUser?.firma_id;
-        const url = firmaId ? `/api/urun/list?firma_id=${firmaId}` : '/api/urun/list';
+        const url = etkinFirmaId ? `/api/urun/list?firma_id=${encodeURIComponent(etkinFirmaId)}` : '/api/urun/list';
         const res  = await fetch(url);
         const data = await res.json();
         if (data.success) setUrunler(data.urunler);
@@ -154,7 +154,7 @@ export function FastCPRProvider({ children }) {
     loadUrunler();
     loadFarmasotikFormlar();
     loadRakipKatalog();
-  }, [currentUser]);
+  }, [currentUser, etkinFirmaId]);
 
   async function fetchYeniSikayetOnerileri(
     urunObj,

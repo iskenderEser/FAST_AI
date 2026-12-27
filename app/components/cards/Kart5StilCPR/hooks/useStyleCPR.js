@@ -235,7 +235,7 @@ export function useStyleCPR() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           kullanici_id: currentUser?.kullanici_id,
-          firma_id: currentUser?.firma_id,
+          firma_id: currentUser?.firma_id || selectedUrun?.firma_id,
           urun_id: selectedUrun?.id,
           stil: styleId,
           urun: selectedUrun.urun_adi,
@@ -587,7 +587,7 @@ export function useStyleCPR() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           kullanici_id: currentUser.kullanici_id,
-          firma_id: currentUser.firma_id,
+          firma_id: currentUser.firma_id || selectedUrun?.firma_id,
           urun_id: selectedUrun.id,
           atc_kodu_4: selectedUrun.atc_kodu_4 || '',
           hasta_sikayeti: hastaSikayeti,

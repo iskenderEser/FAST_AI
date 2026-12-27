@@ -307,7 +307,9 @@ async function main() {
   console.log(`public.firmalar.aktif / urunler : DEĞİŞTİRİLMEDİ`)
 }
 
-main().catch((err) => {
-  console.error('TEG seed hatası:', err.message)
-  process.exit(1)
-})
+if (process.argv[1] === __filename) {
+  main().catch((err) => {
+    console.error('TEG seed hatası:', err.message)
+    process.exit(1)
+  })
+}

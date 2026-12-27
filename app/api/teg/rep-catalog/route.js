@@ -100,11 +100,16 @@ export async function GET(request) {
     if (!isAdmin) {
       query = query.eq('firma_id', auth.user.firma_id)
     } else {
-      const arama = String(searchParams.get('arama') || '').trim().replace(/[\\%_(),]/g, ' ')
-      if (arama) {
-        query = query.or(`urun_adi.ilike.%${arama}%,barkod.ilike.%${arama}%,marka.ilike.%${arama}%,ana_firma.ilike.%${arama}%`)
+      const istekFirmaId = String(searchParams.get('firma_id') || '').trim()
+      if (istekFirmaId) {
+        query = query.eq('firma_id', istekFirmaId)
+      } else {
+        const arama = String(searchParams.get('arama') || '').trim().replace(/[\\%_(),]/g, ' ')
+        if (arama) {
+          query = query.or(`urun_adi.ilike.%${arama}%,barkod.ilike.%${arama}%,marka.ilike.%${arama}%,ana_firma.ilike.%${arama}%`)
+        }
+        query = query.limit(500)
       }
-      query = query.limit(500)
     }
 
     const { data, error } = await query

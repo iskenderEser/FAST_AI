@@ -1,0 +1,776 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Search,
+  RefreshCw,
+  ArrowRight,
+  ShieldCheck,
+  AlertTriangle,
+  ExternalLink,
+  Sparkles,
+  Loader2,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
+import { useToast } from '../../components/ui/Toast';
+import { AdminDrawer, ScopeBar, ScopeTag, YAPI_ETIKETLERI } from '../AdminDrawer';
+
+const SAYFA_BOYUTU = 50;
+const fmt = (n) => Number(n || 0).toLocaleString('tr-TR');
+
+const KUB_KISIT_BASLIKLARI = [
+  { key: 'cocuk', label: 'Çocuk (0–17)' },
+  { key: 'ileri_yas', label: 'İleri Yaş (65+)' },
+  { key: 'gebelik', label: 'Gebelik / Emzirme' },
+  { key: 'bobrek', label: 'Böbrek yetmezliği' },
+  { key: 'karaciger', label: 'Karaciğer yetmezliği' },
+];
+
+function KartDurumRozeti({ durum }) {
+  if (durum === 'ready') {
+    return <span className="fadmin-badge fadmin-badge--on">Kart hazır</span>;
+  }
+  if (durum === 'review') {
+    return <span className="fadmin-badge fadmin-badge--warn">İnceleme / uyarı</span>;
+  }
+  return <span className="fadmin-badge fadmin-badge--off">Kart eksik</span>;
+}
+
+export default function ProductsView({
+  yapi,
+  onYapiChange,
+  izinliYapilar,
+  isAdmin,
+  onOpenSyncDrawer,
+  onDataChanged,
+}) {
+  const { toast } = useToast();
+
+  const [urunler, setUrunler] = useState([]);
+  const [toplamEslesen, setToplamEslesen] = useState(0);
+  const [sayaclar, setSayaclar] = useState({ toplam: 0, tanitimda: 0, bekleyen_kart: 0 });
+  const [loading, setLoading] = useState(true);
+
+  const [arama, setArama] = useState('');
+  const [aramaSorgu, setAramaSorgu] = useState('');
+  const [durumFiltre, setDurumFiltre] = useState('all'); // all | active | passive | reference
+  const [kartFiltre, setKartFiltre] = useState('all'); // all | ready | pending | review
+  const [sayfa, setSayfa] = useState(1);
+
+  // Detay çekmecesi durumu
+  const [seciliSatir, setSeciliSatir] = useState(null);
+  const [detayVeri, setDetayVeri] = useState(null);
+  const [detayYukleniyor, setDetayYukleniyor] = useState(false);
+  const [kartOkunuyor, setKartOkunuyor] = useState(false);
+  const [seciliAktiflik, setSeciliAktiflik] = useState(true);
+  const [durumKaydediliyor, setDurumKaydediliyor] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setAramaSorgu(arama.trim());
+      setSayfa(1);
+    }, 260);
+    return () => clearTimeout(t);
+  }, [arama]);
+
+  useEffect(() => {
+    setSayfa(1);
+    setDurumFiltre('all');
+    setKartFiltre('all');
+    setArama('');
+    setAramaSorgu('');
+    setSeciliSatir(null);
+    setDetayVeri(null);
+  }, [yapi]);
+
+  const yukleUrunler = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        yapi,
+        durum: durumFiltre,
+        kart: kartFiltre,
+        sayfa: String(sayfa),
+        sayfa_boyutu: String(SAYFA_BOYUTU),
+      });
+      if (aramaSorgu) params.set('arama', aramaSorgu);
+
+      const res = await fetch(`/api/admin/catalog-products?${params.toString()}`);
+      const json = await res.json();
+      if (json.success) {
+        setUrunler(json.urunler || []);
+        setToplamEslesen(json.toplam_eslesen || 0);
+        if (json.sayaclar) setSayaclar(json.sayaclar);
+      } else {
+        toast.error(json.error || 'Ürün kataloğu yüklenemedi.');
+      }
+    } catch {
+      toast.error('Ürün kataloğu yüklenemedi.');
+    } finally {
+      setLoading(false);
+    }
+  }, [yapi, durumFiltre, kartFiltre, sayfa, aramaSorgu, toast]);
+
+  useEffect(() => {
+    yukleUrunler();
+  }, [yukleUrunler]);
+
+  async function acUrunDrawer(satir) {
+    setSeciliSatir(satir);
+    setSeciliAktiflik(Boolean(satir.aktif));
+    setDetayVeri(null);
+    setDetayYukleniyor(true);
+
+    try {
+      if (yapi === 'med') {
+        const res = await fetch(`/api/urun/detail?id=${encodeURIComponent(satir.id)}&hydrate=0`);
+        const json = await res.json();
+        if (json.success && json.urun) {
+          setDetayVeri(json.urun);
+        }
+      } else {
+        const res = await fetch(`/api/teg/urunler?id=${encodeURIComponent(satir.id)}`);
+        const json = await res.json();
+        if (json.success && json.urun) {
+          setDetayVeri(json.urun);
+        }
+      }
+    } catch {
+      toast.error('Ürün kartı detayı alınamadı.');
+    } finally {
+      setDetayYukleniyor(false);
+    }
+  }
+
+  async function handleKartOku({ yenidenOku = false } = {}) {
+    if (!seciliSatir) return;
+    setKartOkunuyor(true);
+    try {
+      if (yapi === 'med') {
+        const res = await fetch('/api/urun/hydrate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ urun_id: seciliSatir.id, yeniden_oku: yenidenOku }),
+        });
+        const json = await res.json();
+        if (json.success && json.bulundu && json.urun) {
+          setDetayVeri(json.urun);
+          setSeciliSatir((prev) => (prev ? { ...prev, kart_durumu: json.urun.atc_kodu_4 ? 'ready' : 'review' } : prev));
+          toast.success(
+            json.kaynak === 'db'
+              ? `${seciliSatir.urun_adi} KÜB verisi veritabanından getirildi.`
+              : `${seciliSatir.urun_adi} KÜB verisi TİTCK kaynağından yüklendi.`
+          );
+          await yukleUrunler();
+          onDataChanged?.();
+        } else {
+          toast.error(json.error || `${seciliSatir.urun_adi} için TİTCK KÜB belgesi bulunamadı.`);
+        }
+      } else {
+        const res = await fetch('/api/teg/hydrate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ teg_urun_id: seciliSatir.id, yeniden_oku: yenidenOku }),
+        });
+        const json = await res.json();
+        if (json.success && json.bulundu && json.urun) {
+          setDetayVeri(json.urun);
+          const yeniDurum = json.urun.mevzuat_uyarisi ? 'review' : 'ready';
+          setSeciliSatir((prev) => (prev ? { ...prev, kart_durumu: yeniDurum } : prev));
+          toast.success(
+            json.kaynak === 'db'
+              ? `${seciliSatir.urun_adi} etiket kartı veritabanından getirildi.`
+              : `${seciliSatir.urun_adi} etiket içeriği okundu ve kaydedildi.`
+          );
+          await yukleUrunler();
+          onDataChanged?.();
+        } else {
+          toast.error(json.error || `${seciliSatir.urun_adi} için güvenilir etiket içerik tablosu bulunamadı.`);
+        }
+      }
+    } catch {
+      toast.error('Resmi içerik kartı okunurken bağlantı hatası oluştu.');
+    } finally {
+      setKartOkunuyor(false);
+    }
+  }
+
+  async function handleTanitimDurumuKaydet() {
+    if (!seciliSatir || !seciliSatir.promotable) return;
+    setDurumKaydediliyor(true);
+    try {
+      const endpoint =
+        yapi === 'med'
+          ? `/api/admin/urunler?id=${encodeURIComponent(seciliSatir.id)}`
+          : '/api/teg/urunler';
+      const body =
+        yapi === 'med'
+          ? { aktif: seciliAktiflik }
+          : { id: seciliSatir.id, aktif: seciliAktiflik };
+
+      const res = await fetch(endpoint, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Durum kaydedilemedi.');
+
+      toast.success(
+        seciliAktiflik
+          ? `${seciliSatir.urun_adi} tanıtıma açıldı.`
+          : `${seciliSatir.urun_adi} tanıtım dışına alındı.`
+      );
+      setSeciliSatir(null);
+      await yukleUrunler();
+      onDataChanged?.();
+    } catch (err) {
+      toast.error(err.message || 'Tanıtım durumu güncellenemedi.');
+    } finally {
+      setDurumKaydediliyor(false);
+    }
+  }
+
+  const toplamSayfa = Math.max(1, Math.ceil(toplamEslesen / SAYFA_BOYUTU));
+  const isMed = yapi === 'med';
+
+  const renderDrawerGovde = () => {
+    if (!seciliSatir) return null;
+    if (detayYukleniyor) {
+      return (
+        <div className="fadmin-empty">
+          <Loader2 size={18} className="ui-spin" aria-hidden="true" style={{ display: 'inline-block', marginRight: 8 }} />
+          Resmi içerik kartı yükleniyor...
+        </div>
+      );
+    }
+
+    if (isMed) {
+      const u = detayVeri || {};
+      const ozellikler = Array.isArray(u.ozellikler) ? u.ozellikler : [];
+      const endikasyonlar = Array.isArray(u.endikasyonlar) ? u.endikasyonlar : [];
+      const uyarilarObj = u.populasyon_uyarilari && typeof u.populasyon_uyarilari === 'object' ? u.populasyon_uyarilari : {};
+      const kisitlar = KUB_KISIT_BASLIKLARI
+        .map((k) => ({ ...k, mesaj: String(uyarilarObj[k.key] || '').trim() }))
+        .filter((k) => Boolean(k.mesaj));
+      const kubHazir = ozellikler.length > 0 && endikasyonlar.length > 0;
+
+      return (
+        <>
+          <div className="fadmin-tagstack" style={{ marginBottom: 16 }}>
+            <ScopeTag yapi="med" />
+            <KartDurumRozeti durum={seciliSatir.kart_durumu} />
+            {u.kub_adresi && (
+              <a
+                href={u.kub_adresi}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="fadmin-text-link"
+                style={{ marginLeft: 'auto' }}
+              >
+                <span>TİTCK Resmi KÜB PDF</span>
+                <ExternalLink size={13} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+
+          <div className="fadmin-detail-group">
+            <h3>Resmi KÜB / TİTCK Kimliği (Salt Okunur)</h3>
+            <div className="fadmin-kv">
+              <span>Etken madde</span>
+              <strong>{u.etken_madde || 'KÜB yüklendiğinde tamamlanır'}</strong>
+            </div>
+            <div className="fadmin-kv">
+              <span>Farmasötik form</span>
+              <strong>{u.kullanim_sekli || seciliSatir.form || '—'}</strong>
+            </div>
+            <div className="fadmin-kv">
+              <span>4. seviye ATC</span>
+              <strong>{u.atc_kodu_4 || u.atc_kodu || 'Henüz doğrulanmadı'}</strong>
+            </div>
+          </div>
+
+          {kisitlar.length > 0 && (
+            <div className="fadmin-info-band fadmin-info-band--warn">
+              <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+              <div>
+                <strong>KÜB Özel Popülasyon Kısıtları</strong>
+                <ul className="fadmin-detail-list" style={{ marginTop: 4 }}>
+                  {kisitlar.map((k) => (
+                    <li key={k.key}>
+                      <strong>{k.label}:</strong> {k.mesaj}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+
+          <div className="fadmin-detail-group">
+            <h3>Onaylı Endikasyonlar ve Pozoloji ({endikasyonlar.length})</h3>
+            {endikasyonlar.length > 0 ? (
+              <ul className="fadmin-detail-list">
+                {endikasyonlar.map((e, i) => (
+                  <li key={i}>
+                    <strong>{e.endikasyon}:</strong> {e.pozoloji}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="fadmin-note">KÜB henüz yüklenmemiş; aşağıdaki butonla TİTCK kaynağından çekebilirsiniz.</p>
+            )}
+          </div>
+
+          <div className="fadmin-detail-group">
+            <h3>KÜB Farmakolojik Özellikleri ({ozellikler.length})</h3>
+            {ozellikler.length > 0 ? (
+              <ul className="fadmin-detail-list">
+                {ozellikler.map((oz, i) => (
+                  <li key={i}>{oz}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="fadmin-note">Farmakolojik özellik kaydı bulunmuyor.</p>
+            )}
+          </div>
+
+          {(!kubHazir || isAdmin) && (
+            <div style={{ marginBottom: 18 }}>
+              <button
+                type="button"
+                className="fadmin-btn"
+                onClick={() => handleKartOku({ yenidenOku: kubHazir && isAdmin })}
+                disabled={kartOkunuyor}
+              >
+                {kartOkunuyor ? <Loader2 size={14} className="ui-spin" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
+                <span>
+                  {kartOkunuyor
+                    ? "TİTCK'ten okunuyor..."
+                    : kubHazir
+                      ? "TİTCK'ten KÜB kartını yenile"
+                      : "TİTCK'ten KÜB kartını yükle"}
+                </span>
+              </button>
+            </div>
+          )}
+
+          <div className="fadmin-field">
+            <label htmlFor="fadmin-pactive">Tanıtım durumu</label>
+            <select
+              id="fadmin-pactive"
+              className="fadmin-input"
+              disabled={!seciliSatir.promotable}
+              value={seciliAktiflik ? 'true' : 'false'}
+              onChange={(e) => setSeciliAktiflik(e.target.value === 'true')}
+            >
+              <option value="true">Tanıtımda (Saha ekibi CPR üretebilir)</option>
+              <option value="false">Tanıtım dışı (CPR üretiminde gizli)</option>
+            </select>
+          </div>
+          {!seciliSatir.promotable && (
+            <p className="fadmin-note">
+              Bu firma anlaşmalı olmadığı (veya Beşeri Tıbbi Ürünler yetkisi kapalı olduğu) için ürün salt okunur <strong>rakip referansı</strong> olarak tutulur.
+            </p>
+          )}
+        </>
+      );
+    }
+
+    // TEG ürün kartı çekmecesi
+    const t = detayVeri || {};
+    const bilesenler = Array.isArray(t.bilesenler) ? t.bilesenler : [];
+    const ozellikler = Array.isArray(t.ozellikler) ? t.ozellikler : [];
+    const beyanlar = Array.isArray(t.beyanlar) ? t.beyanlar : [];
+    const yasVeKullanim = t.yas_ve_kullanim && typeof t.yas_ve_kullanim === 'object' ? t.yas_ve_kullanim : {};
+    const kontroller = Array.isArray(yasVeKullanim.mevzuat_kontrolleri) ? yasVeKullanim.mevzuat_kontrolleri : [];
+    const icerikHazir = bilesenler.length > 0;
+
+    return (
+      <>
+        <div className="fadmin-tagstack" style={{ marginBottom: 16 }}>
+          <ScopeTag yapi="teg" />
+          <KartDurumRozeti durum={seciliSatir.kart_durumu} />
+          {t.icerik_adresi && (
+            <a
+              href={t.icerik_adresi}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="fadmin-text-link"
+              style={{ marginLeft: 'auto' }}
+            >
+              <span>Kaynak Etiket Sayfası</span>
+              <ExternalLink size={13} aria-hidden="true" />
+            </a>
+          )}
+        </div>
+
+        <div className="fadmin-detail-group">
+          <h3>Etiket ve Sağlık Beyanı Kimliği (Salt Okunur)</h3>
+          <div className="fadmin-kv">
+            <span>Barkod</span>
+            <strong><code>{t.barkod || seciliSatir.kimlik}</code></strong>
+          </div>
+          <div className="fadmin-kv">
+            <span>Marka / kategori</span>
+            <strong>{[t.marka, t.alt_kategori].filter(Boolean).join(' · ') || '—'}</strong>
+          </div>
+          <div className="fadmin-kv">
+            <span>Form</span>
+            <strong>{t.farmasotik_form || seciliSatir.form || '—'}</strong>
+          </div>
+          <div className="fadmin-kv">
+            <span>Günlük porsiyon / doz</span>
+            <strong>{yasVeKullanim.gunluk_doz || 'Etiket okunduğunda tamamlanır'}</strong>
+          </div>
+          <div className="fadmin-kv">
+            <span>Yaş alt sınırı / grup</span>
+            <strong>{yasVeKullanim.yas_grubu || '11+ yaş'}</strong>
+          </div>
+        </div>
+
+        {(t.mevzuat_uyarisi || kontroller.some((k) => k.uyari)) && (
+          <div className="fadmin-info-band fadmin-info-band--warn">
+            <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+            <div>
+              <strong>Mevzuat ve Üst Limit Uyarıları</strong>
+              <ul className="fadmin-detail-list" style={{ marginTop: 4 }}>
+                {t.mevzuat_uyarisi && <li>{t.mevzuat_uyarisi}</li>}
+                {kontroller.map((mk, i) =>
+                  mk.uyari ? (
+                    <li key={i}>
+                      <strong>{mk.bilesen}:</strong> {mk.uyari}
+                    </li>
+                  ) : null
+                )}
+              </ul>
+            </div>
+          </div>
+        )}
+
+        <div className="fadmin-detail-group">
+          <h3>Etiket Bileşenleri ve %BRD ({bilesenler.length})</h3>
+          {bilesenler.length > 0 ? (
+            <ul className="fadmin-detail-list">
+              {bilesenler.map((b, i) => (
+                <li key={i}>
+                  <strong>{b.ad}</strong>
+                  {b.kimyasal_form ? ` (${b.kimyasal_form})` : ''}
+                  {b.miktar !== null && b.miktar !== undefined ? ` — ${b.miktar} ${b.birim || ''}` : ''}
+                  {b.brd_yuzde !== null && b.brd_yuzde !== undefined ? ` (%${b.brd_yuzde} BRD)` : ''}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="fadmin-note">Etiket içerik tablosu henüz okunmamış.</p>
+          )}
+        </div>
+
+        <div className="fadmin-detail-group">
+          <h3>Eşleşen Resmi Sağlık Beyanları / Tanıtım Çerçevesi ({beyanlar.length})</h3>
+          {beyanlar.length > 0 ? (
+            <ul className="fadmin-detail-list">
+              {beyanlar.map((b, i) => (
+                <li key={b.id || i}>
+                  {b.beyan_modu === 'formulasyon_odagi' ? <em>[Beyansız Saf Ürün Çerçevesi] </em> : null}
+                  {b.beyan_metni}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="fadmin-note">İçerik kartı yüklendiğinde resmi sağlık beyanları otomatik eşleştirilir.</p>
+          )}
+        </div>
+
+        {ozellikler.length > 0 && (
+          <div className="fadmin-detail-group">
+            <h3>Formülasyon Özellikleri ({ozellikler.length})</h3>
+            <ul className="fadmin-detail-list">
+              {ozellikler.map((oz, i) => (
+                <li key={i}>{oz}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {(!icerikHazir || isAdmin) && (
+          <div style={{ marginBottom: 18 }}>
+            <button
+              type="button"
+              className="fadmin-btn"
+              onClick={() => handleKartOku({ yenidenOku: icerikHazir && isAdmin })}
+              disabled={kartOkunuyor}
+            >
+              {kartOkunuyor ? <Loader2 size={14} className="ui-spin" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
+              <span>
+                {kartOkunuyor
+                  ? 'Etiket okunuyor...'
+                  : icerikHazir
+                    ? 'Etiket kartını yeniden oku'
+                    : 'Etiket içerik kartını yükle'}
+              </span>
+            </button>
+          </div>
+        )}
+
+        <div className="fadmin-field">
+          <label htmlFor="fadmin-teg-active">Tanıtım durumu</label>
+          <select
+            id="fadmin-teg-active"
+            className="fadmin-input"
+            disabled={!seciliSatir.promotable}
+            value={seciliAktiflik ? 'true' : 'false'}
+            onChange={(e) => setSeciliAktiflik(e.target.value === 'true')}
+          >
+            <option value="true">Tanıtımda (Saha ekibi TEG CPR üretebilir)</option>
+            <option value="false">Tanıtım dışı (CPR üretiminde gizli)</option>
+          </select>
+        </div>
+        {!seciliSatir.promotable && (
+          <p className="fadmin-note">
+            Bu firma anlaşmalı olmadığı (veya Takviye Edici Gıdalar yetkisi kapalı olduğu) için ürün salt okunur <strong>rakip referansı</strong> olarak tutulur.
+          </p>
+        )}
+      </>
+    );
+  };
+
+  return (
+    <div>
+      <div className="fadmin-page-heading">
+        <div>
+          <h1>Ürün Katalogları</h1>
+          <p className="fadmin-subtitle">
+            {YAPI_ETIKETLERI[yapi]} ürün havuzunu, tanıtım durumunu ve resmi içerik hazırlığını denetleyin.
+          </p>
+        </div>
+        {isAdmin && (
+          <button
+            type="button"
+            className={`fadmin-btn ${yapi === 'teg' ? 'fadmin-btn--teg' : 'fadmin-btn--primary'}`}
+            onClick={onOpenSyncDrawer}
+          >
+            <RefreshCw size={15} aria-hidden="true" />
+            <span>Katalog güncelle</span>
+          </button>
+        )}
+      </div>
+
+      <ScopeBar yapi={yapi} onChange={onYapiChange} izinliYapilar={izinliYapilar} />
+
+      {isMed ? (
+        <div className="fadmin-info-band">
+          <ShieldCheck size={17} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+          <div>
+            <strong>Beşeri Tıbbi Ürünler · Resmi TİTCK KÜB esastır</strong>
+            Onaylı endikasyon, pozoloji, özel popülasyon kısıtları, 4. seviye ATC kodu ve doğrulanmış PubMed klinik çalışmaları çerçevesinde çalışır.
+          </div>
+        </div>
+      ) : (
+        <div className="fadmin-info-band fadmin-info-band--teg">
+          <ShieldCheck size={17} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+          <div>
+            <strong>Takviye Edici Gıdalar · Etiket bileşeni ve resmi sağlık beyanı esastır</strong>
+            Kimyasal/şelat formu, günlük porsiyon, %BRD, nicel yasal eşikler, yaş sınırı ve 32169 sayılı Yönetmelik sağlık beyanlarıyla sınırlıdır. Hastalık ve tedavi iddiası kesinlikle kurulamaz.
+          </div>
+        </div>
+      )}
+
+      <div className="fadmin-mini-grid">
+        <div className="fadmin-mini">
+          <h3>Katalog ürünü</h3>
+          <strong>{fmt(sayaclar.toplam)}</strong>
+          <small>{isAdmin ? 'Anlaşmalı ve rakip referans ürünleri' : 'Firmanıza kayıtlı ürünler'}</small>
+        </div>
+        <div className="fadmin-mini">
+          <h3>Tanıtımda</h3>
+          <strong>{fmt(sayaclar.tanitimda)}</strong>
+          <small>Anlaşmalı firma aktif ürünleri</small>
+        </div>
+        <div className="fadmin-mini">
+          <h3>İşlem bekleyen / uyarılı kart</h3>
+          <strong>{fmt(sayaclar.bekleyen_kart)}</strong>
+          <small>Henüz yüklenmemiş veya mevzuat uyarılı</small>
+        </div>
+      </div>
+
+      <div className="fadmin-panel">
+        <div className="fadmin-toolbar">
+          <div className="fadmin-filters">
+            <div className="fadmin-search">
+              <Search size={15} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Ürün, firma veya kimlik ara"
+                placeholder={isMed ? 'İlaç adı, etken madde, firma veya ATC ara...' : 'TEG adı, barkod, marka veya firma ara...'}
+                value={arama}
+                onChange={(e) => setArama(e.target.value)}
+              />
+            </div>
+
+            <select
+              className="fadmin-select"
+              aria-label="Tanıtım durumu filtresi"
+              value={durumFiltre}
+              onChange={(e) => {
+                setDurumFiltre(e.target.value);
+                setSayfa(1);
+              }}
+            >
+              <option value="all">Tüm tanıtım durumları</option>
+              <option value="active">Tanıtımda</option>
+              <option value="passive">Tanıtım dışı</option>
+              {isAdmin && <option value="reference">Rakip referansı</option>}
+            </select>
+
+            <select
+              className="fadmin-select"
+              aria-label="Kart durumu filtresi"
+              value={kartFiltre}
+              onChange={(e) => {
+                setKartFiltre(e.target.value);
+                setSayfa(1);
+              }}
+            >
+              <option value="all">Tüm kart durumları</option>
+              <option value="ready">Kart hazır</option>
+              <option value="pending">Kart eksik</option>
+              <option value="review">İnceleme / uyarı</option>
+            </select>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="fadmin-empty">
+            <Loader2 size={18} className="ui-spin" aria-hidden="true" style={{ display: 'inline-block', marginRight: 8 }} />
+            Ürün kataloğu yükleniyor...
+          </div>
+        ) : (
+          <>
+            <div className="fadmin-table-wrap">
+              <table className="fadmin-table">
+                <thead>
+                  <tr>
+                    <th>Ürün / firma</th>
+                    <th>Yapı</th>
+                    <th>Form / kimlik</th>
+                    <th>Tanıtım durumu</th>
+                    <th>Resmi içerik</th>
+                    <th>İşlem</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {urunler.length === 0 ? (
+                    <tr>
+                      <td colSpan={6}>
+                        <div className="fadmin-empty">Filtre veya arama kriterine uygun ürün bulunamadı.</div>
+                      </td>
+                    </tr>
+                  ) : (
+                    urunler.map((u) => (
+                      <tr key={u.id}>
+                        <td>
+                          <strong>{u.urun_adi}</strong>
+                          <small>
+                            {u.firma_adi}
+                            {u.alt_bilgi ? ` · ${u.alt_bilgi}` : ''}
+                          </small>
+                        </td>
+                        <td>
+                          <ScopeTag yapi={u.yapi} />
+                        </td>
+                        <td>
+                          {u.form}
+                          <small><code>{u.kimlik}</code></small>
+                        </td>
+                        <td>
+                          {!u.promotable ? (
+                            <span className="fadmin-badge fadmin-badge--off">Rakip referansı</span>
+                          ) : (
+                            <span className={`fadmin-badge ${u.aktif ? 'fadmin-badge--on' : 'fadmin-badge--off'}`}>
+                              {u.aktif ? 'Tanıtımda' : 'Tanıtım dışı'}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <KartDurumRozeti durum={u.kart_durumu} />
+                          {u.guncelleme && <small>{u.guncelleme}</small>}
+                        </td>
+                        <td>
+                          <button type="button" className="fadmin-btn" onClick={() => acUrunDrawer(u)}>
+                            <span>Kartı aç</span>
+                            <ArrowRight size={13} aria-hidden="true" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="fadmin-table-foot">
+              <span>
+                Eşleşen {fmt(toplamEslesen)} üründen {urunler.length} kayıt gösteriliyor (Sayfa {sayfa}/{toplamSayfa})
+              </span>
+              {toplamSayfa > 1 && (
+                <div className="fadmin-tagstack">
+                  <button
+                    type="button"
+                    className="fadmin-btn"
+                    disabled={sayfa <= 1}
+                    onClick={() => setSayfa((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft size={14} aria-hidden="true" />
+                    <span>Önceki</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="fadmin-btn"
+                    disabled={sayfa >= toplamSayfa}
+                    onClick={() => setSayfa((p) => Math.min(toplamSayfa, p + 1))}
+                  >
+                    <span>Sonraki</span>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      <AdminDrawer
+        open={Boolean(seciliSatir)}
+        onClose={() => setSeciliSatir(null)}
+        eyebrow={isMed ? 'BEŞERİ TIBBİ ÜRÜNLER' : 'TAKVİYE EDİCİ GIDALAR'}
+        title={seciliSatir?.urun_adi || ''}
+        subtitle={seciliSatir ? `${seciliSatir.firma_adi} · ${YAPI_ETIKETLERI[yapi]}` : ''}
+        footer={
+          <>
+            <button
+              type="button"
+              className="fadmin-btn"
+              onClick={() => setSeciliSatir(null)}
+              disabled={durumKaydediliyor}
+            >
+              Kapat
+            </button>
+            {seciliSatir?.promotable && (
+              <button
+                type="button"
+                className={`fadmin-btn ${yapi === 'teg' ? 'fadmin-btn--teg' : 'fadmin-btn--primary'}`}
+                onClick={handleTanitimDurumuKaydet}
+                disabled={durumKaydediliyor}
+              >
+                {durumKaydediliyor ? 'Kaydediliyor...' : 'Durumu kaydet'}
+              </button>
+            )}
+          </>
+        }
+      >
+        {renderDrawerGovde()}
+      </AdminDrawer>
+    </div>
+  );
+}

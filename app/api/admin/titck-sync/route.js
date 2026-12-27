@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { bulVeIndirGuncelTitckExcel, senkronizeTitckKatalogu } from '@/lib/titckKatalog'
 import { sifirlaKatalogOnbellegi } from '@/app/api/urun/katalog/route'
+import { kaydetAdminAudit } from '@/lib/adminAudit'
 
 export const maxDuration = 180
 
@@ -14,6 +15,14 @@ export async function POST(request) {
     const { buffer, dosyaAdi, dosyaUrl } = await bulVeIndirGuncelTitckExcel()
     const sonuc = await senkronizeTitckKatalogu({ supabase, buffer })
     sifirlaKatalogOnbellegi()
+
+    await kaydetAdminAudit({
+      baslik: 'TİTCK ruhsatlı ilaç kataloğu güncellendi',
+      detay: `${sonuc.yeniEklenenFirmaSayisi || 0} yeni firma · ${sonuc.yeniEklenenUrunSayisi || 0} yeni ilaç`,
+      yapi: 'med',
+      ikon: 'refresh',
+      kullanici_id: auth.user.kullanici_id,
+    })
 
     return NextResponse.json({
       success: true,

@@ -61,7 +61,7 @@ function autoResize(textareaRefs, styleId) {
   }
 }
 
-export default function TegMainFlow() {
+export default function TegMainFlow({ overrideFirmaId = null }) {
   const { currentUser } = useAuth();
   const { learningStyles } = useFastCPR();
   const { toast } = useToast();
@@ -145,8 +145,11 @@ export default function TegMainFlow() {
 
   useEffect(() => {
     let iptal = false;
+    const ownUrl = overrideFirmaId
+      ? `/api/teg/rep-catalog?mode=own&firma_id=${encodeURIComponent(overrideFirmaId)}`
+      : '/api/teg/rep-catalog?mode=own';
     Promise.all([
-      fetch('/api/teg/rep-catalog?mode=own').then(r => r.json()),
+      fetch(ownUrl).then(r => r.json()),
       fetch('/api/teg/rep-catalog?mode=competitors').then(r => r.json()),
     ])
       .then(([ownData, compData]) => {
@@ -161,7 +164,7 @@ export default function TegMainFlow() {
         if (!iptal) setListeYukleniyor(false);
       });
     return () => { iptal = true; };
-  }, [toast]);
+  }, [toast, overrideFirmaId]);
 
   const visibleStyles = useMemo(
     () => (Array.isArray(learningStyles) && learningStyles.length > 0
@@ -779,7 +782,7 @@ export default function TegMainFlow() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           kullanici_id: currentUser.kullanici_id,
-          firma_id: currentUser.firma_id,
+          firma_id: currentUser.firma_id || overrideFirmaId || seciliUrunDetay?.firma_id || null,
           urun_id: null,
           atc_kodu_4: '',
           hasta_sikayeti: hastaSikayeti,
@@ -823,6 +826,7 @@ export default function TegMainFlow() {
     seciliBeyan,
     profilEtiketi,
     currentUser,
+    overrideFirmaId,
     toast,
   ]);
 

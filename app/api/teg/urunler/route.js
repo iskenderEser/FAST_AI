@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { olusturFormulasyonOdagiSecenekleri } from '@/lib/tegIcerikDoldur'
+import { kaydetAdminAudit } from '@/lib/adminAudit'
 
 const LISTE_KOLONLARI =
   'id, barkod, urun_adi, marka, ana_firma, firma_id, alt_kategori, kategori_kaynagi, firma_kaynagi, veri_kaynagi, barkod_uyarisi, mevzuat_uyarisi, farmasotik_form, icerik_adresi, bilesenler, ozellikler, yas_ve_kullanim, aktif, updated_at'
@@ -177,7 +178,7 @@ export async function PATCH(request) {
 
     const { data: mevcut, error: mErr } = await supabase
       .from('teg_urunler')
-      .select('id, firma_id')
+      .select('id, urun_adi, firma_id')
       .eq('id', id)
       .single()
 
@@ -199,6 +200,15 @@ export async function PATCH(request) {
       .single()
 
     if (uErr) throw uErr
+
+    await kaydetAdminAudit({
+      baslik: 'Ürün tanıtım durumu güncellendi',
+      detay: `${mevcut.urun_adi} · ${guncel.aktif ? 'Tanıtımda' : 'Tanıtım dışı'}`,
+      yapi: 'teg',
+      ikon: 'box',
+      kullanici_id: auth.user.kullanici_id,
+      firma_id: mevcut.firma_id || null,
+    })
 
     return NextResponse.json({ success: true, data: guncel })
   } catch (err) {
