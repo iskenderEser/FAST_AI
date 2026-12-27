@@ -1,12 +1,8 @@
 import { NextResponse } from 'next/server'
+import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { tegUrunIcerikDoldur } from '@/lib/tegIcerikDoldur'
-import { getAlternatifPubmedKaniti } from '@/lib/pubmedHavuzu'
-import {
-  cozumleTegProfil,
-  ayiklaTegPubmedEtkeni,
-  cozumleTegPubmedHedefi,
-} from '@/lib/tegPubmedHelper'
+import { getAlternatifTegPubmedKaniti } from '@/lib/tegPubmedHavuzu'
 
 export const maxDuration = 60
 
@@ -20,12 +16,16 @@ export async function POST(request) {
       rakip_teg_id,
       beyan_metni,
       beyan_modu = 'resmi_beyan',
+      ihtiyac_cumlesi = '',
       yas_grubu = '11+ yaş',
       cinsiyet = 'genel',
       haric_pmidler = [],
     } = await request.json()
 
-    if (!teg_urun_id || !String(beyan_metni || '').trim()) {
+    const temizBeyan = String(beyan_metni || '').trim()
+    const temizIhtiyac = String(ihtiyac_cumlesi || '').trim().replace(/^["'“”«»\s]+|["'“”«».\s]+$/g, '')
+
+    if (!teg_urun_id || !temizBeyan) {
       return NextResponse.json({ success: false, error: 'TEG ürünü ve tanıtım beyanı gereklidir.' }, { status: 400 })
     }
 
@@ -39,33 +39,25 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: 'TEG ürünü bulunamadı.' }, { status: 404 })
     }
 
-    if (auth.user.rol !== 'admin' && anaUrun.firma_id && anaUrun.firma_id !== auth.user.firma_id) {
-      return NextResponse.json({ success: false, error: 'Bu ürüne erişim yetkiniz yok.' }, { status: 403 })
+    if (auth.user.rol !== 'admin' && anaUrun.firma_id !== auth.user.firma_id) {
+      const { data: fRow } = await supabase
+        .from('firmalar')
+        .select('teg_aktif')
+        .eq('id', auth.user.firma_id)
+        .maybeSingle()
+      if (!fRow?.teg_aktif) {
+        return NextResponse.json({ success: false, error: 'Bu ürüne erişim yetkiniz yok.' }, { status: 403 })
+      }
     }
 
-    const etkenMadde = ayiklaTegPubmedEtkeni(anaUrun, beyan_metni)
-    const rakipEtken = rakipSonuc?.urun ? ayiklaTegPubmedEtkeni(rakipSonuc.urun, '') : ''
-    const hedefEndikasyon = cozumleTegPubmedHedefi({
-      beyanMetni: beyan_metni,
-      beyanModu: beyan_modu,
-      altKategori: anaUrun.alt_kategori,
-    })
-    const profil = cozumleTegProfil(yas_grubu, cinsiyet)
-
-    if (!etkenMadde || !hedefEndikasyon) {
-      return NextResponse.json({
-        success: true,
-        found: false,
-        message: 'Kriterlere uyan başka klinik çalışma bulunamadı.',
-      })
-    }
-
-    const sonuc = await getAlternatifPubmedKaniti({
-      etken_madde: etkenMadde,
-      rakip_etken: rakipEtken,
-      endikasyon: hedefEndikasyon,
-      kullanim_sekli: anaUrun.farmasotik_form || 'Oral takviye',
-      hasta_profili: profil.pubmedProfili,
+    const sonuc = await getAlternatifTegPubmedKaniti({
+      ana_urun: anaUrun,
+      rakip_urun: rakipSonuc?.urun || null,
+      beyan_metni: temizBeyan,
+      beyan_modu,
+      ihtiyac_cumlesi: temizIhtiyac,
+      yas_grubu,
+      cinsiyet,
       haric_pmidler: Array.isArray(haric_pmidler) ? haric_pmidler : [],
     })
 
@@ -73,7 +65,7 @@ export async function POST(request) {
       return NextResponse.json({
         success: true,
         found: false,
-        message: 'Kriterlere uyan başka klinik çalışma bulunamadı.',
+        message: 'Kriterlere uyan başka bilimsel çalışma bulunamadı.',
       })
     }
 

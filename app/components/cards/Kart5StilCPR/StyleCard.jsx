@@ -23,6 +23,7 @@ export function StyleCard({
   cprText,
   pubmedKanitlari = [],
   pubmedKanitDuzeyi = '',
+  kanitEtiketModu = 'beseri',
   altLitState = null,
   onAlternatifLiteratur,
   onLiteraturSec,
@@ -40,9 +41,16 @@ export function StyleCard({
   const BadgeIcon = STYLE_ICONS[style.id] || Flame;
   const isAnyAudioLoading = audioState?.status === 'loading';
   const gosterilecekKanitlar = cprText && Array.isArray(pubmedKanitlari) ? pubmedKanitlari : [];
-  const kanitBasligi = pubmedKanitDuzeyi === 'karsilastirmali'
-    ? 'Karşılaştırmalı Klinik Kanıt (PubMed)'
-    : 'Bilimsel Klinik Kanıt (PubMed)';
+  const kanitBasligi = kanitEtiketModu === 'teg'
+    ? (pubmedKanitDuzeyi === 'karsilastirmali'
+        ? 'Karşılaştırmalı Bilimsel Kanıt (PubMed)'
+        : 'Bilimsel Çalışma Kanıtı (PubMed)')
+    : (pubmedKanitDuzeyi === 'karsilastirmali'
+        ? 'Karşılaştırmalı Klinik Kanıt (PubMed)'
+        : 'Bilimsel Klinik Kanıt (PubMed)');
+  const bosKanitMesaji = kanitEtiketModu === 'teg'
+    ? "PubMed'de bu kriterlere uygun bilimsel çalışma bulunamadı."
+    : "PubMed'de bu kriterlere uygun klinik çalışma bulunamadı.";
   const altHistory = Array.isArray(altLitState?.history) ? altLitState.history : [];
   const altActiveIndex = altLitState?.activeIndex ?? 0;
   const altWrittenIndex = typeof altLitState?.writtenIndex === 'number' ? altLitState.writtenIndex : 0;
@@ -220,7 +228,7 @@ export function StyleCard({
         ) : Boolean(cprText) && !isLoading ? (
           <div className="pubmed-empty-box" role="status">
             <BookOpen size={13} className="pubmed-empty-box__icon" aria-hidden="true" />
-            <span>PubMed&apos;de bu kriterlere uygun klinik çalışma bulunamadı.</span>
+            <span>{bosKanitMesaji}</span>
           </div>
         ) : null}
       </CardContent>

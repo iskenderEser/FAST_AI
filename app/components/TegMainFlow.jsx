@@ -642,6 +642,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
           rakip_teg_id: seciliRakipId || null,
           beyan_metni: seciliBeyan,
           beyan_modu: aktifBeyanModu,
+          ihtiyac_cumlesi: seciliIhtiyac,
           yas_grubu: yasGrubu,
           cinsiyet,
           haric_pmidler: haricPmidler,
@@ -658,7 +659,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
             loading: false,
             exhausted: true,
             requestsUsed: mevcut.requestsUsed + 1,
-            message: data.message || 'Kriterlere uyan başka klinik çalışma bulunamadı.',
+            message: data.message || 'Kriterlere uyan başka bilimsel çalışma bulunamadı.',
           },
         }));
       } else {
@@ -692,7 +693,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
         [styleId]: { ...mevcut, loading: false },
       }));
     }
-  }, [altLitByStyle, seciliUrunId, seciliRakipId, seciliBeyan, aktifBeyanModu, yasGrubu, cinsiyet, toast]);
+  }, [altLitByStyle, seciliUrunId, seciliRakipId, seciliBeyan, aktifBeyanModu, seciliIhtiyac, yasGrubu, cinsiyet, toast]);
 
   const handleLiteraturSec = useCallback((styleId, nextIndex) => {
     const mevcut = altLitByStyle[styleId];
@@ -1098,6 +1099,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
                 cprText={cprTexts[style.id] || ''}
                 pubmedKanitlari={cprMetaByStyle?.[style.id]?.pubmed_kanitlari || []}
                 pubmedKanitDuzeyi={cprMetaByStyle?.[style.id]?.pubmed_kanit_duzeyi || ''}
+                kanitEtiketModu="teg"
                 altLitState={altLitByStyle?.[style.id] || null}
                 onAlternatifLiteratur={() => handleAlternatifLiteratur(style.id)}
                 onLiteraturSec={idx => handleLiteraturSec(style.id, idx)}

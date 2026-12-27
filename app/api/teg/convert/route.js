@@ -3,12 +3,11 @@ import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { generateText } from '@/lib/aiClient'
 import { tegUrunIcerikDoldur } from '@/lib/tegIcerikDoldur'
-import { getPubmedKaniti, olusturPromptKanitMetni } from '@/lib/pubmedHavuzu'
+import { getTegPubmedKaniti, olusturTegPromptKanitMetni } from '@/lib/tegPubmedHavuzu'
 import { formatCprAsThreeParagraphs, extractCprParts } from '@/lib/cprParagraphFormatter'
 import {
   cozumleTegProfil,
   ayiklaTegPubmedEtkeni,
-  cozumleTegPubmedHedefi,
 } from '@/lib/tegPubmedHelper'
 
 export const maxDuration = 180
@@ -158,14 +157,8 @@ export async function POST(request) {
       )
     }
 
-    // 3) Prompt ve PubMed klinik çalışma kanıtını paralel getir
-    const anaEtken = ayiklaTegPubmedEtkeni(anaUrun, temizBeyan)
+    // 3) Prompt ve TEG'e özel PubMed bilimsel çalışma kanıtını paralel getir
     const rakipEtken = rakipUrun ? ayiklaTegPubmedEtkeni(rakipUrun, '') : ''
-    const pubmedHedefi = cozumleTegPubmedHedefi({
-      beyanMetni: temizBeyan,
-      beyanModu: cozumlenenBeyanModu,
-      altKategori: anaUrun.alt_kategori,
-    })
 
     const pubmedGetir = async () => {
       const ozelKanitlar = Array.isArray(secili_kanit?.kanitlar) ? secili_kanit.kanitlar : []
@@ -174,18 +167,17 @@ export async function POST(request) {
         return {
           kanitDuzeyi: ozelDuzey,
           kanitlar: ozelKanitlar,
-          promptMetni: olusturPromptKanitMetni(ozelDuzey, ozelKanitlar),
+          promptMetni: olusturTegPromptKanitMetni(ozelDuzey, ozelKanitlar),
         }
       }
-      if (!anaEtken || !pubmedHedefi) {
-        return { kanitDuzeyi: 'yok', kanitlar: [], promptMetni: 'bulunmuyor' }
-      }
-      return getPubmedKaniti({
-        etken_madde: anaEtken,
-        rakip_etken: rakipEtken,
-        endikasyon: pubmedHedefi,
-        kullanim_sekli: anaUrun.farmasotik_form || 'Oral takviye',
-        hasta_profili: profil.pubmedProfili,
+      return getTegPubmedKaniti({
+        ana_urun: anaUrun,
+        rakip_urun: rakipUrun,
+        beyan_metni: temizBeyan,
+        beyan_modu: cozumlenenBeyanModu,
+        ihtiyac_cumlesi: temizIhtiyac,
+        yas_grubu,
+        cinsiyet,
       })
     }
 
