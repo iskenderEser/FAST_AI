@@ -8,6 +8,8 @@ import { formatCprAsThreeParagraphs, extractCprParts } from '@/lib/cprParagraphF
 import {
   cozumleTegProfil,
   ayiklaTegPubmedEtkeni,
+  sadelestirTegKonusmaUrunAdi,
+  sadelestirTegKonusmaDozu,
 } from '@/lib/tegPubmedHelper'
 
 export const maxDuration = 180
@@ -206,7 +208,10 @@ export async function POST(request) {
         ].join('\n')
       : 'Rakip ürün seçilmedi.'
 
-    const gunlukDoz = anaUrun.yas_ve_kullanim?.gunluk_doz || 'Günde 1 porsiyon'
+    const etiketGunlukDoz = anaUrun.yas_ve_kullanim?.gunluk_doz || 'Günde 1 porsiyon'
+    const konusmaDozu = sadelestirTegKonusmaDozu(etiketGunlukDoz, profil.yasGrubu)
+    const konusmaUrunAdi = sadelestirTegKonusmaUrunAdi(anaUrun.urun_adi) || anaUrun.urun_adi
+
     const degiskenler = {
       stil,
       beyan_modu: cozumlenenBeyanModu,
@@ -214,9 +219,9 @@ export async function POST(request) {
       yas_grubu: profil.etiket,
       ihtiyac_cumlesi: temizIhtiyac,
       beyan_metni: temizBeyan,
-      urun: anaUrun.urun_adi,
+      urun: konusmaUrunAdi,
       form: anaUrun.farmasotik_form || 'Oral takviye',
-      gunluk_doz: gunlukDoz,
+      gunluk_doz: konusmaDozu,
       bilesenler: formatBilesenListesi(anaUrun.bilesenler),
       ozellikler: formatOzellikListesi(anaUrun.ozellikler),
       rakip_bilgisi: rakipMetni,
@@ -235,7 +240,7 @@ export async function POST(request) {
       maxOutputTokens: 1600,
     })
 
-    const cpr = cprMetniKur(hamYanit, anaUrun.urun_adi)
+    const cpr = cprMetniKur(hamYanit, konusmaUrunAdi)
     const parts = extractCprParts(cpr)
 
     const uyumlulukEslesme = cpr.match(YASAK_BEYAN_KELIMELERI)
@@ -276,7 +281,7 @@ export async function POST(request) {
       stil,
       beyan_modu: cozumlenenBeyanModu,
       resmi_beyan: temizBeyan,
-      gunluk_doz: gunlukDoz,
+      gunluk_doz: etiketGunlukDoz,
       hasta_profili_etiket: profil.etiket,
       populasyon_norm: profil.populasyonNorm,
       pubmed_kanit_duzeyi: pubmedSonucu.kanitDuzeyi || 'yok',
