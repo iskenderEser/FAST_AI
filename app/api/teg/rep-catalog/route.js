@@ -71,6 +71,26 @@ export async function GET(request) {
 
     // mode === 'own'
     const isAdmin = auth.user.rol === 'admin'
+    let firmaBilgi = null
+
+    if (!isAdmin) {
+      if (!auth.user.firma_id) {
+        return NextResponse.json({
+          success: true,
+          urunler: [],
+          has_teg_products: false,
+          beseri_aktif: true,
+          teg_aktif: false,
+        })
+      }
+      const { data: fRow } = await supabase
+        .from('firmalar')
+        .select('id, beseri_aktif, teg_aktif')
+        .eq('id', auth.user.firma_id)
+        .maybeSingle()
+      firmaBilgi = fRow || null
+    }
+
     let query = supabase
       .from('teg_urunler')
       .select('id, barkod, urun_adi, marka, ana_firma, firma_id, alt_kategori, farmasotik_form, mevzuat_uyarisi, yas_ve_kullanim, bilesenler, ozellikler, icerik_adresi')
@@ -78,9 +98,6 @@ export async function GET(request) {
       .order('urun_adi', { ascending: true })
 
     if (!isAdmin) {
-      if (!auth.user.firma_id) {
-        return NextResponse.json({ success: true, urunler: [], has_teg_products: false })
-      }
       query = query.eq('firma_id', auth.user.firma_id)
     } else {
       const arama = String(searchParams.get('arama') || '').trim().replace(/[\\%_(),]/g, ' ')
@@ -93,16 +110,35 @@ export async function GET(request) {
     const { data, error } = await query
     if (error) throw error
 
-    const satirlar = data || []
+    let satirlar = data || []
+
+    // Firma için TEG portföyü açık (teg_aktif=true) ama henüz özel bir TEG markası firma_id ile bağlanmamışsa (örn. Test Firma), genel aktif katalogdan seçim yapılabilsin
+    if (!isAdmin && satirlar.length === 0 && Boolean(firmaBilgi?.teg_aktif)) {
+      const { data: genelSatirlar, error: genelErr } = await supabase
+        .from('teg_urunler')
+        .select('id, barkod, urun_adi, marka, ana_firma, firma_id, alt_kategori, farmasotik_form, mevzuat_uyarisi, yas_ve_kullanim, bilesenler, ozellikler, icerik_adresi')
+        .eq('aktif', true)
+        .order('urun_adi', { ascending: true })
+        .limit(500)
+      if (!genelErr && Array.isArray(genelSatirlar)) {
+        satirlar = genelSatirlar
+      }
+    }
+
     const urunler = satirlar.map(u => ({
       ...u,
       icerik_hazir: Array.isArray(u.bilesenler) && u.bilesenler.length > 0,
     }))
 
+    const beseriAktif = isAdmin ? true : (firmaBilgi ? firmaBilgi.beseri_aktif !== false : true)
+    const tegAktif = isAdmin ? true : (Boolean(firmaBilgi?.teg_aktif) || urunler.length > 0)
+
     return NextResponse.json({
       success: true,
       urunler,
-      has_teg_products: urunler.length > 0,
+      has_teg_products: tegAktif && urunler.length > 0,
+      beseri_aktif: beseriAktif,
+      teg_aktif: tegAktif,
     })
   } catch (err) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 })

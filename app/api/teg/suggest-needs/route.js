@@ -2,9 +2,10 @@ import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { generateText } from '@/lib/aiClient'
+import { cozumleTegProfil } from '@/lib/tegPubmedHelper'
 
-const YASAK_TEG_TESHIS_KALIP =
-  /\b(tedavi|iyileştir|önler|şifa|reçete|osteoartrit|romatoid|artrit|ankilozan|anemi|depresyon|hipertansiyon|diyabet|enfeksiyon|tonsillofarenjit|farenjit|pnömoni|kanser|ülser|kireçlenme)\b/i
+const YASAK_TEG_TESHIS_VE_BICAK_KALIP =
+  /\b(tedavi|iyileştir|önler|şifa|reçete|osteoartrit|romatoid|artrit|ankilozan|anemi|depresyon|anksiyete|hipertansiyon|diyabet|enfeksiyon|enflamasyon|ödem|nöropati|insomni|osteoporoz|tonsillofarenjit|farenjit|pnömoni|kanser|ülser|kireçlenme|bıçak)\b/i
 
 function parseIhtiyacListesi(rawText) {
   if (!rawText) return []
@@ -36,7 +37,7 @@ function parseIhtiyacListesi(rawText) {
   for (const ham of adaylar) {
     const metin = String(ham || '').trim().replace(/^["'“”«»]+|["'“”«»]+$/g, '').trim()
     if (metin.length < 15) continue
-    if (YASAK_TEG_TESHIS_KALIP.test(metin)) continue
+    if (YASAK_TEG_TESHIS_VE_BICAK_KALIP.test(metin)) continue
     const key = metin.toLocaleLowerCase('tr-TR')
     if (seen.has(key)) continue
     seen.add(key)
@@ -59,11 +60,18 @@ export async function POST(request) {
     const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
     if (!auth.ok) return auth.response
 
-    const { teg_urun_id, beyan_metni, yas_grubu = '11+ yaş', haric_tut = [] } = await request.json()
+    const {
+      teg_urun_id,
+      beyan_metni,
+      beyan_modu = 'resmi_beyan',
+      yas_grubu = '11+ yaş',
+      cinsiyet = 'genel',
+      haric_tut = [],
+    } = await request.json()
     const temizBeyan = String(beyan_metni || '').trim()
 
     if (!teg_urun_id || !temizBeyan) {
-      return NextResponse.json({ success: false, error: 'Ürün ve onaylı sağlık beyanı seçilmelidir.' }, { status: 400 })
+      return NextResponse.json({ success: false, error: 'Ürün ve tanıtım beyanı seçilmelidir.' }, { status: 400 })
     }
 
     const { data: urun, error: uErr } = await supabase
@@ -76,8 +84,16 @@ export async function POST(request) {
     if (uErr || !urun) {
       return NextResponse.json({ success: false, error: 'TEG ürünü bulunamadı.' }, { status: 404 })
     }
-    if (auth.user.rol !== 'admin' && urun.firma_id !== auth.user.firma_id) {
-      return NextResponse.json({ success: false, error: 'Bu ürüne erişim yetkiniz yok.' }, { status: 403 })
+
+    if (auth.user.rol !== 'admin' && urun.firma_id && urun.firma_id !== auth.user.firma_id) {
+      const { data: fRow } = await supabase
+        .from('firmalar')
+        .select('teg_aktif')
+        .eq('id', auth.user.firma_id)
+        .maybeSingle()
+      if (!fRow?.teg_aktif) {
+        return NextResponse.json({ success: false, error: 'Bu ürüne erişim yetkiniz yok.' }, { status: 403 })
+      }
     }
 
     if (String(urun.mevzuat_uyarisi || '').includes('kapsam') || /melatonin/i.test(String(urun.mevzuat_uyarisi || ''))) {
@@ -87,9 +103,10 @@ export async function POST(request) {
       )
     }
 
+    const profil = cozumleTegProfil(yas_grubu, cinsiyet)
     const kontroller = Array.isArray(urun.yas_ve_kullanim?.mevzuat_kontrolleri) ? urun.yas_ve_kullanim.mevzuat_kontrolleri : []
     const onsekizUstuKisit = kontroller.some(k => Number(k?.yas_alt_siniri) >= 18) || /18 yaş altı/i.test(String(urun.mevzuat_uyarisi || ''))
-    if (onsekizUstuKisit && yas_grubu === '4-10 yaş') {
+    if (onsekizUstuKisit && profil.yasGrubu === '4-10 yaş') {
       return NextResponse.json(
         { success: false, error: 'Bu ürün 18 yaş altı bireylerde kullanılmaz; 4–10 yaş profili seçilemez.' },
         { status: 400 }
@@ -105,7 +122,7 @@ export async function POST(request) {
 
     if (pErr || !promptKaydi) {
       return NextResponse.json(
-        { success: false, error: 'TEG ihtiyaç promptu (sql/039_teg_cpr_prompts.sql) veritabanında bulunamadı.' },
+        { success: false, error: 'TEG ihtiyaç promptu veritabanında bulunamadı.' },
         { status: 404 }
       )
     }
@@ -114,9 +131,16 @@ export async function POST(request) {
       ? haric_tut.map(s => String(s || '').trim()).filter(Boolean).slice(0, 30)
       : []
 
+    const beyanModuAciklama =
+      beyan_modu === 'formulasyon_odagi'
+        ? 'Resmi sağlık beyansız saf formülasyon ürünü — yalnızca günlük yaşam rutini ve beslenme desteği bağlamında yakınmalar üret.'
+        : 'Onaylı fizyolojik sağlık beyanı çerçevesinde günlük ihtiyaç yakınmaları üret.'
+
     const prompt = promptKaydi.prompt_text
+      .replace(/\{beyan_modu_aciklama\}/g, beyanModuAciklama)
       .replace(/\{beyan_metni\}/g, temizBeyan)
-      .replace(/\{yas_grubu\}/g, String(yas_grubu || '11+ yaş'))
+      .replace(/\{hedef_profil\}/g, profil.promptProfilMetni)
+      .replace(/\{yas_grubu\}/g, profil.etiket)
       .replace(/\{bilesenler\}/g, bilesenOzetMetni(urun.bilesenler))
       .replace(/\{gosterilen_ihtiyaclar\}/g, haric.length > 0 ? haric.map((x, i) => `${i + 1}. ${x}`).join('\n') : 'yok')
 

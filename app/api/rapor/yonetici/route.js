@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { requireAuth } from '@/lib/auth';
+import { cozumleTegFeedbackUrunAdlari } from '@/lib/tegRaporHelper';
 
 function toTR(dateStr) {
   const d = new Date(dateStr);
@@ -242,6 +243,7 @@ export async function GET(request) {
 
     const urunMap = {};
     (urunler || []).forEach(u => { urunMap[u.id] = u.urun_adi; });
+    const tegFbMap = await cozumleTegFeedbackUrunAdlari(fb, firma_id);
 
     const now = new Date();
     function sonAktiviteStr(tarih) {
@@ -274,7 +276,7 @@ export async function GET(request) {
 
     const urunSayiMap = {};
     fb.forEach(f => {
-      const ad = urunMap[f.urun_id] || 'Bilinmiyor';
+      const ad = (f.urun_id ? urunMap[f.urun_id] : tegFbMap[f.id]) || 'Bilinmiyor';
       urunSayiMap[ad] = (urunSayiMap[ad] || 0) + 1;
     });
     const toplamUrun  = fb.length;

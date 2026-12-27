@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { requireAuth } from '@/lib/auth';
+import { cozumleTegFeedbackUrunAdlari } from '@/lib/tegRaporHelper';
 
 function toTR(dateStr) {
   const d = new Date(dateStr);
@@ -192,12 +193,12 @@ function buildNedenler(feedbacks) {
   };
 }
 
-function buildClaimDetay(feedbacks, urunMap) {
+function buildClaimDetay(feedbacks, urunMap, tegFbMap = {}) {
   const map = {};
 
   feedbacks.forEach(f => {
     if (!f.claim) return;
-    const urunAdi = urunMap[f.urun_id] || 'Bilinmiyor';
+    const urunAdi = (f.urun_id ? urunMap[f.urun_id] : tegFbMap[f.id]) || 'Bilinmiyor';
     const stil    = f.stil || 'bilinmiyor';
     const key     = `${urunAdi}__${stil}__${f.claim}`;
 
@@ -262,11 +263,12 @@ export async function GET(request) {
 
     const urunMap = {};
     (urunler || []).forEach(u => { urunMap[u.id] = u.urun_adi; });
+    const tegFbMap = await cozumleTegFeedbackUrunAdlari(fb);
 
     // Ürün bazlı kullanım
     const urunSayiMap = {};
     fb.forEach(f => {
-      const ad = urunMap[f.urun_id] || 'Bilinmiyor';
+      const ad = (f.urun_id ? urunMap[f.urun_id] : tegFbMap[f.id]) || 'Bilinmiyor';
       urunSayiMap[ad] = (urunSayiMap[ad] || 0) + 1;
     });
     const toplamUrun  = fb.length;
@@ -278,7 +280,7 @@ export async function GET(request) {
     // Ürün bazlı stil dağılımı
     const urunStilMap = {};
     fb.forEach(f => {
-      const ad = urunMap[f.urun_id] || 'Bilinmiyor';
+      const ad = (f.urun_id ? urunMap[f.urun_id] : tegFbMap[f.id]) || 'Bilinmiyor';
       if (!urunStilMap[ad]) urunStilMap[ad] = {};
       urunStilMap[ad][f.stil] = (urunStilMap[ad][f.stil] || 0) + 1;
     });
@@ -299,7 +301,7 @@ export async function GET(request) {
       .map(s => toplamStil > 0 ? Math.round(stilSayiMap[s] / toplamStil * 100) : 0);
 
     // Claim detay (ürün + stil + claim + adet)
-    const claim_detay = buildClaimDetay(fb, urunMap);
+    const claim_detay = buildClaimDetay(fb, urunMap, tegFbMap);
 
     // Eski claim yapısı (geriye dönük uyumluluk)
     const claimSayiMap = {};

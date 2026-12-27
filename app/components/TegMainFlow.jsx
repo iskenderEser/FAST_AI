@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { Sparkles, Loader2, AlertTriangle, Copy, Check, ExternalLink, ShieldCheck } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { Sparkles, Loader2, AlertTriangle, ExternalLink, ShieldCheck } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { useFastCPR } from '../context/FastCPRContext';
 import { Accordion } from './ui/Accordion';
 import { Button } from './ui/Button';
@@ -9,6 +10,11 @@ import { ReadonlyField } from './ui/ReadonlyField';
 import { SearchableSelect } from './ui/SearchableSelect';
 import { Pill } from './ui/Pill';
 import { useToast } from './ui/Toast';
+import { StyleCard } from './cards/Kart5StilCPR/StyleCard';
+import { FeedbackModal } from './cards/Kart5StilCPR/FeedbackModal';
+import { WarningBanner } from './cards/Kart5StilCPR/WarningBanner';
+import { STYLES, STYLE_LABELS } from './cards/Kart5StilCPR/constants';
+import { buildDocDefinition, sanitizeFilename, downloadPDF } from '../utils/pdfUtils';
 
 const YAS_SECENEKLERI = [
   { id: '4-10 yaş', label: '4–10 yaş' },
@@ -16,14 +22,47 @@ const YAS_SECENEKLERI = [
   { id: '18+ yaş', label: '18+ yaş' },
 ];
 
-const STIL_META = {
-  activist: { label: 'Activist', desc: 'Yeni, deneyimsel, hızlı' },
-  reflector: { label: 'Reflector', desc: 'Gözlemci, dikkatli, dengeli' },
-  theorist: { label: 'Theorist', desc: 'Yapısal, veriye dayalı' },
-  pragmatist: { label: 'Pragmatist', desc: 'Pratik, doğrudan, uygulanabilir' },
+const CINSIYET_SECENEKLERI = [
+  { id: 'genel', label: 'Fark etmez' },
+  { id: 'kadin', label: 'Kadın' },
+  { id: 'erkek', label: 'Erkek' },
+];
+
+const MAX_ALT_LITERATUR = 2;
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+const EMPTY_STYLE_TEXTS = {
+  activist: '',
+  reflector: '',
+  theorist: '',
+  pragmatist: '',
 };
 
+const EMPTY_FEEDBACK_MAP = {
+  activist: null,
+  reflector: null,
+  theorist: null,
+  pragmatist: null,
+};
+
+const createIdleAudioState = () => ({
+  activist: { status: 'idle', voice: null },
+  reflector: { status: 'idle', voice: null },
+  theorist: { status: 'idle', voice: null },
+  pragmatist: { status: 'idle', voice: null },
+});
+
+function autoResize(textareaRefs, styleId) {
+  const el = textareaRefs.current[styleId];
+  if (el) {
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }
+}
+
 export default function TegMainFlow() {
+  const { currentUser } = useAuth();
   const { learningStyles } = useFastCPR();
   const { toast } = useToast();
 
@@ -36,6 +75,7 @@ export default function TegMainFlow() {
   const [icerikLoading, setIcerikLoading] = useState(false);
 
   const [yasGrubu, setYasGrubu] = useState('11+ yaş');
+  const [cinsiyet, setCinsiyet] = useState('genel');
   const [seciliBeyan, setSeciliBeyan] = useState('');
 
   const [ihtiyacOnerileri, setIhtiyacOnerileri] = useState([]);
@@ -44,9 +84,64 @@ export default function TegMainFlow() {
 
   const [seciliRakipId, setSeciliRakipId] = useState('');
 
-  const [cprByStyle, setCprByStyle] = useState({});
-  const [uretimLoading, setUretimLoading] = useState({});
-  const [kopyalananStil, setKopyalananStil] = useState('');
+  const [cprTexts, setCprTexts] = useState(EMPTY_STYLE_TEXTS);
+  const [cprMetaByStyle, setCprMetaByStyle] = useState({});
+  const [altLitByStyle, setAltLitByStyle] = useState({});
+  const [loading, setLoading] = useState({ activist: false, reflector: false, theorist: false, pragmatist: false });
+  const [btnState, setBtnState] = useState({ activist: 'idle', reflector: 'idle', theorist: 'idle', pragmatist: 'idle' });
+  const [audioState, setAudioState] = useState(createIdleAudioState);
+  const [savingStyle, setSavingStyle] = useState(null);
+
+  const [modal, setModal] = useState({ open: false, styleId: null, targetIds: [] });
+  const [seciliNedenler, setSeciliNedenler] = useState([]);
+  const [modalLoading, setModalLoading] = useState(false);
+
+  const textareaRefs = useRef({});
+  const unarchivedRef = useRef({ ...EMPTY_FEEDBACK_MAP });
+  const activeAudioRef = useRef({ audio: null, styleId: null, voice: null });
+  const audioCacheRef = useRef({});
+  const audioReqIdRef = useRef(0);
+
+  const stopActiveAudio = useCallback(() => {
+    audioReqIdRef.current += 1;
+    const current = activeAudioRef.current;
+    if (current.audio) {
+      current.audio.onended = null;
+      current.audio.onerror = null;
+      current.audio.pause();
+      current.audio.currentTime = 0;
+    }
+    setAudioState(createIdleAudioState());
+    activeAudioRef.current = { audio: null, styleId: null, voice: null };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (activeAudioRef.current.audio) {
+        activeAudioRef.current.audio.onended = null;
+        activeAudioRef.current.audio.onerror = null;
+        activeAudioRef.current.audio.pause();
+      }
+      Object.values(audioCacheRef.current).forEach(entry => {
+        if (entry?.url) URL.revokeObjectURL(entry.url);
+      });
+      audioCacheRef.current = {};
+    };
+  }, []);
+
+  const acFeedbackModali = useCallback((targetIds, styleId = null) => {
+    const gecerliIdler = Array.from(new Set((targetIds || []).filter(Boolean)));
+    if (gecerliIdler.length === 0) return;
+    setSeciliNedenler([]);
+    setModal({ open: true, styleId, targetIds: gecerliIdler });
+  }, []);
+
+  const tumArsivlenmemisleriTetikle = useCallback(() => {
+    const bekleyenler = Object.values(unarchivedRef.current).filter(Boolean);
+    if (bekleyenler.length === 0) return;
+    unarchivedRef.current = { ...EMPTY_FEEDBACK_MAP };
+    acFeedbackModali(bekleyenler, null);
+  }, [acFeedbackModali]);
 
   useEffect(() => {
     let iptal = false;
@@ -67,6 +162,19 @@ export default function TegMainFlow() {
       });
     return () => { iptal = true; };
   }, [toast]);
+
+  const visibleStyles = useMemo(
+    () => (Array.isArray(learningStyles) && learningStyles.length > 0
+      ? STYLES.filter(s => learningStyles.includes(s.id))
+      : []),
+    [learningStyles]
+  );
+
+  useEffect(() => {
+    visibleStyles.forEach(style => {
+      autoResize(textareaRefs, style.id);
+    });
+  }, [cprTexts, visibleStyles]);
 
   const urunOptions = useMemo(
     () =>
@@ -92,20 +200,45 @@ export default function TegMainFlow() {
     [rakipKatalog, seciliUrunId]
   );
 
+  const beyanlar = useMemo(
+    () => (Array.isArray(seciliUrunDetay?.beyanlar) ? seciliUrunDetay.beyanlar : []),
+    [seciliUrunDetay]
+  );
+
+  const aktifBeyanObj = useMemo(
+    () => beyanlar.find(b => b.beyan_metni === seciliBeyan) || null,
+    [beyanlar, seciliBeyan]
+  );
+
+  const aktifBeyanModu = useMemo(() => {
+    if (aktifBeyanObj?.beyan_modu) return aktifBeyanObj.beyan_modu;
+    if (beyanlar.length > 0 && beyanlar.every(b => b.beyan_modu === 'formulasyon_odagi')) {
+      return 'formulasyon_odagi';
+    }
+    return 'resmi_beyan';
+  }, [aktifBeyanObj, beyanlar]);
+
   const beyanOptions = useMemo(
     () =>
-      (seciliUrunDetay?.beyanlar || []).map(b => ({
+      beyanlar.map(b => ({
         value: b.beyan_metni,
         label: b.beyan_metni,
         searchText: b.beyan_metni,
       })),
-    [seciliUrunDetay]
+    [beyanlar]
   );
 
   const ihtiyacOptions = useMemo(
     () => ihtiyacOnerileri.map(metin => ({ value: metin, label: metin, searchText: metin })),
     [ihtiyacOnerileri]
   );
+
+  const profilEtiketi = useMemo(() => {
+    const yasLabel = YAS_SECENEKLERI.find(x => x.id === yasGrubu)?.label || yasGrubu;
+    const cinsObj = CINSIYET_SECENEKLERI.find(x => x.id === cinsiyet);
+    if (cinsiyet !== 'genel' && cinsObj) return `${yasLabel} · ${cinsObj.label}`;
+    return yasLabel;
+  }, [yasGrubu, cinsiyet]);
 
   const melatoninEngelli = Boolean(
     seciliUrunDetay && /melatonin/i.test(String(seciliUrunDetay.mevzuat_uyarisi || ''))
@@ -117,12 +250,20 @@ export default function TegMainFlow() {
     )
   );
 
+  const sifirlaCprDurumu = useCallback(() => {
+    stopActiveAudio();
+    tumArsivlenmemisleriTetikle();
+    setCprTexts(EMPTY_STYLE_TEXTS);
+    setCprMetaByStyle({});
+    setAltLitByStyle({});
+  }, [stopActiveAudio, tumArsivlenmemisleriTetikle]);
+
   async function handleUrunSec(yeniId) {
+    sifirlaCprDurumu();
     setSeciliUrunId(yeniId || '');
     setSeciliBeyan('');
     setIhtiyacOnerileri([]);
     setSeciliIhtiyac('');
-    setCprByStyle({});
     setSeciliRakipId('');
 
     if (!yeniId) {
@@ -135,7 +276,6 @@ export default function TegMainFlow() {
     setIcerikLoading(true);
 
     try {
-      // İlk seçimde içerik kartı DB'de yoksa 1 kez okuyup kalıcı kaydeder; sonraki seçimlerde DB'den gelir
       const res = await fetch('/api/teg/hydrate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -144,12 +284,13 @@ export default function TegMainFlow() {
       const data = await res.json();
       if (data.success && data.urun) {
         setSeciliUrunDetay(data.urun);
-        const k18 = (data.urun.yas_ve_kullanim?.mevzuat_kontrolleri || []).some(k => Number(k?.yas_alt_siniri) >= 18) ||
+        const k18 =
+          (data.urun.yas_ve_kullanim?.mevzuat_kontrolleri || []).some(k => Number(k?.yas_alt_siniri) >= 18) ||
           /18 yaş altı/i.test(String(data.urun.mevzuat_uyarisi || ''));
         if (k18) setYasGrubu('18+ yaş');
-        const beyanlar = data.urun.beyanlar || [];
-        if (beyanlar.length === 1) {
-          setSeciliBeyan(beyanlar[0].beyan_metni);
+        const gelenBeyanlar = data.urun.beyanlar || [];
+        if (gelenBeyanlar.length === 1) {
+          setSeciliBeyan(gelenBeyanlar[0].beyan_metni);
         }
         if (!data.bulundu) {
           toast.error(`${data.urun.urun_adi} için güvenilir etiket içerik tablosu bulunamadı.`);
@@ -164,15 +305,36 @@ export default function TegMainFlow() {
   }
 
   function handleBeyanDegis(yeniBeyan) {
+    sifirlaCprDurumu();
     setSeciliBeyan(yeniBeyan || '');
     setIhtiyacOnerileri([]);
     setSeciliIhtiyac('');
-    setCprByStyle({});
+  }
+
+  function handleProfilDegis(yeniYas, yeniCinsiyet) {
+    if (yeniYas === yasGrubu && yeniCinsiyet === cinsiyet) return;
+    sifirlaCprDurumu();
+    setYasGrubu(yeniYas);
+    setCinsiyet(yeniCinsiyet);
+    setIhtiyacOnerileri([]);
+    setSeciliIhtiyac('');
+  }
+
+  function handleIhtiyacDegis(yeniIhtiyac) {
+    if (yeniIhtiyac === seciliIhtiyac) return;
+    sifirlaCprDurumu();
+    setSeciliIhtiyac(yeniIhtiyac || '');
+  }
+
+  function handleRakipDegis(yeniRakipId) {
+    if (yeniRakipId === seciliRakipId) return;
+    sifirlaCprDurumu();
+    setSeciliRakipId(yeniRakipId || '');
   }
 
   async function handleIhtiyacUret() {
     if (!seciliUrunId || !seciliBeyan) {
-      toast.error('Önce ürün ve TİTCK onaylı sağlık beyanı seçin.');
+      toast.error('Önce ürün ve tanıtım beyanı seçin.');
       return;
     }
     setIhtiyacLoading(true);
@@ -183,7 +345,9 @@ export default function TegMainFlow() {
         body: JSON.stringify({
           teg_urun_id: seciliUrunId,
           beyan_metni: seciliBeyan,
+          beyan_modu: aktifBeyanModu,
           yas_grubu: yasGrubu,
+          cinsiyet,
           haric_tut: ihtiyacOnerileri,
         }),
       });
@@ -202,12 +366,35 @@ export default function TegMainFlow() {
     setIhtiyacLoading(false);
   }
 
-  async function handleCprUret(stil) {
-    if (!seciliUrunId || !seciliBeyan || !seciliIhtiyac) {
-      toast.error('TEG ürünü, onaylı sağlık beyanı ve günlük ihtiyaç cümlesini seçin.');
+  const runConvertGeneration = useCallback(async (styleId, secenekler = {}) => {
+    if (!seciliUrunId || !seciliBeyan || !seciliIhtiyac || melatoninEngelli) {
+      toast.warning('Önce TEG ürünü, tanıtım beyanı, günlük ihtiyaç cümlesi ve öğrenme stili seçin.');
       return;
     }
-    setUretimLoading(prev => ({ ...prev, [stil]: true }));
+
+    if (activeAudioRef.current.styleId === styleId) {
+      stopActiveAudio();
+    }
+
+    const seciliKanitGirdisi = secenekler?.seciliKanit || null;
+    const calismaYenidenYazim = Boolean(
+      seciliKanitGirdisi && Array.isArray(seciliKanitGirdisi.kanitlar) && seciliKanitGirdisi.kanitlar.length > 0
+    );
+    const hedefYazilanIndex = typeof secenekler?.targetIndex === 'number' ? secenekler.targetIndex : 0;
+
+    const oncekiArsivlenmemisId =
+      !calismaYenidenYazim && cprTexts[styleId] && cprTexts[styleId].trim() !== ''
+        ? unarchivedRef.current[styleId]
+        : null;
+
+    if (oncekiArsivlenmemisId) {
+      unarchivedRef.current[styleId] = null;
+      acFeedbackModali([oncekiArsivlenmemisId], styleId);
+    }
+
+    setLoading(prev => ({ ...prev, [styleId]: true }));
+    setBtnState(prev => ({ ...prev, [styleId]: 'loading' }));
+
     try {
       const res = await fetch('/api/teg/convert', {
         method: 'POST',
@@ -216,44 +403,485 @@ export default function TegMainFlow() {
           teg_urun_id: seciliUrunId,
           rakip_teg_id: seciliRakipId || null,
           beyan_metni: seciliBeyan,
+          beyan_modu: aktifBeyanModu,
           ihtiyac_cumlesi: seciliIhtiyac,
-          stil,
+          stil: styleId,
           yas_grubu: yasGrubu,
+          cinsiyet,
+          ...(calismaYenidenYazim
+            ? {
+                secili_kanit: {
+                  kanit_duzeyi: seciliKanitGirdisi.kanitDuzeyi,
+                  kanitlar: seciliKanitGirdisi.kanitlar,
+                },
+              }
+            : {}),
         }),
       });
       const data = await res.json();
-      if (data.success && data.cpr) {
-        setCprByStyle(prev => ({ ...prev, [stil]: data }));
-      } else {
-        toast.error(data.error || 'TEG CPR üretilemedi.');
+      if (!data.success || !data.cpr) {
+        throw new Error(data.error || 'TEG CPR üretilemedi.');
+      }
+
+      const gelenKanitlar = Array.isArray(data.pubmed_kanitlari) ? data.pubmed_kanitlari : [];
+      const gelenDuzey = data.pubmed_kanit_duzeyi || 'yok';
+      const yeniFeedbackId = data.feedback_id ?? null;
+
+      setCprTexts(prev => ({ ...prev, [styleId]: data.cpr }));
+      setCprMetaByStyle(prev => ({
+        ...prev,
+        [styleId]: {
+          hasta_sikayeti: seciliIhtiyac,
+          endikasyon: data.resmi_beyan || seciliBeyan,
+          beyan_modu: data.beyan_modu || aktifBeyanModu,
+          parts: data.parts || null,
+          gunluk_doz: data.gunluk_doz || seciliUrunDetay?.yas_ve_kullanim?.gunluk_doz || '',
+          pubmed_kanit_duzeyi: gelenDuzey,
+          pubmed_kanitlari: gelenKanitlar,
+          hasta_profili: data.hasta_profili_etiket || profilEtiketi,
+          populasyon_norm: data.populasyon_norm || 'eriskin',
+          uyumluluk_uyarisi: data.uyumluluk_uyarisi || '',
+          kaynak_urun: data.kaynak_urun || null,
+          rakip_urun: data.rakip_urun?.urun_adi || '',
+          rakip_etken: data.rakip_urun?.etken || '',
+          rakip_form: data.rakip_urun?.farmasotik_form || '',
+        },
+      }));
+      setAltLitByStyle(prev => ({
+        ...prev,
+        [styleId]: calismaYenidenYazim
+          ? {
+              ...(prev[styleId] || {
+                loading: false,
+                history: [{ kanitDuzeyi: gelenDuzey, kanitlar: gelenKanitlar }],
+                activeIndex: hedefYazilanIndex,
+                requestsUsed: 0,
+                exhausted: false,
+                message: '',
+              }),
+              loading: false,
+              writtenIndex: hedefYazilanIndex,
+            }
+          : {
+              loading: false,
+              history: gelenKanitlar.length > 0 ? [{ kanitDuzeyi: gelenDuzey, kanitlar: gelenKanitlar }] : [],
+              activeIndex: 0,
+              writtenIndex: 0,
+              requestsUsed: 0,
+              exhausted: false,
+              message: '',
+            },
+      }));
+
+      unarchivedRef.current[styleId] = yeniFeedbackId;
+      if (data.uyumluluk_uyarisi) {
+        toast.warning(data.uyumluluk_uyarisi);
+      }
+      setBtnState(prev => ({ ...prev, [styleId]: 'success' }));
+      setTimeout(() => setBtnState(prev => ({ ...prev, [styleId]: 'idle' })), 2000);
+    } catch (err) {
+      toast.error(err?.message || 'TEG CPR üretilirken bağlantı hatası oluştu.');
+      setBtnState(prev => ({ ...prev, [styleId]: 'error' }));
+      setTimeout(() => setBtnState(prev => ({ ...prev, [styleId]: 'idle' })), 3000);
+    } finally {
+      setLoading(prev => ({ ...prev, [styleId]: false }));
+    }
+  }, [
+    seciliUrunId,
+    seciliBeyan,
+    seciliIhtiyac,
+    melatoninEngelli,
+    cprTexts,
+    seciliRakipId,
+    aktifBeyanModu,
+    yasGrubu,
+    cinsiyet,
+    seciliUrunDetay,
+    profilEtiketi,
+    acFeedbackModali,
+    stopActiveAudio,
+    toast,
+  ]);
+
+  const handleToggleAudio = useCallback(async (styleId, voiceKey = 'efe') => {
+    const voice = voiceKey === 'ela' ? 'ela' : 'efe';
+    const text = (cprTexts[styleId] || '').trim();
+    if (!text) return;
+
+    if (
+      activeAudioRef.current.styleId === styleId &&
+      activeAudioRef.current.voice === voice &&
+      audioState[styleId]?.status === 'playing'
+    ) {
+      stopActiveAudio();
+      return;
+    }
+
+    stopActiveAudio();
+    const reqId = audioReqIdRef.current;
+    const cacheKey = `${styleId}:${voice}`;
+    const audio = new Audio();
+    audio.preload = 'auto';
+
+    const playFromUrl = async (objectUrl) => {
+      activeAudioRef.current = { audio, styleId, voice };
+      audio.onended = () => {
+        if (activeAudioRef.current.audio === audio) {
+          activeAudioRef.current = { audio: null, styleId: null, voice: null };
+          setAudioState(prev => ({ ...prev, [styleId]: { status: 'idle', voice: null } }));
+        }
+      };
+      audio.onerror = () => {
+        if (activeAudioRef.current.audio === audio) {
+          activeAudioRef.current = { audio: null, styleId: null, voice: null };
+          setAudioState(prev => ({ ...prev, [styleId]: { status: 'idle', voice: null } }));
+          toast.error('Ses oynatılamadı.');
+        }
+      };
+      audio.src = objectUrl;
+      setAudioState(prev => ({ ...prev, [styleId]: { status: 'playing', voice } }));
+      await audio.play();
+    };
+
+    const cached = audioCacheRef.current[cacheKey];
+    if (cached && cached.text === text && cached.url) {
+      try {
+        await playFromUrl(cached.url);
+        return;
+      } catch {
+        URL.revokeObjectURL(cached.url);
+        delete audioCacheRef.current[cacheKey];
+      }
+    }
+
+    try {
+      audio.src = SILENT_WAV_DATA_URI;
+      const unlockPromise = audio.play();
+      if (unlockPromise && typeof unlockPromise.then === 'function') {
+        unlockPromise
+          .then(() => {
+            if (activeAudioRef.current.audio !== audio) {
+              audio.pause();
+              audio.currentTime = 0;
+            }
+          })
+          .catch(() => {});
       }
     } catch {
-      toast.error('TEG CPR üretilirken bağlantı hatası oluştu.');
+      // Sessiz ön açılış desteklenmiyorsa normal akışla devam et
     }
-    setUretimLoading(prev => ({ ...prev, [stil]: false }));
-  }
 
-  async function handleKopyala(stil, metin) {
+    setAudioState(prev => ({ ...prev, [styleId]: { status: 'loading', voice } }));
     try {
-      await navigator.clipboard.writeText(metin);
-      setKopyalananStil(stil);
-      toast.success('CPR metni kopyalandı.');
-      setTimeout(() => setKopyalananStil(''), 1800);
-    } catch {
-      toast.error('Kopyalanamadı.');
+      const res = await fetch('/api/cpr/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, voice }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error || 'Ses üretilemedi.');
+      }
+
+      const blob = await res.blob();
+      if (reqId !== audioReqIdRef.current) return;
+
+      const prevCached = audioCacheRef.current[cacheKey];
+      if (prevCached?.url) {
+        URL.revokeObjectURL(prevCached.url);
+      }
+      const objectUrl = URL.createObjectURL(blob);
+      audioCacheRef.current[cacheKey] = { text, url: objectUrl };
+
+      await playFromUrl(objectUrl);
+    } catch (err) {
+      if (reqId === audioReqIdRef.current) {
+        setAudioState(prev => ({ ...prev, [styleId]: { status: 'idle', voice: null } }));
+      }
+      toast.error(err?.message || 'CPR seslendirilirken bir hata oluştu.');
     }
-  }
+  }, [cprTexts, audioState, stopActiveAudio, toast]);
+
+  const handleAlternatifLiteratur = useCallback(async (styleId) => {
+    const mevcut = altLitByStyle[styleId] || {
+      loading: false,
+      history: [],
+      activeIndex: 0,
+      requestsUsed: 0,
+      exhausted: false,
+      message: '',
+    };
+
+    if (!seciliUrunId || !seciliBeyan || mevcut.loading || mevcut.exhausted) return;
+    if (mevcut.requestsUsed >= MAX_ALT_LITERATUR) return;
+
+    const haricPmidler = Array.from(
+      new Set(
+        mevcut.history
+          .flatMap(entry => entry.kanitlar || [])
+          .map(k => String(k?.pmid || '').trim())
+          .filter(Boolean)
+      )
+    );
+
+    setAltLitByStyle(prev => ({
+      ...prev,
+      [styleId]: { ...mevcut, loading: true, message: '' },
+    }));
+
+    try {
+      const res = await fetch('/api/teg/pubmed-alternative', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          teg_urun_id: seciliUrunId,
+          rakip_teg_id: seciliRakipId || null,
+          beyan_metni: seciliBeyan,
+          beyan_modu: aktifBeyanModu,
+          yas_grubu: yasGrubu,
+          cinsiyet,
+          haric_pmidler: haricPmidler,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Alternatif çalışma aranamadı.');
+
+      if (!data.found || !data.kanit) {
+        setAltLitByStyle(prev => ({
+          ...prev,
+          [styleId]: {
+            ...mevcut,
+            loading: false,
+            exhausted: true,
+            requestsUsed: mevcut.requestsUsed + 1,
+            message: data.message || 'Kriterlere uyan başka klinik çalışma bulunamadı.',
+          },
+        }));
+      } else {
+        const yeniKayit = { kanitDuzeyi: data.kanit_duzeyi, kanitlar: [data.kanit] };
+        const yeniHistory = [...mevcut.history, yeniKayit];
+        setAltLitByStyle(prev => ({
+          ...prev,
+          [styleId]: {
+            loading: false,
+            history: yeniHistory,
+            activeIndex: yeniHistory.length - 1,
+            writtenIndex: typeof mevcut.writtenIndex === 'number' ? mevcut.writtenIndex : 0,
+            requestsUsed: mevcut.requestsUsed + 1,
+            exhausted: mevcut.requestsUsed + 1 >= MAX_ALT_LITERATUR,
+            message: '',
+          },
+        }));
+        setCprMetaByStyle(prev => ({
+          ...prev,
+          [styleId]: {
+            ...(prev[styleId] || {}),
+            pubmed_kanit_duzeyi: yeniKayit.kanitDuzeyi,
+            pubmed_kanitlari: yeniKayit.kanitlar,
+          },
+        }));
+      }
+    } catch {
+      toast.error('Alternatif çalışma aranırken hata oluştu.');
+      setAltLitByStyle(prev => ({
+        ...prev,
+        [styleId]: { ...mevcut, loading: false },
+      }));
+    }
+  }, [altLitByStyle, seciliUrunId, seciliRakipId, seciliBeyan, aktifBeyanModu, yasGrubu, cinsiyet, toast]);
+
+  const handleLiteraturSec = useCallback((styleId, nextIndex) => {
+    const mevcut = altLitByStyle[styleId];
+    if (!mevcut || !Array.isArray(mevcut.history)) return;
+    if (nextIndex < 0 || nextIndex >= mevcut.history.length) return;
+
+    const secilen = mevcut.history[nextIndex];
+    setAltLitByStyle(prev => ({
+      ...prev,
+      [styleId]: { ...mevcut, activeIndex: nextIndex },
+    }));
+    setCprMetaByStyle(prev => ({
+      ...prev,
+      [styleId]: {
+        ...(prev[styleId] || {}),
+        pubmed_kanit_duzeyi: secilen.kanitDuzeyi,
+        pubmed_kanitlari: secilen.kanitlar,
+      },
+    }));
+  }, [altLitByStyle]);
+
+  const handleCprBuCalismaylaYenile = useCallback(async (styleId) => {
+    const mevcut = altLitByStyle[styleId];
+    if (!mevcut || !Array.isArray(mevcut.history)) return;
+    const secilen = mevcut.history[mevcut.activeIndex ?? 0];
+    if (!secilen || !Array.isArray(secilen.kanitlar) || secilen.kanitlar.length === 0) return;
+
+    await runConvertGeneration(styleId, {
+      seciliKanit: secilen,
+      targetIndex: mevcut.activeIndex ?? 0,
+    });
+  }, [altLitByStyle, runConvertGeneration]);
+
+  const handleSaveAndDownload = useCallback(async (targetStyleId) => {
+    if (!seciliUrunDetay) {
+      toast.warning('Önce bir TEG ürünü seçiniz.');
+      return;
+    }
+
+    const aktifStiller = targetStyleId && cprTexts[targetStyleId]?.trim()
+      ? [targetStyleId]
+      : (learningStyles || []).filter(id => cprTexts[id] && cprTexts[id].trim() !== '');
+
+    if (aktifStiller.length === 0) {
+      toast.warning('En az bir CPR üretilmelidir.');
+      return;
+    }
+
+    const birincilStil = aktifStiller[0];
+    const stilMeta = cprMetaByStyle[birincilStil] || null;
+    const seciliRakip = rakipKatalog.find(r => String(r.id) === seciliRakipId) || null;
+    const hastaSikayeti = stilMeta?.hasta_sikayeti || seciliIhtiyac || '';
+
+    const stilCprlar = aktifStiller.map(id => ({
+      stil_kodu: id,
+      stil: STYLE_LABELS[id] || id,
+      cpr: cprTexts[id],
+    }));
+
+    const arsivlenecekFeedbackIdler = Array.from(
+      new Set(aktifStiller.map(id => unarchivedRef.current[id]).filter(Boolean))
+    );
+
+    const pdfData = {
+      tarih: new Date().toLocaleString('tr-TR'),
+      urun: seciliUrunDetay.urun_adi || '',
+      tedavi_alani: seciliUrunDetay.alt_kategori ? `TEG · ${seciliUrunDetay.alt_kategori}` : 'Takviye Edici Gıda',
+      atc_kodu_4: '',
+      kullanim_sekli: seciliUrunDetay.farmasotik_form || 'Oral takviye',
+      pozoloji: stilMeta?.gunluk_doz || seciliUrunDetay.yas_ve_kullanim?.gunluk_doz || '',
+      claim: hastaSikayeti,
+      hasta_sikayeti: hastaSikayeti,
+      rakip_urun: stilMeta?.rakip_urun || seciliRakip?.urun_adi || '',
+      rakip_etken: stilMeta?.rakip_etken || '',
+      rakip_form: stilMeta?.rakip_form || seciliRakip?.farmasotik_form || '',
+      ogrenme_stili: aktifStiller.map(id => STYLE_LABELS[id] || id).join(', '),
+      stil_cprlar: stilCprlar,
+      pubmed_kanitlari: Array.isArray(stilMeta?.pubmed_kanitlari) ? stilMeta.pubmed_kanitlari : [],
+      hasta_profili: stilMeta?.hasta_profili || profilEtiketi,
+    };
+
+    if (!currentUser?.kullanici_id) return;
+    setSavingStyle(birincilStil);
+    try {
+      const res = await fetch('/api/pdf/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kullanici_id: currentUser.kullanici_id,
+          firma_id: currentUser.firma_id,
+          urun_id: null,
+          atc_kodu_4: '',
+          hasta_sikayeti: hastaSikayeti,
+          endikasyon: stilMeta?.endikasyon || seciliBeyan || '',
+          atc_claim: '',
+          stil_kodu: birincilStil,
+          parts: stilMeta?.parts || null,
+          populasyon_norm: stilMeta?.populasyon_norm || 'eriskin',
+          feedback_ids: arsivlenecekFeedbackIdler,
+          feedback_id: arsivlenecekFeedbackIdler[0] ?? null,
+          ...pdfData,
+        }),
+      });
+      const result = await res.json();
+      if (!result.success) {
+        throw new Error(result.error || 'PDF kaydedilemedi.');
+      }
+
+      aktifStiller.forEach(id => {
+        unarchivedRef.current[id] = null;
+      });
+
+      const docDef = buildDocDefinition(pdfData);
+      const fileName = sanitizeFilename(`FAST_TEG_CPR_${pdfData.urun || 'Rapor'}_${birincilStil}.pdf`);
+      await downloadPDF(docDef, fileName);
+
+      toast.success('Onaylı TEG CPR kaydedildi ve PDF indirildi.');
+    } catch (err) {
+      toast.error(err?.message || 'PDF kaydedilemedi.');
+    } finally {
+      setSavingStyle(null);
+    }
+  }, [
+    seciliUrunDetay,
+    cprTexts,
+    learningStyles,
+    cprMetaByStyle,
+    rakipKatalog,
+    seciliRakipId,
+    seciliIhtiyac,
+    seciliBeyan,
+    profilEtiketi,
+    currentUser,
+    toast,
+  ]);
+
+  const toggleNeden = useCallback((key) => {
+    setSeciliNedenler(prev => {
+      if (prev.includes(key)) return prev.filter(k => k !== key);
+      if (prev.length >= 3) return prev;
+      return [...prev, key];
+    });
+  }, []);
+
+  const handleModalGonder = useCallback(async () => {
+    const hedefIdler = modal.targetIds || [];
+    if (seciliNedenler.length === 0 || hedefIdler.length === 0) return;
+    setModalLoading(true);
+    try {
+      await fetch('/api/cpr/feedback-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          feedback_ids: hedefIdler,
+          feedback_id: hedefIdler[0],
+          nedenler: seciliNedenler,
+        }),
+      });
+    } catch {
+      // Sessizce kapat
+    } finally {
+      setModalLoading(false);
+      setModal({ open: false, styleId: null, targetIds: [] });
+      setSeciliNedenler([]);
+    }
+  }, [seciliNedenler, modal.targetIds]);
+
+  const closeModal = useCallback(() => {
+    setModal({ open: false, styleId: null, targetIds: [] });
+    setSeciliNedenler([]);
+  }, []);
 
   const bilesenler = Array.isArray(seciliUrunDetay?.bilesenler) ? seciliUrunDetay.bilesenler : [];
-  const aktifStiller = Array.isArray(learningStyles) ? learningStyles : [];
   const seciliRakipObj = rakipKatalog.find(r => String(r.id) === seciliRakipId) || null;
-  const beyanlar = seciliUrunDetay?.beyanlar || [];
+  const kartAcik = Boolean(
+    !melatoninEngelli &&
+    seciliUrunId &&
+    seciliBeyan &&
+    seciliIhtiyac &&
+    visibleStyles.length > 0
+  );
+
+  const beyanSelectEtiketi =
+    aktifBeyanModu === 'formulasyon_odagi'
+      ? 'Formülasyon Tanıtım Odağı (Resmi Sağlık Beyansız Saf Ürün)'
+      : 'Onaylı Sağlık Beyanı';
 
   return (
     <>
       <Accordion
         title="Takviye Edici Gıda (TEG) Seçimi"
-        subtitle="İçerik kartı ve TİTCK onaylı sağlık beyanı"
+        subtitle="Ürün seçimi, içerik kartı ve onaylı sağlık beyanı"
         defaultOpen={true}
         counterBadge={seciliUrunDetay ? 'Hazır' : null}
       >
@@ -319,9 +947,10 @@ export default function TegMainFlow() {
               <div className="ui-divider" />
               <div className="kart3-profil-box">
                 <div className="kart3-profil-header">
-                  <label className="ui-field__label">Hedef Yaş Grubu</label>
-                  <span className="kart3-profil-badge">{yasGrubu}</span>
+                  <label className="ui-field__label">Kişiye Özel Tanıtım Kriterleri</label>
+                  <span className="kart3-profil-badge">{profilEtiketi}</span>
                 </div>
+
                 <div className="kart3-profil-row">
                   <span className="kart3-profil-row__label">Yaş Grubu</span>
                   <div className="kart3-profil-chips">
@@ -334,12 +963,28 @@ export default function TegMainFlow() {
                           selected={yasGrubu === opt.id}
                           disabled={kapali}
                           title={kapali ? '18 yaş altı bireylerde kullanılmaz' : undefined}
-                          onClick={() => setYasGrubu(opt.id)}
+                          onClick={() => handleProfilDegis(opt.id, cinsiyet)}
                         >
                           {opt.label}
                         </Pill>
                       );
                     })}
+                  </div>
+                </div>
+
+                <div className="kart3-profil-row">
+                  <span className="kart3-profil-row__label">Cinsiyet</span>
+                  <div className="kart3-profil-chips">
+                    {CINSIYET_SECENEKLERI.map(opt => (
+                      <Pill
+                        key={opt.id}
+                        variant="default"
+                        selected={cinsiyet === opt.id}
+                        onClick={() => handleProfilDegis(yasGrubu, opt.id)}
+                      >
+                        {opt.label}
+                      </Pill>
+                    ))}
                   </div>
                 </div>
 
@@ -358,16 +1003,16 @@ export default function TegMainFlow() {
                 <>
                   <div className="ui-divider" />
                   <SearchableSelect
-                    label="TİTCK Onaylı Sağlık Beyanı"
+                    label={beyanSelectEtiketi}
                     value={seciliBeyan}
                     onChange={handleBeyanDegis}
                     options={beyanOptions}
                     placeholder={
                       beyanlar.length > 0
-                        ? 'Onaylı sağlık beyanı seçiniz...'
-                        : 'Bu ürünün bileşenlerine bağlı standart Ek-1/Ek-2 beyanı henüz eşleşmedi'
+                        ? 'Tanıtım beyanı seçiniz...'
+                        : 'Etiket içerik tablosu okunamadığı için beyan listelenemedi'
                     }
-                    searchPlaceholder="Sağlık beyanı ara..."
+                    searchPlaceholder="Beyan ara..."
                     preserveLegacyValue={false}
                   />
 
@@ -392,7 +1037,7 @@ export default function TegMainFlow() {
                       {ihtiyacOptions.length > 0 ? (
                         <SearchableSelect
                           value={seciliIhtiyac}
-                          onChange={setSeciliIhtiyac}
+                          onChange={handleIhtiyacDegis}
                           options={ihtiyacOptions}
                           placeholder="Günlük ihtiyaç cümlesi seçiniz..."
                           searchPlaceholder="İhtiyaç ara..."
@@ -400,7 +1045,7 @@ export default function TegMainFlow() {
                         />
                       ) : (
                         <div className="admin-subtext">
-                          Seçili sağlık beyanına uygun 10 günlük ihtiyaç cümlesi oluşturmak için <strong>&quot;10 Cümle Üret&quot;</strong> butonuna basın.
+                          Seçili profil ve çerçeveye uygun 10 günlük ihtiyaç cümlesi oluşturmak için <strong>&quot;10 Cümle Üret&quot;</strong> butonuna basın.
                         </div>
                       )}
                     </div>
@@ -410,7 +1055,7 @@ export default function TegMainFlow() {
                   <SearchableSelect
                     label="Rakip TEG Ürünü (İsteğe Bağlı)"
                     value={seciliRakipId}
-                    onChange={setSeciliRakipId}
+                    onChange={handleRakipDegis}
                     options={rakipOptions}
                     placeholder="Kıyaslamak için rakip TEG seçebilirsiniz..."
                     searchPlaceholder="Rakip ürün, marka veya barkod ara..."
@@ -430,98 +1075,51 @@ export default function TegMainFlow() {
       </Accordion>
 
       <Accordion
-        title="TEG Stil Bazlı CPR"
-        subtitle="Sağlık beyanı uyumlu metin üretimi"
+        title="Stil Bazlı CPR"
+        subtitle="(öğrenme stiline uygun)"
         defaultOpen={true}
-        counterBadge={aktifStiller.length > 0 ? `${aktifStiller.length} stil` : null}
+        counterBadge={`${visibleStyles.length} stil`}
       >
-        {aktifStiller.length === 0 ? (
-          <div className="admin-kub-empty">
-            Yukarıdaki <strong>Öğrenme Stili</strong> kartından en az bir stil seçin.
+        <div className="kart5-container">
+          {!kartAcik && (
+            <WarningBanner message="Önce TEG ürünü, onaylı beyan, günlük ihtiyaç cümlesi ve öğrenme stili seçiniz." />
+          )}
+
+          <div className="style-grid">
+            {visibleStyles.map(style => (
+              <StyleCard
+                key={style.id}
+                style={style}
+                isActive={kartAcik}
+                cprText={cprTexts[style.id] || ''}
+                pubmedKanitlari={cprMetaByStyle?.[style.id]?.pubmed_kanitlari || []}
+                pubmedKanitDuzeyi={cprMetaByStyle?.[style.id]?.pubmed_kanit_duzeyi || ''}
+                altLitState={altLitByStyle?.[style.id] || null}
+                onAlternatifLiteratur={() => handleAlternatifLiteratur(style.id)}
+                onLiteraturSec={idx => handleLiteraturSec(style.id, idx)}
+                onCprBuCalismaylaYenile={() => handleCprBuCalismaylaYenile(style.id)}
+                isLoading={loading[style.id]}
+                btnState={btnState[style.id]}
+                onConvert={() => runConvertGeneration(style.id)}
+                onSave={() => handleSaveAndDownload(style.id)}
+                isSaving={savingStyle === style.id}
+                audioState={audioState[style.id]}
+                onToggleAudio={voiceKey => handleToggleAudio(style.id, voiceKey)}
+                textareaRef={el => { textareaRefs.current[style.id] = el; }}
+              />
+            ))}
           </div>
-        ) : (
-          <div className="teg-style-list">
-            {aktifStiller.map(stil => {
-              const meta = STIL_META[stil] || { label: stil, desc: '' };
-              const sonuc = cprByStyle[stil];
-              const yukleniyor = Boolean(uretimLoading[stil]);
+        </div>
 
-              return (
-                <div key={stil} className="teg-style-card">
-                  <div className="teg-style-card__head">
-                    <div>
-                      <div className="teg-style-card__title">{meta.label}</div>
-                      <div className="admin-subtext">{meta.desc}</div>
-                    </div>
-                    <Button
-                      variant="primary"
-                      size="small"
-                      onClick={() => handleCprUret(stil)}
-                      disabled={yukleniyor || !seciliUrunId || !seciliBeyan || !seciliIhtiyac || melatoninEngelli}
-                    >
-                      {yukleniyor ? (
-                        <Loader2 size={14} className="ui-spin" aria-hidden="true" />
-                      ) : (
-                        <Sparkles size={14} aria-hidden="true" />
-                      )}
-                      <span>{yukleniyor ? 'Üretiliyor...' : 'TEG CPR Üret'}</span>
-                    </Button>
-                  </div>
-
-                  {sonuc?.uyumluluk_uyarisi && (
-                    <div className="kart3-kub-strip" role="note">
-                      <div className="kart3-kub-strip__header">
-                        <AlertTriangle size={13} className="kart3-kub-strip__icon" aria-hidden="true" />
-                        <span>Mevzuat Kontrol Uyarısı</span>
-                      </div>
-                      <p className="admin-teg-warn-text">{sonuc.uyumluluk_uyarisi}</p>
-                    </div>
-                  )}
-
-                  {sonuc?.cpr && (
-                    <>
-                      <div className="teg-cpr-text">
-                        {sonuc.cpr.split(/\n\s*\n/).map((p, idx) => (
-                          <p key={idx}>{p}</p>
-                        ))}
-                      </div>
-                      <div className="teg-cpr-footer">
-                        <span className="admin-badge admin-badge--teg">
-                          Resmi Beyan Uyumlu
-                        </span>
-                        <div className="admin-toolbar-actions">
-                          {sonuc.kaynak_urun?.icerik_adresi && (
-                            <a
-                              href={sonuc.kaynak_urun.icerik_adresi}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="admin-kub-link"
-                            >
-                              <span>Kaynak Etiket</span>
-                              <ExternalLink size={11} aria-hidden="true" />
-                            </a>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="small"
-                            onClick={() => handleKopyala(stil, sonuc.cpr)}
-                          >
-                            {kopyalananStil === stil ? (
-                              <Check size={13} aria-hidden="true" />
-                            ) : (
-                              <Copy size={13} aria-hidden="true" />
-                            )}
-                            <span>{kopyalananStil === stil ? 'Kopyalandı' : 'Kopyala'}</span>
-                          </Button>
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <FeedbackModal
+          isOpen={modal.open}
+          styleId={modal.styleId}
+          onClose={closeModal}
+          onSend={handleModalGonder}
+          selectedReasons={seciliNedenler}
+          onToggleReason={toggleNeden}
+          isLoading={modalLoading}
+        />
       </Accordion>
     </>
   );

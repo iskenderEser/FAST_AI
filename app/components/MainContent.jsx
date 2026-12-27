@@ -79,7 +79,8 @@ function Header({ initials, userName, firmName, onLogoClick, onProfileToggle, on
 // TOOLBAR COMPONENT
 // ============================================
 
-function Toolbar({ onToggleRaporlar, raporlarAcik, tegKullanilabilir, aktifMod, onModDegis }) {
+function Toolbar({ onToggleRaporlar, raporlarAcik, beseriKullanilabilir, tegKullanilabilir, aktifMod, onModDegis }) {
+  const ciftModVar = Boolean(beseriKullanilabilir && tegKullanilabilir);
   return (
     <div className="main-toolbar">
       <PDFStock />
@@ -96,7 +97,7 @@ function Toolbar({ onToggleRaporlar, raporlarAcik, tegKullanilabilir, aktifMod, 
         <span>{raporlarAcik ? 'CPR Üret' : 'Raporlar'}</span>
       </Button>
 
-      {!raporlarAcik && tegKullanilabilir && (
+      {!raporlarAcik && ciftModVar && (
         <div className="mode-switch" role="group" aria-label="Ürün Kategorisi">
           <button
             type="button"
@@ -149,6 +150,7 @@ export default function MainContent() {
   const [socialStyle, setSocialStyle]               = useState('');
   const [raporlarAcik, setRaporlarAcik]             = useState(false);
   const [aktifMod, setAktifMod]                     = useState('ilac');
+  const [beseriVar, setBeseriVar]                   = useState(true);
   const [tegVar, setTegVar]                         = useState(currentUser?.rol === 'admin');
 
   useEffect(() => {
@@ -157,7 +159,17 @@ export default function MainContent() {
     fetch('/api/teg/rep-catalog?mode=own')
       .then(r => r.json())
       .then(data => {
-        if (!iptal && data?.success) setTegVar(Boolean(data.has_teg_products));
+        if (!iptal && data?.success) {
+          const bVar = data.beseri_aktif !== false;
+          const tVar = Boolean(data.has_teg_products);
+          setBeseriVar(bVar);
+          setTegVar(tVar);
+          if (!bVar && tVar) {
+            setAktifMod('teg');
+          } else if (!tVar) {
+            setAktifMod('ilac');
+          }
+        }
       })
       .catch(() => {});
     return () => { iptal = true; };
@@ -198,6 +210,7 @@ export default function MainContent() {
         <Toolbar
           onToggleRaporlar={() => setRaporlarAcik(prev => !prev)}
           raporlarAcik={raporlarAcik}
+          beseriKullanilabilir={beseriVar}
           tegKullanilabilir={tegVar}
           aktifMod={aktifMod}
           onModDegis={setAktifMod}

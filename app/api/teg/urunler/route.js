@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
+import { olusturFormulasyonOdagiSecenekleri } from '@/lib/tegIcerikDoldur'
 
 const LISTE_KOLONLARI =
   'id, barkod, urun_adi, marka, ana_firma, firma_id, alt_kategori, kategori_kaynagi, firma_kaynagi, veri_kaynagi, barkod_uyarisi, mevzuat_uyarisi, farmasotik_form, icerik_adresi, bilesenler, ozellikler, yas_ve_kullanim, aktif, updated_at'
@@ -45,12 +46,19 @@ export async function GET(request) {
         .eq('teg_urun_id', urun.id)
         .order('sira', { ascending: true })
 
+      const icerikHazir = Array.isArray(urun.bilesenler) && urun.bilesenler.length > 0
+      const resmiListe = (beyanlar || []).map(b => ({ ...b, beyan_modu: 'resmi_beyan' }))
+      const sonBeyanlar = resmiListe.length > 0
+        ? resmiListe
+        : (icerikHazir ? olusturFormulasyonOdagiSecenekleri(urun) : [])
+
       return NextResponse.json({
         success: true,
         urun: {
           ...urun,
-          beyanlar: beyanlar || [],
-          icerik_hazir: Array.isArray(urun.bilesenler) && urun.bilesenler.length > 0,
+          beyanlar: sonBeyanlar,
+          resmi_beyan_sayisi: resmiListe.length,
+          icerik_hazir: icerikHazir,
         },
       })
     }

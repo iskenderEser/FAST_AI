@@ -2,16 +2,41 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { createClient } from '@supabase/supabase-js'
-import { firmaNormAnahtari } from '../lib/titckKatalog.js'
+import { asciiKatla, firmaNormAnahtari } from '../lib/titckKatalog.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const ROOT = path.resolve(__dirname, '..')
-const DATA_PATH = path.join(ROOT, 'data', 'teg_katalog_4653.json')
+const DATA_PATH = path.join(ROOT, 'data', 'teg_katalog.json')
 const ENV_PATH = path.join(ROOT, '.env.local')
 
 const DRY_RUN = process.argv.includes('--dry-run')
 const BATCH_SIZE = 250
+
+const KURUMSAL_EK_KELIMELER = new Set([
+  'ilac', 'ilaclari', 'saglik', 'urunleri', 'urun', 'medikal', 'kimya', 'kimyevi',
+  'gida', 'tarim', 'bitkisel', 'kozmetik', 'dogal', 'besin', 'takviye', 'edici',
+  'san', 'sanayi', 'sanayii', 'tic', 'ticaret', 've', 'as', 'anonim', 'sirketi',
+  'ltd', 'sti', 'limited', 'ltdsti', 'ithalat', 'ihracat', 'ith', 'ihr',
+  'pazarlama', 'paz', 'dagitim', 'satis', 'ecza', 'deposu', 'turkiye', 'turkey',
+  'turk', 'holding', 'grup', 'group', 'pharma', 'pharmaceuticals', 'healthcare',
+  'tuketici', 'sagligi', 'laboratuvarlari', 'laboratuarlari', 'laboratuar', 'uretim',
+  'hizmetleri', 'danismanlik', 'teknolojileri',
+])
+
+// Çoklu TİTCK tüzel kişiliği olan gruplarda doğru ana şirketi seçmek için açık tercih haritası
+const TERCIH_EDILEN_FIRMA_KODU = new Map([
+  ['abdi ibrahim', ['abdiibrahim2', 'abdiibrahim']],
+  ['eczacibasi ilac', ['eipeczacibasi']],
+  ['bayer tuketici sagligi', ['bayer']],
+  ['opella healthcare', ['opellahealthcare', 'sanofi']],
+  ['ibrahim ethem', ['menarini2', 'menarini']],
+  ['haleon gsk pfizer', ['haleontuketici', 'glaxosmithkline', 'pfizerpfe']],
+  ['biota bitkisel ilac', ['biotabitkisel']],
+  ['kocak farma ilac', ['kocakfarma', 'kocakfarma2']],
+  ['biogen ilac', ['biogen2']],
+  ['bio gen ilac', ['biogen']],
+])
 
 function loadEnvLocal() {
   if (!fs.existsSync(ENV_PATH)) return
@@ -30,25 +55,61 @@ function loadEnvLocal() {
   }
 }
 
-function firmaEslestiriciOlustur(firmalar = []) {
+function cekirdekFirmaAnahtari(ad = '') {
+  const sade = String(ad || '').replace(/\([^)]*\)/g, ' ')
+  const kelimeler = asciiKatla(sade)
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+  const cekirdek = kelimeler.filter(k => !KURUMSAL_EK_KELIMELER.has(k) && k.length >= 2)
+  return cekirdek.slice(0, 2).join(' ')
+}
+
+export function firmaEslestiriciOlustur(firmalar = []) {
   const normMap = new Map()
+  const kodMap = new Map()
+  const cekirdekMap = new Map()
+
   for (const f of firmalar) {
+    if (f.firma_kodu) kodMap.set(String(f.firma_kodu).toLowerCase(), f)
     const key = firmaNormAnahtari(f.firma_adi)
-    if (!key) continue
-    if (!normMap.has(key) || (f.aktif && !normMap.get(key).aktif)) {
+    if (key && (!normMap.has(key) || (f.aktif && !normMap.get(key).aktif))) {
       normMap.set(key, f)
     }
+    const ck = cekirdekFirmaAnahtari(f.firma_adi)
+    if (ck) {
+      if (!cekirdekMap.has(ck)) cekirdekMap.set(ck, [])
+      cekirdekMap.get(ck).push(f)
+    }
   }
+
   return function eslestir(anaFirma) {
     const raw = String(anaFirma || '').trim()
     if (!raw) return null
+
+    const sade = raw.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
+    const sadeAscii = asciiKatla(sade).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
+
+    // 1) Çoklu tüzel kişilik açık tercih kuralı
+    const tercihKodlari = TERCIH_EDILEN_FIRMA_KODU.get(sadeAscii)
+    if (tercihKodlari) {
+      for (const kod of tercihKodlari) {
+        if (kodMap.has(kod)) return kodMap.get(kod)
+      }
+    }
+
+    // 2) Tam normalleştirilmiş unvan eşleşmesi
     const key = firmaNormAnahtari(raw)
     if (key && normMap.has(key)) return normMap.get(key)
-    // Parantez içi alt marka / holding adını temizleyerek ikincil deneme (örn. "Vefa İlaç (VeNatura)" -> "Vefa İlaç")
-    const sade = raw.replace(/\([^)]*\)/g, '').trim()
     const sadeKey = firmaNormAnahtari(sade)
     if (sadeKey && normMap.has(sadeKey)) return normMap.get(sadeKey)
-    return null
+
+    // 3) Kurumsal eklerden arındırılmış çekirdek marka/unvan eşleşmesi
+    const ck = cekirdekFirmaAnahtari(sade)
+    if (!ck || ck.length < 3) return null
+    const adaylar = cekirdekMap.get(ck)
+    if (!adaylar || adaylar.length === 0) return null
+    return adaylar.find(a => a.aktif) || adaylar[0]
   }
 }
 
@@ -76,7 +137,9 @@ async function main() {
     if (u.farmasotik_form) formDoluSayisi++
   }
 
-  console.log(`Katalog doğrulandı: ${katalog.length} benzersiz TEG ürün, ${firmaSet.size} ana firma, ${formDoluSayisi} form dolu, ${uyariSayisi} mevzuat uyarılı.`)
+  console.log(
+    `Katalog doğrulandı: ${katalog.length} benzersiz TEG ürün, ${firmaSet.size} ana firma, ${formDoluSayisi} form dolu, ${uyariSayisi} mevzuat uyarılı.`
+  )
 
   if (DRY_RUN) {
     console.log('--dry-run modu: Veritabanına yazma yapılmadı.')
@@ -91,13 +154,13 @@ async function main() {
 
   const supabase = createClient(supabaseUrl, supabaseKey)
 
-  // 1) Mevcut public.firmalar kayıtlarını salt-okunur çek ve eşleştir (public.firmalar.aktif alanına DOKUNULMAZ)
+  // 1) Mevcut public.firmalar kayıtlarını oku (public.firmalar.aktif ve public.urunler DEĞİŞTİRİLMEZ)
   const firmalar = []
   let bas = 0
   while (true) {
     const { data, error } = await supabase
       .from('firmalar')
-      .select('id, firma_adi, aktif')
+      .select('id, firma_kodu, firma_adi, aktif')
       .range(bas, bas + 999)
     if (error) throw error
     const parca = data || []
@@ -107,13 +170,13 @@ async function main() {
   }
   const firmaEslestir = firmaEslestiriciOlustur(firmalar)
 
-  // 2) Mevcut public.teg_urunler barkodlarını kontrol et (daha önce zenginleştirilmiş kayıtların içeriğini ve aktif durumunu koru)
+  // 2) Mevcut public.teg_urunler kayıtlarını oku
   const mevcutBarkodMap = new Map()
   bas = 0
   while (true) {
     const { data, error } = await supabase
       .from('teg_urunler')
-      .select('id, barkod, firma_id, aktif, bilesenler')
+      .select('id, barkod, urun_adi, marka, ana_firma, firma_id, farmasotik_form, mevzuat_uyarisi, aktif, bilesenler')
       .range(bas, bas + 999)
     if (error) throw error
     const parca = data || []
@@ -122,21 +185,61 @@ async function main() {
     bas += 1000
   }
 
+  // 3) Katalogdan çıkarılmış (TEG dışı / elenen) ve henüz içerik yüklenmemiş eski satırları temizle
+  const silinecekIdler = []
+  for (const [bc, mevcut] of mevcutBarkodMap.entries()) {
+    const icerikVar = Array.isArray(mevcut.bilesenler) && mevcut.bilesenler.length > 0
+    if (!barkodSet.has(bc) && !icerikVar) {
+      silinecekIdler.push(mevcut.id)
+    }
+  }
+  if (silinecekIdler.length > 0) {
+    const { error: delErr } = await supabase.from('teg_urunler').delete().in('id', silinecekIdler)
+    if (delErr) throw delErr
+    console.log(`Katalogdan çıkarılan TEG dışı / promosyon satır silindi: ${silinecekIdler.length}`)
+  }
+
   const eklenecekler = []
-  let korunanMevcut = 0
+  const guncellenecekler = []
+  let degismedenKorunan = 0
   let firmaEslesti = 0
   const eslesenCiftPortfoyFirmalar = new Set()
 
   for (const u of katalog) {
     const eslesenFirma = firmaEslestir(u.ana_firma)
-    const firmaId = eslesenFirma?.id || null
-    if (firmaId) {
+    const hedefFirmaId = eslesenFirma?.id || null
+    if (hedefFirmaId) {
       firmaEslesti++
-      eslesenCiftPortfoyFirmalar.add(eslesenFirma.id)
+      eslesenCiftPortfoyFirmalar.add(hedefFirmaId)
     }
 
-    if (mevcutBarkodMap.has(u.barkod)) {
-      korunanMevcut++
+    const mevcut = mevcutBarkodMap.get(u.barkod)
+    if (mevcut) {
+      const sonFirmaId = mevcut.firma_id || hedefFirmaId
+      const sonForm = mevcut.farmasotik_form || u.farmasotik_form || ''
+      const sonAnaFirma = u.ana_firma || mevcut.ana_firma || ''
+      const sonMarka = u.marka || mevcut.marka || ''
+      const sonUyari = u.mevzuat_uyarisi || mevcut.mevzuat_uyarisi || ''
+
+      const degisti =
+        sonFirmaId !== mevcut.firma_id ||
+        sonForm !== (mevcut.farmasotik_form || '') ||
+        sonAnaFirma !== (mevcut.ana_firma || '') ||
+        sonMarka !== (mevcut.marka || '') ||
+        sonUyari !== (mevcut.mevzuat_uyarisi || '')
+
+      if (degisti) {
+        guncellenecekler.push({
+          id: mevcut.id,
+          ana_firma: sonAnaFirma,
+          marka: sonMarka,
+          firma_id: sonFirmaId,
+          farmasotik_form: sonForm,
+          mevzuat_uyarisi: sonUyari,
+        })
+      } else {
+        degismedenKorunan++
+      }
       continue
     }
 
@@ -145,7 +248,7 @@ async function main() {
       urun_adi: u.urun_adi,
       marka: u.marka || '',
       ana_firma: u.ana_firma || '',
-      firma_id: firmaId,
+      firma_id: hedefFirmaId,
       alt_kategori: u.alt_kategori || '',
       kategori_kaynagi: u.kategori_kaynagi || '',
       firma_kaynagi: u.firma_kaynagi || '',
@@ -165,15 +268,42 @@ async function main() {
       .upsert(dilim, { onConflict: 'barkod', ignoreDuplicates: true })
     if (error) throw error
     eklenenToplam += dilim.length
-    console.log(`Yüklendi: ${eklenenToplam} / ${eklenecekler.length}`)
   }
 
-  // Eşleşen dual-portfolio firmalarda yalnızca teg_aktif bayrağını bilgilendirme amaçlı açmak yerine
-  // admin onayına bırakıyoruz; bu script sadece teg_urunler.firma_id bağlantısını kurar.
-  console.log('\n=== TEG KATALOG YÜKLEME ÖZETİ ===')
+  // Mevcut satırlarda (aktif ve bilesenler alanlarına dokunmadan) temiz ana_firma, form ve firma_id senkronizasyonu
+  let guncellenenToplam = 0
+  const CONCURRENCY = 20
+  for (let i = 0; i < guncellenecekler.length; i += CONCURRENCY) {
+    const parca = guncellenecekler.slice(i, i + CONCURRENCY)
+    await Promise.all(
+      parca.map(async (g) => {
+        const { error } = await supabase
+          .from('teg_urunler')
+          .update({
+            ana_firma: g.ana_firma,
+            marka: g.marka,
+            firma_id: g.firma_id,
+            farmasotik_form: g.farmasotik_form,
+            mevzuat_uyarisi: g.mevzuat_uyarisi,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', g.id)
+        if (error) throw error
+      })
+    )
+    guncellenenToplam += parca.length
+    if (guncellenenToplam % 400 === 0 || guncellenenToplam === guncellenecekler.length) {
+      console.log(`Güncellendi: ${guncellenenToplam} / ${guncellenecekler.length}`)
+    }
+  }
+
+  console.log('\n=== TEG KATALOG SENKRONİZASYON ÖZETİ ===')
+  console.log(`Katalog toplam temiz TEG        : ${katalog.length}`)
   console.log(`Yeni eklenen TEG ürünü          : ${eklenenToplam}`)
-  console.log(`Önceden var olan (korunan)      : ${korunanMevcut}`)
-  console.log(`Mevcut firmalarla eşleşen SKU   : ${firmaEslesti} (${eslesenCiftPortfoyFirmalar.size} firma)`)
+  console.log(`Temizlenen / güncellenen mevcut : ${guncellenenToplam}`)
+  console.log(`Silinen TEG dışı / promo satır  : ${silinecekIdler.length}`)
+  console.log(`Değişmeden korunan mevcut       : ${degismedenKorunan}`)
+  console.log(`TİTCK firmalarıyla eşleşen SKU  : ${firmaEslesti} (${eslesenCiftPortfoyFirmalar.size} firma)`)
   console.log(`public.firmalar.aktif / urunler : DEĞİŞTİRİLMEDİ`)
 }
 
