@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { BarChart3, FileText } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { BarChart3, FileText, Pill, Leaf } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { FastCPRProvider } from '../context/FastCPRContext';
 import { Button } from './ui/Button';
@@ -13,6 +13,7 @@ import Kart1KonforAlani from './cards/Kart1KonforAlani';
 import Kart2OgrenmStili from './cards/Kart2OgrenmStili';
 import Kart3TedaviUrun from './cards/Kart3TedaviUrun';
 import Kart5StilCPR from './cards/Kart5StilCPR';
+import TegMainFlow from './TegMainFlow';
 
 // ============================================
 // PROFILE DROPDOWN COMPONENT
@@ -78,7 +79,7 @@ function Header({ initials, userName, firmName, onLogoClick, onProfileToggle, on
 // TOOLBAR COMPONENT
 // ============================================
 
-function Toolbar({ onToggleRaporlar, raporlarAcik }) {
+function Toolbar({ onToggleRaporlar, raporlarAcik, tegKullanilabilir, aktifMod, onModDegis }) {
   return (
     <div className="main-toolbar">
       <PDFStock />
@@ -94,6 +95,27 @@ function Toolbar({ onToggleRaporlar, raporlarAcik }) {
         )}
         <span>{raporlarAcik ? 'CPR Üret' : 'Raporlar'}</span>
       </Button>
+
+      {!raporlarAcik && tegKullanilabilir && (
+        <div className="mode-switch" role="group" aria-label="Ürün Kategorisi">
+          <button
+            type="button"
+            className={`mode-switch__btn${aktifMod === 'ilac' ? ' mode-switch__btn--active' : ''}`}
+            onClick={() => onModDegis('ilac')}
+          >
+            <Pill size={13} aria-hidden="true" />
+            <span>İlaç</span>
+          </button>
+          <button
+            type="button"
+            className={`mode-switch__btn${aktifMod === 'teg' ? ' mode-switch__btn--active mode-switch__btn--teg' : ''}`}
+            onClick={() => onModDegis('teg')}
+          >
+            <Leaf size={13} aria-hidden="true" />
+            <span>Takviye (TEG)</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -126,6 +148,20 @@ export default function MainContent() {
   const [s4ModalOpen, setS4ModalOpen]               = useState(false);
   const [socialStyle, setSocialStyle]               = useState('');
   const [raporlarAcik, setRaporlarAcik]             = useState(false);
+  const [aktifMod, setAktifMod]                     = useState('ilac');
+  const [tegVar, setTegVar]                         = useState(currentUser?.rol === 'admin');
+
+  useEffect(() => {
+    if (!currentUser || currentUser.rol === 'admin') return undefined;
+    let iptal = false;
+    fetch('/api/teg/rep-catalog?mode=own')
+      .then(r => r.json())
+      .then(data => {
+        if (!iptal && data?.success) setTegVar(Boolean(data.has_teg_products));
+      })
+      .catch(() => {});
+    return () => { iptal = true; };
+  }, [currentUser]);
 
   function handleLogout() {
     if (confirm('Çıkış yapmak istediğinize emin misiniz?')) logout();
@@ -162,6 +198,9 @@ export default function MainContent() {
         <Toolbar
           onToggleRaporlar={() => setRaporlarAcik(prev => !prev)}
           raporlarAcik={raporlarAcik}
+          tegKullanilabilir={tegVar}
+          aktifMod={aktifMod}
+          onModDegis={setAktifMod}
         />
 
         {raporlarAcik && (
@@ -174,8 +213,14 @@ export default function MainContent() {
           <div className="main-container">
             <Kart1KonforAlani />
             <Kart2OgrenmStili />
-            <Kart3TedaviUrun />
-            <Kart5StilCPR />
+            {aktifMod === 'teg' ? (
+              <TegMainFlow />
+            ) : (
+              <>
+                <Kart3TedaviUrun />
+                <Kart5StilCPR />
+              </>
+            )}
           </div>
         )}
 

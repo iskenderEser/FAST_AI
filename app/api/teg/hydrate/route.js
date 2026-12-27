@@ -6,7 +6,7 @@ export const maxDuration = 120
 
 export async function POST(request) {
   try {
-    const auth = await requireAuth(request, { roles: ['admin', 'yonetici'] })
+    const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
     if (!auth.ok) return auth.response
 
     const govde = await request.json()
@@ -22,6 +22,9 @@ export async function POST(request) {
 
     if (auth.user.rol !== 'admin' && onKontrol.urun.firma_id !== auth.user.firma_id) {
       return NextResponse.json({ success: false, error: 'Başka bir firmanın TEG ürününe erişemezsiniz' }, { status: 403 })
+    }
+    if (auth.user.rol === 'kullanici' && !onKontrol.urun.aktif) {
+      return NextResponse.json({ success: false, error: 'Bu TEG ürünü tanıtıma kapalıdır' }, { status: 403 })
     }
 
     // Yönetici için veritabanında içerik zaten varsa DB'den döner; yeniden okutma yalnızca admin yetkisindedir

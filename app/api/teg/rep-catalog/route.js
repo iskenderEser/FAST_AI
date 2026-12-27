@@ -1,0 +1,110 @@
+import { NextResponse } from 'next/server'
+import { supabase } from '@/lib/supabase'
+import { requireAuth } from '@/lib/auth'
+
+const RAKIP_ONBELLEK_MS = 5 * 60 * 1000
+let rakipOnbellek = { zaman: 0, veri: null }
+let rakipYukleniyor = null
+
+async function tumAktifTegRakipleriniOku() {
+  const tumu = []
+  const sayfaBoyutu = 1000
+  let baslangic = 0
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('teg_urunler')
+      .select('id, barkod, urun_adi, marka, ana_firma, alt_kategori, farmasotik_form, bilesenler, mevzuat_uyarisi')
+      .eq('aktif', true)
+      .order('urun_adi', { ascending: true })
+      .order('id', { ascending: true })
+      .range(baslangic, baslangic + sayfaBoyutu - 1)
+
+    if (error) throw error
+    const parca = data || []
+    for (const u of parca) {
+      tumu.push({
+        id: u.id,
+        barkod: u.barkod,
+        urun_adi: u.urun_adi,
+        marka: u.marka || '',
+        ana_firma: u.ana_firma || '',
+        alt_kategori: u.alt_kategori || '',
+        farmasotik_form: u.farmasotik_form || '',
+        mevzuat_uyarisi: u.mevzuat_uyarisi || '',
+        icerik_hazir: Array.isArray(u.bilesenler) && u.bilesenler.length > 0,
+      })
+    }
+    if (parca.length < sayfaBoyutu) break
+    baslangic += sayfaBoyutu
+  }
+
+  return tumu
+}
+
+export async function GET(request) {
+  try {
+    const auth = await requireAuth(request, { roles: ['admin', 'yonetici', 'kullanici'] })
+    if (!auth.ok) return auth.response
+
+    const { searchParams } = new URL(request.url)
+    const mode = searchParams.get('mode') || 'own'
+
+    if (mode === 'competitors') {
+      const simdi = Date.now()
+      if (rakipOnbellek.veri && simdi - rakipOnbellek.zaman < RAKIP_ONBELLEK_MS) {
+        return NextResponse.json({ success: true, katalog: rakipOnbellek.veri })
+      }
+      if (!rakipYukleniyor) {
+        rakipYukleniyor = tumAktifTegRakipleriniOku()
+          .then(veri => {
+            rakipOnbellek = { zaman: Date.now(), veri }
+            return veri
+          })
+          .finally(() => {
+            rakipYukleniyor = null
+          })
+      }
+      const katalog = await rakipYukleniyor
+      return NextResponse.json({ success: true, katalog })
+    }
+
+    // mode === 'own'
+    const isAdmin = auth.user.rol === 'admin'
+    let query = supabase
+      .from('teg_urunler')
+      .select('id, barkod, urun_adi, marka, ana_firma, firma_id, alt_kategori, farmasotik_form, mevzuat_uyarisi, yas_ve_kullanim, bilesenler, ozellikler, icerik_adresi')
+      .eq('aktif', true)
+      .order('urun_adi', { ascending: true })
+
+    if (!isAdmin) {
+      if (!auth.user.firma_id) {
+        return NextResponse.json({ success: true, urunler: [], has_teg_products: false })
+      }
+      query = query.eq('firma_id', auth.user.firma_id)
+    } else {
+      const arama = String(searchParams.get('arama') || '').trim().replace(/[\\%_(),]/g, ' ')
+      if (arama) {
+        query = query.or(`urun_adi.ilike.%${arama}%,barkod.ilike.%${arama}%,marka.ilike.%${arama}%,ana_firma.ilike.%${arama}%`)
+      }
+      query = query.limit(500)
+    }
+
+    const { data, error } = await query
+    if (error) throw error
+
+    const satirlar = data || []
+    const urunler = satirlar.map(u => ({
+      ...u,
+      icerik_hazir: Array.isArray(u.bilesenler) && u.bilesenler.length > 0,
+    }))
+
+    return NextResponse.json({
+      success: true,
+      urunler,
+      has_teg_products: urunler.length > 0,
+    })
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 })
+  }
+}
