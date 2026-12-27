@@ -223,11 +223,6 @@ function StructureCard({ tip, secili, ozet, onSelect, onOpenProducts }) {
         </div>
         <div>
           <h2>{YAPI_ETIKETLERI[tip]}</h2>
-          <div className="fadmin-structure-sub">
-            {isMed
-              ? 'TİTCK ruhsatlı ilaçlar · Tanı sonrası reçeteleme iletişimi'
-              : 'Kayıtlı takviyeler · Hastalık ve tedavi iddiası içermez'}
-          </div>
         </div>
         <button
           type="button"
@@ -293,7 +288,7 @@ export default function OverviewView({
           <h1>Genel Bakış</h1>
           <p className="fadmin-subtitle">
             {isAdmin
-              ? 'Beşeri Tıbbi Ürünler ve Takviye Edici Gıdalar yapılarında firma, katalog, kullanım ve AI kalite yönetimi.'
+              ? 'Beşeri tıbbi ürünler ve takviye edici gıdalar için anlaşmalı firmaların, ürün kataloglarının ve kullanım raporlarının yönetim özeti.'
               : 'Firmanızın ürün portföyü, saha kullanımı ve AI üretim kalitesi özeti.'}
           </p>
         </div>

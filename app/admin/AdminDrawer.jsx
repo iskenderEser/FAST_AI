@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { X, Pill, Leaf, Layers } from 'lucide-react';
+import { X, Pill, Leaf } from 'lucide-react';
 
 export const YAPI_ETIKETLERI = {
   med: 'Beşeri Tıbbi Ürünler',
@@ -45,14 +45,6 @@ export function ScopeBar({ yapi, onChange, izinliYapilar = ['med', 'teg'] }) {
             <span>Takviye Edici Gıdalar</span>
           </button>
         )}
-      </div>
-      <div className="fadmin-scope-caption">
-        <Layers size={14} aria-hidden="true" />
-        <span>
-          {yapi === 'med'
-            ? 'Beşeri Tıbbi Ürünler · Resmi TİTCK KÜB, ATC ve PubMed klinik kanıt yapısı'
-            : 'Takviye Edici Gıdalar · Etiket bileşeni, %BRD ve resmi sağlık beyanı yapısı'}
-        </span>
       </div>
     </div>
   );
