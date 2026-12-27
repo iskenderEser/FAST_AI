@@ -1,12 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Building2, Users, Pill, BarChart3 } from 'lucide-react';
+import { Building2, Users, Pill, Leaf, BarChart3 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import Firmalar from './Firmalar';
 import Kullanicilar from './Kullanicilar';
 import Urunler from './Urunler';
+import TegUrunler from './TegUrunler';
 import Raporlar from './Raporlar';
 
 export default function AdminContent() {
@@ -18,7 +19,8 @@ export default function AdminContent() {
   const TABS = [
     ...(isAdmin ? [{ id: 'firmalar', label: 'Firmalar', Icon: Building2 }] : []),
     { id: 'kullanicilar', label: 'Kullanıcılar', Icon: Users },
-    { id: 'urunler',      label: 'Ürünler',      Icon: Pill },
+    { id: 'urunler',      label: 'İlaçlar',      Icon: Pill },
+    { id: 'teg',          label: 'Takviye (TEG)', Icon: Leaf },
     { id: 'raporlar',     label: 'Raporlar',     Icon: BarChart3 },
   ];
 
@@ -64,6 +66,7 @@ export default function AdminContent() {
             {activeTab === 'firmalar'     && <Firmalar />}
             {activeTab === 'kullanicilar' && <Kullanicilar />}
             {activeTab === 'urunler'      && <Urunler />}
+            {activeTab === 'teg'          && <TegUrunler />}
             {activeTab === 'raporlar'     && <Raporlar />}
           </div>
         </div>

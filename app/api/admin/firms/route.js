@@ -30,26 +30,59 @@ async function tumFirmaSayaclariniGetir() {
   return { toplamMap, aktifMap }
 }
 
+async function tumTegFirmaSayaclariniGetir() {
+  const tegToplamMap = new Map()
+  const tegAktifMap = new Map()
+  const sayfaBoyutu = 1000
+  let baslangic = 0
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('teg_urunler')
+      .select('firma_id, aktif')
+      .not('firma_id', 'is', null)
+      .range(baslangic, baslangic + sayfaBoyutu - 1)
+    if (error) return { tegToplamMap, tegAktifMap }
+    const parca = data || []
+    for (const satir of parca) {
+      if (!satir.firma_id) continue
+      tegToplamMap.set(satir.firma_id, (tegToplamMap.get(satir.firma_id) || 0) + 1)
+      if (satir.aktif) {
+        tegAktifMap.set(satir.firma_id, (tegAktifMap.get(satir.firma_id) || 0) + 1)
+      }
+    }
+    if (parca.length < sayfaBoyutu) break
+    baslangic += sayfaBoyutu
+  }
+
+  return { tegToplamMap, tegAktifMap }
+}
+
 export async function GET(request) {
   try {
     const auth = await requireAuth(request, { roles: ['admin'] })
     if (!auth.ok) return auth.response
 
-    const [{ data, error }, { toplamMap, aktifMap }] = await Promise.all([
+    const [{ data, error }, { toplamMap, aktifMap }, { tegToplamMap, tegAktifMap }] = await Promise.all([
       supabase
         .from('firmalar')
         .select('*')
         .order('aktif', { ascending: false })
         .order('firma_adi', { ascending: true }),
       tumFirmaSayaclariniGetir(),
+      tumTegFirmaSayaclariniGetir(),
     ])
 
     if (error) throw error
 
     const zengin = (data || []).map(f => ({
       ...f,
+      beseri_aktif: f.beseri_aktif !== false,
+      teg_aktif: Boolean(f.teg_aktif),
       urun_sayisi: toplamMap.get(f.id) || 0,
       aktif_urun_sayisi: aktifMap.get(f.id) || 0,
+      teg_urun_sayisi: tegToplamMap.get(f.id) || 0,
+      teg_aktif_urun_sayisi: tegAktifMap.get(f.id) || 0,
     }))
 
     return NextResponse.json({ success: true, data: zengin })
@@ -90,7 +123,7 @@ export async function PATCH(request) {
     const auth = await requireAuth(request, { roles: ['admin'] })
     if (!auth.ok) return auth.response
 
-    const { id, aktif, firma_kodu, firma_adi } = await request.json()
+    const { id, aktif, beseri_aktif, teg_aktif, firma_kodu, firma_adi } = await request.json()
 
     if (!id) {
       return NextResponse.json({ error: 'Eksik parametre' }, { status: 400 })
@@ -98,6 +131,8 @@ export async function PATCH(request) {
 
     const guncelle = {}
     if (typeof aktif === 'boolean') guncelle.aktif = aktif
+    if (typeof beseri_aktif === 'boolean') guncelle.beseri_aktif = beseri_aktif
+    if (typeof teg_aktif === 'boolean') guncelle.teg_aktif = teg_aktif
     if (typeof firma_kodu === 'string' && firma_kodu.trim()) guncelle.firma_kodu = firma_kodu.trim()
     if (typeof firma_adi === 'string' && firma_adi.trim()) guncelle.firma_adi = firma_adi.trim()
 

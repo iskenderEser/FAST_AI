@@ -27,6 +27,8 @@ export default function Firmalar() {
   const [duzenlenenFirma, setDuzenlenenFirma] = useState(null);
   const [firmaKodu, setFirmaKodu] = useState('');
   const [firmaAdi, setFirmaAdi] = useState('');
+  const [beseriAktif, setBeseriAktif] = useState(true);
+  const [tegAktif, setTegAktif] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -77,6 +79,8 @@ export default function Firmalar() {
     setDuzenlenenFirma(null);
     setFirmaKodu('');
     setFirmaAdi('');
+    setBeseriAktif(true);
+    setTegAktif(false);
     setMsg('');
     setModalOpen(true);
   }
@@ -85,6 +89,8 @@ export default function Firmalar() {
     setDuzenlenenFirma(firma);
     setFirmaKodu(firma.firma_kodu || '');
     setFirmaAdi(firma.firma_adi || '');
+    setBeseriAktif(firma.beseri_aktif !== false);
+    setTegAktif(Boolean(firma.teg_aktif));
     setMsg('');
     setModalOpen(true);
   }
@@ -101,7 +107,13 @@ export default function Firmalar() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
           duzenlenenFirma
-            ? { id: duzenlenenFirma.id, firma_kodu: firmaKodu.trim(), firma_adi: firmaAdi.trim() }
+            ? {
+                id: duzenlenenFirma.id,
+                firma_kodu: firmaKodu.trim(),
+                firma_adi: firmaAdi.trim(),
+                beseri_aktif: beseriAktif,
+                teg_aktif: tegAktif,
+              }
             : { firma_kodu: firmaKodu.trim(), firma_adi: firmaAdi.trim() }
         ),
       });
@@ -218,6 +230,7 @@ export default function Firmalar() {
               <tr>
                 <th>Giriş Kodu</th>
                 <th>Firma Adı (TİTCK)</th>
+                <th className="th--nowrap">Portföy</th>
                 <th className="th--nowrap">Katalog Ürünü</th>
                 <th>Durum</th>
                 <th className="th--right th--nowrap">İşlem</th>
@@ -233,16 +246,30 @@ export default function Firmalar() {
                         type="button"
                         className="admin-icon-btn"
                         onClick={() => acKodDuzenleModal(f)}
-                        title="Firma kodunu veya adını düzenle"
-                        aria-label={`${f.firma_adi} kodunu düzenle`}
+                        title="Firma kodunu, adını veya portföyünü düzenle"
+                        aria-label={`${f.firma_adi} düzenle`}
                       >
                         <Pencil size={13} aria-hidden="true" />
                       </button>
                     </div>
                   </td>
                   <td>{f.firma_adi}</td>
+                  <td className="td--nowrap">
+                    <div className="admin-portfolio-badges">
+                      {f.beseri_aktif !== false && (
+                        <span className="admin-badge admin-badge--beseri">Beşeri</span>
+                      )}
+                      {f.teg_aktif && (
+                        <span className="admin-badge admin-badge--teg">TEG</span>
+                      )}
+                      {f.beseri_aktif === false && !f.teg_aktif && (
+                        <span className="td--muted">—</span>
+                      )}
+                    </div>
+                  </td>
                   <td className="td--nowrap td--muted">
-                    {f.urun_sayisi || 0} form
+                    {f.urun_sayisi || 0} ilaç
+                    {(f.teg_urun_sayisi || 0) > 0 ? ` · ${f.teg_urun_sayisi} TEG` : ''}
                   </td>
                   <td><Badge aktif={f.aktif} /></td>
                   <td className="td--right td--nowrap">
@@ -258,7 +285,7 @@ export default function Firmalar() {
               ))}
               {filtrelenmisFirmalar.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="admin-empty-cell">
+                  <td colSpan={6} className="admin-empty-cell">
                     Arama kriterine uygun firma bulunamadı.
                   </td>
                 </tr>
@@ -283,7 +310,7 @@ export default function Firmalar() {
             placeholder="sanovel, pfizer..."
           />
         </div>
-        <div className="admin-form__group admin-form__group--last">
+        <div className={`admin-form__group${duzenlenenFirma ? '' : ' admin-form__group--last'}`}>
           <label className="admin-form__label">Firma Adı</label>
           <input
             className="admin-form__input"
@@ -292,6 +319,27 @@ export default function Firmalar() {
             placeholder="Sanovel İlaç San. ve Tic. A.Ş."
           />
         </div>
+        {duzenlenenFirma && (
+          <div className="admin-form__group admin-form__group--last">
+            <label className="admin-form__label">Yetkili Portföyler</label>
+            <label className="admin-checkbox-row">
+              <input
+                type="checkbox"
+                checked={beseriAktif}
+                onChange={e => setBeseriAktif(e.target.checked)}
+              />
+              <span>Beşeri Tıbbi Ürünler</span>
+            </label>
+            <label className="admin-checkbox-row">
+              <input
+                type="checkbox"
+                checked={tegAktif}
+                onChange={e => setTegAktif(e.target.checked)}
+              />
+              <span>Takviye Edici Gıda (TEG)</span>
+            </label>
+          </div>
+        )}
         {msg && <div className="admin-form__error">{msg}</div>}
         <div className="admin-form__actions">
           <Button variant="ghost" size="small" onClick={() => setModalOpen(false)}>İptal</Button>
