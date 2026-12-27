@@ -16,6 +16,7 @@ async function tumAktifTegRakipleriniOku() {
       .from('teg_urunler')
       .select('id, barkod, urun_adi, marka, ana_firma, alt_kategori, farmasotik_form, bilesenler, mevzuat_uyarisi')
       .eq('aktif', true)
+      .not('barkod', 'like', 'TEST-%')
       .order('urun_adi', { ascending: true })
       .order('id', { ascending: true })
       .range(baslangic, baslangic + sayfaBoyutu - 1)

@@ -67,7 +67,7 @@ async function main() {
 
   const [mevcutFirmalar, tegSatirlari, ilacSatirlari] = await Promise.all([
     tumSatirlariCek(supabase, 'firmalar', 'id, firma_kodu, firma_adi, aktif, beseri_aktif, teg_aktif'),
-    tumSatirlariCek(supabase, 'teg_urunler', 'id, ana_firma, firma_id'),
+    tumSatirlariCek(supabase, 'teg_urunler', 'id, barkod, ana_firma, firma_id'),
     tumSatirlariCek(supabase, 'urunler', 'id, firma_id'),
   ])
 
@@ -140,6 +140,7 @@ async function main() {
   // 2) teg_urunler satırlarını ilgili firma_id'ye bağla
   const guncellenecekGruplar = new Map() // firmaId -> [tegUrunId...]
   for (const t of tegSatirlari) {
+    if (String(t.barkod || '').startsWith('TEST-')) continue
     const ana = String(t.ana_firma || '').trim()
     if (!ana) continue
     const hedefId = anaFirmaToId.get(ana)

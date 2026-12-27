@@ -188,6 +188,7 @@ async function main() {
   // 3) Katalogdan çıkarılmış (TEG dışı / elenen) ve henüz içerik yüklenmemiş eski satırları temizle
   const silinecekIdler = []
   for (const [bc, mevcut] of mevcutBarkodMap.entries()) {
+    if (String(bc || '').startsWith('TEST-')) continue
     const icerikVar = Array.isArray(mevcut.bilesenler) && mevcut.bilesenler.length > 0
     if (!barkodSet.has(bc) && !icerikVar) {
       silinecekIdler.push(mevcut.id)
