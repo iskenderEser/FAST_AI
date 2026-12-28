@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
+import { cozumleUrunSinifi } from '@/lib/tibbiCihazHelper'
 
 function temizleLikeArama(raw = '') {
   return String(raw || '')
@@ -53,6 +54,7 @@ export async function GET(request) {
     const arama = temizleLikeArama(searchParams.get('arama') || '')
     const durum = (searchParams.get('durum') || 'all').trim() // all | active | passive | reference
     const kart = (searchParams.get('kart') || 'all').trim() // all | ready | pending | review
+    const sinifFiltre = (searchParams.get('sinif') || 'all').trim() // all | teg | tibbi_cihaz
     const istekFirmaId = (searchParams.get('firma_id') || '').trim()
 
     if (!isAdmin && istekFirmaId && istekFirmaId !== auth.user.firma_id) {
@@ -183,7 +185,7 @@ export async function GET(request) {
     while (true) {
       let q = supabase
         .from('teg_urunler')
-        .select('id, barkod, urun_adi, marka, ana_firma, firma_id, alt_kategori, farmasotik_form, mevzuat_uyarisi, bilesenler, icerik_adresi, aktif, updated_at')
+        .select('id, barkod, urun_adi, marka, ana_firma, firma_id, alt_kategori, farmasotik_form, mevzuat_uyarisi, yas_ve_kullanim, bilesenler, icerik_adresi, aktif, updated_at')
         .order('aktif', { ascending: false })
         .order('urun_adi', { ascending: true })
         .order('id', { ascending: true })
@@ -200,11 +202,19 @@ export async function GET(request) {
     let toplamKatalog = 0
     let toplamTanitimda = 0
     let toplamBekleyenKart = 0
+    let toplamTegSinifi = 0
+    let toplamTcSinifi = 0
     const aramaNorm = arama.toLocaleLowerCase('tr-TR')
     const arananFirmaSet = new Set(arananFirmaIds)
     const eslesenler = []
 
     for (const t of tumTegler) {
+      const urunSinifi = cozumleUrunSinifi(t)
+      if (urunSinifi === 'tibbi_cihaz') toplamTcSinifi += 1
+      else toplamTegSinifi += 1
+
+      if (sinifFiltre !== 'all' && urunSinifi !== sinifFiltre) continue
+
       toplamKatalog += 1
       const f = firmaMap.get(t.firma_id)
       const promotable = Boolean(t.firma_id && anlasmaliSet.has(t.firma_id))
@@ -220,13 +230,15 @@ export async function GET(request) {
       if (kart !== 'all' && kartDurumu !== kart) continue
 
       if (aramaNorm) {
-        const saman = `${t.urun_adi || ''} ${t.barkod || ''} ${t.marka || ''} ${t.ana_firma || ''} ${t.alt_kategori || ''} ${t.farmasotik_form || ''} ${f?.firma_adi || ''}`.toLocaleLowerCase('tr-TR')
+        const sinifAdi = urunSinifi === 'tibbi_cihaz' ? 'tıbbi cihaz tibbi cihaz' : 'takviye edici gıda teg'
+        const saman = `${t.urun_adi || ''} ${t.barkod || ''} ${t.marka || ''} ${t.ana_firma || ''} ${t.alt_kategori || ''} ${t.farmasotik_form || ''} ${f?.firma_adi || ''} ${sinifAdi}`.toLocaleLowerCase('tr-TR')
         if (!saman.includes(aramaNorm) && !(t.firma_id && arananFirmaSet.has(t.firma_id))) continue
       }
 
       eslesenler.push({
         id: t.id,
         yapi: 'teg',
+        urun_sinifi: urunSinifi,
         urun_adi: t.urun_adi,
         alt_bilgi: [t.marka, t.alt_kategori].filter(Boolean).join(' · '),
         firma_id: t.firma_id,
@@ -262,6 +274,8 @@ export async function GET(request) {
         toplam: toplamKatalog,
         tanitimda: toplamTanitimda,
         bekleyen_kart: toplamBekleyenKart,
+        teg_sayisi: toplamTegSinifi,
+        tibbi_cihaz_sayisi: toplamTcSinifi,
       },
     })
   } catch (err) {

@@ -11,11 +11,19 @@ import {
   sadelestirTegKonusmaUrunAdi,
   sadelestirTegKonusmaDozu,
 } from '@/lib/tegPubmedHelper'
+import {
+  cozumleUrunSinifi,
+  klinikUygulamaliCihazMi,
+  TIBBI_CIHAZ_TEMEL_PROMPT,
+} from '@/lib/tibbiCihazHelper'
 
 export const maxDuration = 180
 
 const YASAK_BEYAN_KELIMELERI =
   /\b(tedavi\s+eder|tedavi\s+etme|tedavisinde|iyileştirir|önler|şifa\s+verir|kesin\s+çözüm|hastalığını\s+geçirir|kür\s+olarak|reçete\s+edilir|TİTCK|Tarım\s+Bakanlığı|prospektüs|KÜB)\b/i
+
+const YASAK_TIBBI_CIHAZ_KELIMELERI =
+  /\b(antibiyotik\s+etkisi|şifa\s+verir|kesin\s+çözüm|kökünden\s+tedavi|TİTCK|ÜTS|Tarım\s+Bakanlığı|CE\s+belgesi|IFU|kullanım\s+kılavuzu|prospektüs|KÜB)\b/i
 
 function formatBilesenListesi(bilesenler = []) {
   if (!Array.isArray(bilesenler) || bilesenler.length === 0) return 'belirtilmedi'
@@ -133,19 +141,28 @@ export async function POST(request) {
       )
     }
 
-    // Seçilen beyanın ürünün resmi beyan veya formülasyon odağı listesinde bulunduğunu doğrula
-    let cozumlenenBeyanModu = istekBeyanModu === 'formulasyon_odagi' ? 'formulasyon_odagi' : 'resmi_beyan'
+    const anaSinif = cozumleUrunSinifi(anaUrun)
+
+    // Seçilen beyanın ürünün resmi beyan, IFU kullanım amacı veya formülasyon odağı listesinde bulunduğunu doğrula
+    let cozumlenenBeyanModu =
+      anaSinif === 'tibbi_cihaz'
+        ? 'ifu_kullanim_amaci'
+        : (istekBeyanModu === 'formulasyon_odagi' ? 'formulasyon_odagi' : 'resmi_beyan')
     if (Array.isArray(anaUrun.beyanlar) && anaUrun.beyanlar.length > 0) {
       const eslesenBeyanObj = anaUrun.beyanlar.find(
         b => b.beyan_metni.trim().toLocaleLowerCase('tr-TR') === temizBeyan.toLocaleLowerCase('tr-TR')
       )
       if (!eslesenBeyanObj) {
         return NextResponse.json(
-          { success: false, error: 'Seçilen tanıtım beyanı bu ürünün onaylı listesinde yer almıyor.' },
+          { success: false, error: 'Seçilen tanıtım çerçevesi bu ürünün onaylı listesinde yer almıyor.' },
           { status: 400 }
         )
       }
-      cozumlenenBeyanModu = eslesenBeyanObj.beyan_modu === 'formulasyon_odagi' ? 'formulasyon_odagi' : 'resmi_beyan'
+      if (anaSinif === 'tibbi_cihaz') {
+        cozumlenenBeyanModu = 'ifu_kullanim_amaci'
+      } else {
+        cozumlenenBeyanModu = eslesenBeyanObj.beyan_modu === 'formulasyon_odagi' ? 'formulasyon_odagi' : 'resmi_beyan'
+      }
     }
 
     // 18+ yaş kontrolü
@@ -183,19 +200,34 @@ export async function POST(request) {
       })
     }
 
+    const hedefPromptStili = anaSinif === 'tibbi_cihaz' ? 'tc_temel' : 'teg_temel'
     const [{ data: promptKaydi, error: pErr }, pubmedSonucu] = await Promise.all([
       supabase
         .from('cpr_prompts')
         .select('id, prompt_text')
-        .eq('stil', 'teg_temel')
+        .eq('stil', hedefPromptStili)
         .eq('aktif', true)
         .maybeSingle(),
       pubmedGetir(),
     ])
 
-    if (pErr || !promptKaydi) {
+    let etkinPromptMetni = promptKaydi?.prompt_text || ''
+    let etkinPromptId = promptKaydi?.id ?? null
+
+    if (!etkinPromptMetni && anaSinif === 'tibbi_cihaz') {
+      etkinPromptMetni = TIBBI_CIHAZ_TEMEL_PROMPT
+      const { data: tegPromptRef } = await supabase
+        .from('cpr_prompts')
+        .select('id')
+        .eq('stil', 'teg_temel')
+        .eq('aktif', true)
+        .maybeSingle()
+      etkinPromptId = tegPromptRef?.id ?? null
+    }
+
+    if (!etkinPromptMetni || (pErr && anaSinif !== 'tibbi_cihaz')) {
       return NextResponse.json(
-        { success: false, error: 'TEG CPR promptu veritabanında bulunamadı.' },
+        { success: false, error: 'CPR promptu veritabanında bulunamadı.' },
         { status: 404 }
       )
     }
@@ -211,6 +243,13 @@ export async function POST(request) {
     const etiketGunlukDoz = anaUrun.yas_ve_kullanim?.gunluk_doz || 'Günde 1 porsiyon'
     const konusmaDozu = sadelestirTegKonusmaDozu(etiketGunlukDoz, profil.yasGrubu)
     const konusmaUrunAdi = sadelestirTegKonusmaUrunAdi(anaUrun.urun_adi) || anaUrun.urun_adi
+    const klinikCihaz = anaSinif === 'tibbi_cihaz' && klinikUygulamaliCihazMi(anaUrun)
+    const hitapCogul = klinikCihaz ? 'hastalarınız' : 'danışanlarınız'
+    const hitapTamlayan = klinikCihaz ? 'hastalarınızın' : 'danışanlarınızın'
+    const hitapKuraliEtiket = klinikCihaz ? '"HASTALARINIZ" HİTABI' : '"DANIŞANLARINIZ" HİTABI'
+    const hitapKuraliAciklama = klinikCihaz
+      ? 'Bu ürün hekim tarafından uygulanan klinik bir tıbbi cihaz olduğu için muhatabın doğrudan hekimdir; özne olarak "hastalarınız / hastalarınızın" kullan.'
+      : 'Bu ürün hem eczanede hem poliklinikte önerilen bir tıbbi cihaz olduğu için "hastalarınız" yerine "danışanlarınız / danışanlarınızın" kullan.'
 
     const degiskenler = {
       stil,
@@ -219,8 +258,13 @@ export async function POST(request) {
       yas_grubu: profil.etiket,
       ihtiyac_cumlesi: temizIhtiyac,
       beyan_metni: temizBeyan,
+      etki_mekanizmasi: anaUrun.yas_ve_kullanim?.etki_mekanizmasi || 'Fiziksel / mekanik koruyucu bariyer etkisi',
+      hitap_cogul: hitapCogul,
+      hitap_tamlayan: hitapTamlayan,
+      hitap_kurali_etiket: hitapKuraliEtiket,
+      hitap_kurali_aciklama: hitapKuraliAciklama,
       urun: konusmaUrunAdi,
-      form: anaUrun.farmasotik_form || 'Oral takviye',
+      form: anaUrun.farmasotik_form || (anaSinif === 'tibbi_cihaz' ? 'Tıbbi cihaz' : 'Oral takviye'),
       gunluk_doz: konusmaDozu,
       bilesenler: formatBilesenListesi(anaUrun.bilesenler),
       ozellikler: formatOzellikListesi(anaUrun.ozellikler),
@@ -229,7 +273,7 @@ export async function POST(request) {
       mevzuat_uyarisi: anaUrun.mevzuat_uyarisi || 'yok',
     }
 
-    const doluPrompt = promptKaydi.prompt_text.replace(/\{(\w+)\}/g, (yer, anahtar) =>
+    const doluPrompt = etkinPromptMetni.replace(/\{(\w+)\}/g, (yer, anahtar) =>
       anahtar in degiskenler ? String(degiskenler[anahtar] ?? '') : yer
     )
     const { systemPrompt, userPrompt } = ayirSistemVeKullanici(doluPrompt)
@@ -243,7 +287,8 @@ export async function POST(request) {
     const cpr = cprMetniKur(hamYanit, konusmaUrunAdi)
     const parts = extractCprParts(cpr)
 
-    const uyumlulukEslesme = cpr.match(YASAK_BEYAN_KELIMELERI)
+    const yasakKalip = anaSinif === 'tibbi_cihaz' ? YASAK_TIBBI_CIHAZ_KELIMELERI : YASAK_BEYAN_KELIMELERI
+    const uyumlulukEslesme = cpr.match(yasakKalip)
     const uyumlulukUyarisi = uyumlulukEslesme
       ? `Metinde mevzuat açısından riskli ifade tespit edildi ("${uyumlulukEslesme[0]}"). Lütfen paylaşmadan önce kontrol edin veya yeniden üretin.`
       : ''
@@ -257,7 +302,7 @@ export async function POST(request) {
           kullanici_id: auth.user.kullanici_id,
           firma_id: auth.user.firma_id || anaUrun.firma_id || null,
           urun_id: null,
-          prompt_id: promptKaydi.id,
+          prompt_id: etkinPromptId,
           stil,
           claim: temizIhtiyac,
           uretilen_cpr: cpr,
@@ -279,6 +324,7 @@ export async function POST(request) {
       cpr,
       parts,
       stil,
+      urun_sinifi: anaSinif,
       beyan_modu: cozumlenenBeyanModu,
       resmi_beyan: temizBeyan,
       gunluk_doz: etiketGunlukDoz,

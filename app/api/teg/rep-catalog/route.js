@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
+import { cozumleUrunSinifi } from '@/lib/tibbiCihazHelper'
 
 const RAKIP_ONBELLEK_MS = 5 * 60 * 1000
 let rakipOnbellek = { zaman: 0, veri: null }
@@ -14,7 +15,7 @@ async function tumAktifTegRakipleriniOku() {
   while (true) {
     const { data, error } = await supabase
       .from('teg_urunler')
-      .select('id, barkod, urun_adi, marka, ana_firma, alt_kategori, farmasotik_form, bilesenler, mevzuat_uyarisi')
+      .select('id, barkod, urun_adi, marka, ana_firma, alt_kategori, farmasotik_form, bilesenler, mevzuat_uyarisi, yas_ve_kullanim')
       .eq('aktif', true)
       .not('barkod', 'like', 'TEST-%')
       .order('urun_adi', { ascending: true })
@@ -33,6 +34,7 @@ async function tumAktifTegRakipleriniOku() {
         alt_kategori: u.alt_kategori || '',
         farmasotik_form: u.farmasotik_form || '',
         mevzuat_uyarisi: u.mevzuat_uyarisi || '',
+        urun_sinifi: cozumleUrunSinifi(u),
         icerik_hazir: Array.isArray(u.bilesenler) && u.bilesenler.length > 0,
       })
     }
@@ -133,6 +135,8 @@ export async function GET(request) {
 
     const urunler = satirlar.map(u => ({
       ...u,
+      urun_sinifi: cozumleUrunSinifi(u),
+      etki_mekanizmasi: u.yas_ve_kullanim?.etki_mekanizmasi || '',
       icerik_hazir: Array.isArray(u.bilesenler) && u.bilesenler.length > 0,
     }))
 

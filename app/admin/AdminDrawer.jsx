@@ -5,7 +5,7 @@ import { X, Pill, Leaf } from 'lucide-react';
 
 export const YAPI_ETIKETLERI = {
   med: 'Beşeri Tıbbi Ürünler',
-  teg: 'Takviye Edici Gıdalar',
+  teg: 'TEG & Tıbbi Cihazlar',
 };
 
 export const YAPI_KISA = {
@@ -42,7 +42,7 @@ export function ScopeBar({ yapi, onChange, izinliYapilar = ['med', 'teg'] }) {
             onClick={() => onChange('teg')}
           >
             <Leaf size={14} aria-hidden="true" />
-            <span>Takviye Edici Gıdalar</span>
+            <span>TEG &amp; Tıbbi Cihazlar</span>
           </button>
         )}
       </div>
@@ -50,7 +50,14 @@ export function ScopeBar({ yapi, onChange, izinliYapilar = ['med', 'teg'] }) {
   );
 }
 
-export function ScopeTag({ yapi }) {
+export function ScopeTag({ yapi, urunSinifi = '' }) {
+  if (yapi === 'teg' && urunSinifi === 'tibbi_cihaz') {
+    return (
+      <span className="fadmin-badge fadmin-badge--warn">
+        Tıbbi Cihaz
+      </span>
+    );
+  }
   return (
     <span className={`fadmin-badge ${yapi === 'teg' ? 'fadmin-badge--teg' : 'fadmin-badge--med'}`}>
       {YAPI_KISA[yapi] || yapi}

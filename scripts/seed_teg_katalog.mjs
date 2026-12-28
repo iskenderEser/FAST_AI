@@ -176,7 +176,7 @@ async function main() {
   while (true) {
     const { data, error } = await supabase
       .from('teg_urunler')
-      .select('id, barkod, urun_adi, marka, ana_firma, firma_id, farmasotik_form, mevzuat_uyarisi, aktif, bilesenler')
+      .select('id, barkod, urun_adi, marka, ana_firma, alt_kategori, firma_id, farmasotik_form, mevzuat_uyarisi, yas_ve_kullanim, aktif, bilesenler')
       .range(bas, bas + 999)
     if (error) throw error
     const parca = data || []
@@ -214,29 +214,38 @@ async function main() {
       eslesenCiftPortfoyFirmalar.add(hedefFirmaId)
     }
 
+    const isTc = u.urun_sinifi === 'tibbi_cihaz'
     const mevcut = mevcutBarkodMap.get(u.barkod)
     if (mevcut) {
       const sonFirmaId = mevcut.firma_id || hedefFirmaId
       const sonForm = mevcut.farmasotik_form || u.farmasotik_form || ''
       const sonAnaFirma = u.ana_firma || mevcut.ana_firma || ''
       const sonMarka = u.marka || mevcut.marka || ''
+      const sonKategori = u.alt_kategori || mevcut.alt_kategori || ''
       const sonUyari = u.mevzuat_uyarisi || mevcut.mevzuat_uyarisi || ''
+      const mevcutYk = mevcut.yas_ve_kullanim && typeof mevcut.yas_ve_kullanim === 'object' ? mevcut.yas_ve_kullanim : {}
+      const mevcutTcMi = mevcutYk.urun_sinifi === 'tibbi_cihaz'
 
       const degisti =
         sonFirmaId !== mevcut.firma_id ||
         sonForm !== (mevcut.farmasotik_form || '') ||
         sonAnaFirma !== (mevcut.ana_firma || '') ||
         sonMarka !== (mevcut.marka || '') ||
-        sonUyari !== (mevcut.mevzuat_uyarisi || '')
+        sonKategori !== (mevcut.alt_kategori || '') ||
+        sonUyari !== (mevcut.mevzuat_uyarisi || '') ||
+        (isTc && !mevcutTcMi)
 
       if (degisti) {
         guncellenecekler.push({
           id: mevcut.id,
+          urun_adi: u.urun_adi || mevcut.urun_adi,
           ana_firma: sonAnaFirma,
           marka: sonMarka,
+          alt_kategori: sonKategori,
           firma_id: sonFirmaId,
           farmasotik_form: sonForm,
           mevzuat_uyarisi: sonUyari,
+          ...(isTc ? { yas_ve_kullanim: { ...mevcutYk, urun_sinifi: 'tibbi_cihaz' } } : {}),
         })
       } else {
         degismedenKorunan++
@@ -257,6 +266,7 @@ async function main() {
       barkod_uyarisi: u.barkod_uyarisi || '',
       mevzuat_uyarisi: u.mevzuat_uyarisi || '',
       farmasotik_form: u.farmasotik_form || '',
+      yas_ve_kullanim: isTc ? { urun_sinifi: 'tibbi_cihaz' } : {},
       aktif: true,
     })
   }
@@ -281,11 +291,14 @@ async function main() {
         const { error } = await supabase
           .from('teg_urunler')
           .update({
+            urun_adi: g.urun_adi,
             ana_firma: g.ana_firma,
             marka: g.marka,
+            alt_kategori: g.alt_kategori,
             firma_id: g.firma_id,
             farmasotik_form: g.farmasotik_form,
             mevzuat_uyarisi: g.mevzuat_uyarisi,
+            ...(g.yas_ve_kullanim ? { yas_ve_kullanim: g.yas_ve_kullanim } : {}),
             updated_at: new Date().toISOString(),
           })
           .eq('id', g.id)

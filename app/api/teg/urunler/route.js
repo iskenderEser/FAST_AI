@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
-import { olusturFormulasyonOdagiSecenekleri } from '@/lib/tegIcerikDoldur'
+import { olusturFormulasyonOdagiSecenekleri, olusturTibbiCihazVarsayilanAmac, tegUrunIcerikDoldur } from '@/lib/tegIcerikDoldur'
+import { tegIcerikOku } from '@/lib/tegIcerikClient'
+import { cozumleUrunSinifi, etiketUrunSinifi } from '@/lib/tibbiCihazHelper'
 import { kaydetAdminAudit } from '@/lib/adminAudit'
 
 const LISTE_KOLONLARI =
@@ -47,16 +49,24 @@ export async function GET(request) {
         .eq('teg_urun_id', urun.id)
         .order('sira', { ascending: true })
 
+      const sinif = cozumleUrunSinifi(urun)
       const icerikHazir = Array.isArray(urun.bilesenler) && urun.bilesenler.length > 0
-      const resmiListe = (beyanlar || []).map(b => ({ ...b, beyan_modu: 'resmi_beyan' }))
+      const beyanModu = sinif === 'tibbi_cihaz' ? 'ifu_kullanim_amaci' : 'resmi_beyan'
+      const resmiListe = (beyanlar || []).map(b => ({ ...b, beyan_modu: beyanModu }))
       const sonBeyanlar = resmiListe.length > 0
         ? resmiListe
-        : (icerikHazir ? olusturFormulasyonOdagiSecenekleri(urun) : [])
+        : (icerikHazir
+            ? (sinif === 'tibbi_cihaz'
+                ? olusturTibbiCihazVarsayilanAmac(urun)
+                : olusturFormulasyonOdagiSecenekleri(urun))
+            : [])
 
       return NextResponse.json({
         success: true,
         urun: {
           ...urun,
+          urun_sinifi: sinif,
+          etki_mekanizmasi: urun.yas_ve_kullanim?.etki_mekanizmasi || '',
           beyanlar: sonBeyanlar,
           resmi_beyan_sayisi: resmiListe.length,
           icerik_hazir: icerikHazir,
@@ -211,6 +221,140 @@ export async function PATCH(request) {
     })
 
     return NextResponse.json({ success: true, data: guncel })
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 })
+  }
+}
+
+/**
+ * Admin için Barkod veya Firma + Ürün Adı ile yeni TEG veya Tıbbi Cihaz ekleme ve otomatik içerik/IFU okuma ucu
+ */
+export async function POST(request) {
+  try {
+    const auth = await requireAuth(request, { roles: ['admin'] })
+    if (!auth.ok) return auth.response
+
+    const govde = await request.json()
+    const urunSinifi = govde?.urun_sinifi === 'tibbi_cihaz' ? 'tibbi_cihaz' : 'teg'
+    const hamBarkod = String(govde?.barkod || '').replace(/\s+/g, '').trim()
+    let urunAdi = String(govde?.urun_adi || '').trim()
+    const marka = String(govde?.marka || '').trim()
+    const firmaId = String(govde?.firma_id || '').trim() || null
+    let anaFirma = String(govde?.ana_firma || '').trim()
+    const altKategoriGirdi = String(govde?.alt_kategori || '').trim()
+    const formGirdi = String(govde?.farmasotik_form || '').trim()
+
+    if (!hamBarkod && !urunAdi) {
+      return NextResponse.json(
+        { success: false, error: 'Yeni ürün eklemek için barkod veya ürün adı girilmelidir.' },
+        { status: 400 }
+      )
+    }
+
+    if (firmaId && !anaFirma) {
+      const { data: fRow } = await supabase
+        .from('firmalar')
+        .select('firma_adi')
+        .eq('id', firmaId)
+        .maybeSingle()
+      if (fRow?.firma_adi) anaFirma = fRow.firma_adi
+    }
+
+    // Barkod verilmemişse veya yalnızca barkod verilip ürün adı boş bırakılmışsa açık kaynaktan ön okuma yap
+    let onOkuma = null
+    if (!hamBarkod || !urunAdi) {
+      try {
+        onOkuma = await tegIcerikOku({
+          barkod: hamBarkod,
+          urun_adi: urunAdi,
+          marka,
+          ana_firma: anaFirma,
+          farmasotik_form: formGirdi,
+          urun_sinifi: urunSinifi,
+          yenidenOku: true,
+        })
+      } catch {
+        onOkuma = null
+      }
+    }
+
+    if (!urunAdi && onOkuma?.urun_adi_tam) {
+      urunAdi = onOkuma.urun_adi_tam
+    }
+    if (!urunAdi) {
+      return NextResponse.json(
+        { success: false, error: 'Ürün adı açık kaynakta doğrulanamadı; lütfen ürün adını yazarak ekleyin.' },
+        { status: 400 }
+      )
+    }
+
+    const sonBarkod =
+      hamBarkod ||
+      onOkuma?.bulunan_barkod ||
+      `${urunSinifi === 'tibbi_cihaz' ? 'TC' : 'TEG'}-${Date.now().toString().slice(-9)}`
+
+    // Aynı barkod zaten varsa mükerrer kayıt oluşturma
+    const { data: mevcutBarkod } = await supabase
+      .from('teg_urunler')
+      .select('id, urun_adi')
+      .eq('barkod', sonBarkod)
+      .maybeSingle()
+    if (mevcutBarkod) {
+      return NextResponse.json(
+        { success: false, error: `Bu barkod (${sonBarkod}) sistemde zaten kayıtlı: ${mevcutBarkod.urun_adi}` },
+        { status: 409 }
+      )
+    }
+
+    const varsayilanKategori = urunSinifi === 'tibbi_cihaz'
+      ? (altKategoriGirdi
+          ? (/^Tıbbi Cihaz/i.test(altKategoriGirdi) ? altKategoriGirdi : `Tıbbi Cihaz · ${altKategoriGirdi}`)
+          : 'Tıbbi Cihaz · Mukozal & Fiziksel Bariyer')
+      : (altKategoriGirdi || 'Diğer Takviye')
+
+    const { data: eklenen, error: insErr } = await supabase
+      .from('teg_urunler')
+      .insert({
+        barkod: sonBarkod,
+        urun_adi: urunAdi,
+        marka: marka || urunAdi.split(/\s+/)[0] || '',
+        ana_firma: anaFirma,
+        firma_id: firmaId,
+        alt_kategori: varsayilanKategori,
+        kategori_kaynagi: 'Admin',
+        firma_kaynagi: 'Admin',
+        veri_kaynagi: 'Admin',
+        farmasotik_form: formGirdi || onOkuma?.form || '',
+        yas_ve_kullanim: urunSinifi === 'tibbi_cihaz' ? { urun_sinifi: 'tibbi_cihaz' } : {},
+        aktif: true,
+      })
+      .select('id, barkod, urun_adi')
+      .single()
+
+    if (insErr) throw insErr
+
+    // Etiket / IFU kartını hemen otomatik doldurmayı dene
+    let doldurmaSonucu = null
+    try {
+      doldurmaSonucu = await tegUrunIcerikDoldur(eklenen.id)
+    } catch {
+      doldurmaSonucu = null
+    }
+
+    await kaydetAdminAudit({
+      baslik: `Yeni ${etiketUrunSinifi(urunSinifi)} kataloğa eklendi`,
+      detay: `${eklenen.urun_adi} (${eklenen.barkod})${anaFirma ? ` · ${anaFirma}` : ''}`,
+      yapi: 'teg',
+      ikon: 'plus',
+      kullanici_id: auth.user.kullanici_id,
+      firma_id: firmaId,
+    })
+
+    return NextResponse.json({
+      success: true,
+      urun: doldurmaSonucu?.urun || eklenen,
+      kart_hazir: Boolean(doldurmaSonucu?.bulundu),
+    })
   } catch (err) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 })
   }

@@ -12,6 +12,7 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  Plus,
 } from 'lucide-react';
 import { useToast } from '../../components/ui/Toast';
 import { AdminDrawer, ScopeBar, ScopeTag, YAPI_ETIKETLERI } from '../AdminDrawer';
@@ -56,7 +57,20 @@ export default function ProductsView({
   const [aramaSorgu, setAramaSorgu] = useState('');
   const [durumFiltre, setDurumFiltre] = useState('all'); // all | active | passive | reference
   const [kartFiltre, setKartFiltre] = useState('all'); // all | ready | pending | review
+  const [sinifFiltre, setSinifFiltre] = useState('all'); // all | teg | tibbi_cihaz
   const [sayfa, setSayfa] = useState(1);
+
+  // Yeni TEG / Tıbbi Cihaz ekleme çekmecesi
+  const [ekleAcik, setEkleAcik] = useState(false);
+  const [ekleKaydediliyor, setEkleKaydediliyor] = useState(false);
+  const [yeniUrunForm, setYeniUrunForm] = useState({
+    urun_sinifi: 'teg',
+    barkod: '',
+    urun_adi: '',
+    ana_firma: '',
+    marka: '',
+    farmasotik_form: '',
+  });
 
   // Detay çekmecesi durumu
   const [seciliSatir, setSeciliSatir] = useState(null);
@@ -78,6 +92,7 @@ export default function ProductsView({
     setSayfa(1);
     setDurumFiltre('all');
     setKartFiltre('all');
+    setSinifFiltre('all');
     setArama('');
     setAramaSorgu('');
     setSeciliSatir(null);
@@ -91,6 +106,7 @@ export default function ProductsView({
         yapi,
         durum: durumFiltre,
         kart: kartFiltre,
+        sinif: sinifFiltre,
         sayfa: String(sayfa),
         sayfa_boyutu: String(SAYFA_BOYUTU),
       });
@@ -110,7 +126,7 @@ export default function ProductsView({
     } finally {
       setLoading(false);
     }
-  }, [yapi, durumFiltre, kartFiltre, sayfa, aramaSorgu, toast]);
+  }, [yapi, durumFiltre, kartFiltre, sinifFiltre, sayfa, aramaSorgu, toast]);
 
   useEffect(() => {
     yukleUrunler();
@@ -229,6 +245,45 @@ export default function ProductsView({
       toast.error(err.message || 'Tanıtım durumu güncellenemedi.');
     } finally {
       setDurumKaydediliyor(false);
+    }
+  }
+
+  async function handleYeniUrunEkle(e) {
+    e?.preventDefault?.();
+    if (!yeniUrunForm.barkod.trim() && !yeniUrunForm.urun_adi.trim()) {
+      toast.error('Lütfen barkod veya ürün adını girin.');
+      return;
+    }
+    setEkleKaydediliyor(true);
+    try {
+      const res = await fetch('/api/teg/urunler', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(yeniUrunForm),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Ürün eklenemedi.');
+
+      toast.success(
+        json.kart_hazir
+          ? `${json.urun.urun_adi} kataloğa eklendi ve içerik/IFU kartı otomatik dolduruldu.`
+          : `${json.urun.urun_adi} kataloğa eklendi.`
+      );
+      setEkleAcik(false);
+      setYeniUrunForm({
+        urun_sinifi: 'teg',
+        barkod: '',
+        urun_adi: '',
+        ana_firma: '',
+        marka: '',
+        farmasotik_form: '',
+      });
+      await yukleUrunler();
+      onDataChanged?.();
+    } catch (err) {
+      toast.error(err.message || 'Ürün eklenirken hata oluştu.');
+    } finally {
+      setEkleKaydediliyor(false);
     }
   }
 
@@ -377,7 +432,7 @@ export default function ProductsView({
       );
     }
 
-    // TEG ürün kartı çekmecesi
+    // TEG veya Tıbbi Cihaz ürün kartı çekmecesi
     const t = detayVeri || {};
     const bilesenler = Array.isArray(t.bilesenler) ? t.bilesenler : [];
     const ozellikler = Array.isArray(t.ozellikler) ? t.ozellikler : [];
@@ -385,11 +440,16 @@ export default function ProductsView({
     const yasVeKullanim = t.yas_ve_kullanim && typeof t.yas_ve_kullanim === 'object' ? t.yas_ve_kullanim : {};
     const kontroller = Array.isArray(yasVeKullanim.mevzuat_kontrolleri) ? yasVeKullanim.mevzuat_kontrolleri : [];
     const icerikHazir = bilesenler.length > 0;
+    const isTc =
+      t.urun_sinifi === 'tibbi_cihaz' ||
+      seciliSatir.urun_sinifi === 'tibbi_cihaz' ||
+      yasVeKullanim.urun_sinifi === 'tibbi_cihaz';
+    const etkiMekanizmasi = t.etki_mekanizmasi || yasVeKullanim.etki_mekanizmasi || '';
 
     return (
       <>
         <div className="fadmin-tagstack" style={{ marginBottom: 16 }}>
-          <ScopeTag yapi="teg" />
+          <ScopeTag yapi="teg" urunSinifi={isTc ? 'tibbi_cihaz' : 'teg'} />
           <KartDurumRozeti durum={seciliSatir.kart_durumu} />
           {t.icerik_adresi && (
             <a
@@ -399,14 +459,14 @@ export default function ProductsView({
               className="fadmin-text-link"
               style={{ marginLeft: 'auto' }}
             >
-              <span>Kaynak Etiket Sayfası</span>
+              <span>{isTc ? 'Kaynak IFU Sayfası' : 'Kaynak Etiket Sayfası'}</span>
               <ExternalLink size={13} aria-hidden="true" />
             </a>
           )}
         </div>
 
         <div className="fadmin-detail-group">
-          <h3>Etiket ve Sağlık Beyanı Kimliği (Salt Okunur)</h3>
+          <h3>{isTc ? 'Tıbbi Cihaz IFU Kimliği (Salt Okunur)' : 'Etiket ve Sağlık Beyanı Kimliği (Salt Okunur)'}</h3>
           <div className="fadmin-kv">
             <span>Barkod</span>
             <strong><code>{t.barkod || seciliSatir.kimlik}</code></strong>
@@ -416,12 +476,18 @@ export default function ProductsView({
             <strong>{[t.marka, t.alt_kategori].filter(Boolean).join(' · ') || '—'}</strong>
           </div>
           <div className="fadmin-kv">
-            <span>Form</span>
+            <span>Form / uygulama</span>
             <strong>{t.farmasotik_form || seciliSatir.form || '—'}</strong>
           </div>
+          {isTc && etkiMekanizmasi && (
+            <div className="fadmin-kv">
+              <span>Fiziksel / mekanik etki</span>
+              <strong>{etkiMekanizmasi}</strong>
+            </div>
+          )}
           <div className="fadmin-kv">
             <span>Günlük porsiyon / doz</span>
-            <strong>{yasVeKullanim.gunluk_doz || 'Etiket okunduğunda tamamlanır'}</strong>
+            <strong>{yasVeKullanim.gunluk_doz || (isTc ? 'IFU okunduğunda tamamlanır' : 'Etiket okunduğunda tamamlanır')}</strong>
           </div>
           <div className="fadmin-kv">
             <span>Yaş alt sınırı / grup</span>
@@ -449,7 +515,7 @@ export default function ProductsView({
         )}
 
         <div className="fadmin-detail-group">
-          <h3>Etiket Bileşenleri ve %BRD ({bilesenler.length})</h3>
+          <h3>{isTc ? `IFU Bileşimi (${bilesenler.length})` : `Etiket Bileşenleri ve %BRD (${bilesenler.length})`}</h3>
           {bilesenler.length > 0 ? (
             <ul className="fadmin-detail-list">
               {bilesenler.map((b, i) => (
@@ -462,12 +528,12 @@ export default function ProductsView({
               ))}
             </ul>
           ) : (
-            <p className="fadmin-note">Etiket içerik tablosu henüz okunmamış.</p>
+            <p className="fadmin-note">{isTc ? 'IFU bileşim tablosu henüz okunmamış.' : 'Etiket içerik tablosu henüz okunmamış.'}</p>
           )}
         </div>
 
         <div className="fadmin-detail-group">
-          <h3>Eşleşen Resmi Sağlık Beyanları / Tanıtım Çerçevesi ({beyanlar.length})</h3>
+          <h3>{isTc ? `Onaylı Kullanım Amaçları — IFU (${beyanlar.length})` : `Eşleşen Resmi Sağlık Beyanları / Tanıtım Çerçevesi (${beyanlar.length})`}</h3>
           {beyanlar.length > 0 ? (
             <ul className="fadmin-detail-list">
               {beyanlar.map((b, i) => (
@@ -545,14 +611,26 @@ export default function ProductsView({
           </p>
         </div>
         {isAdmin && (
-          <button
-            type="button"
-            className={`fadmin-btn ${yapi === 'teg' ? 'fadmin-btn--teg' : 'fadmin-btn--primary'}`}
-            onClick={onOpenSyncDrawer}
-          >
-            <RefreshCw size={15} aria-hidden="true" />
-            <span>Katalog güncelle</span>
-          </button>
+          <div className="fadmin-tagstack">
+            {yapi === 'teg' && (
+              <button
+                type="button"
+                className="fadmin-btn"
+                onClick={() => setEkleAcik(true)}
+              >
+                <Plus size={15} aria-hidden="true" />
+                <span>Yeni ürün ekle</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className={`fadmin-btn ${yapi === 'teg' ? 'fadmin-btn--teg' : 'fadmin-btn--primary'}`}
+              onClick={onOpenSyncDrawer}
+            >
+              <RefreshCw size={15} aria-hidden="true" />
+              <span>Katalog güncelle</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -570,8 +648,8 @@ export default function ProductsView({
         <div className="fadmin-info-band fadmin-info-band--teg">
           <ShieldCheck size={17} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
           <div>
-            <strong>Takviye Edici Gıdalar · Etiket bileşeni ve resmi sağlık beyanı esastır</strong>
-            Kimyasal/şelat formu, günlük porsiyon, %BRD, nicel yasal eşikler, yaş sınırı ve 32169 sayılı Yönetmelik sağlık beyanlarıyla sınırlıdır. Hastalık ve tedavi iddiası kesinlikle kurulamaz.
+            <strong>TEG &amp; Tıbbi Cihazlar · Bütünleşik Portföy, Ayrı Mevzuat Motoru</strong>
+            Takviye edici gıdalar %BRD ve 32169 sayılı Yönetmelik sağlık beyanlarıyla; CE belgeli tıbbi cihazlar ise resmi Kullanım Kılavuzu (IFU) fiziksel/mekanik etki sınırlarıyla çalışır.
           </div>
         </div>
       )}
@@ -607,6 +685,22 @@ export default function ProductsView({
                 onChange={(e) => setArama(e.target.value)}
               />
             </div>
+
+            {!isMed && (
+              <select
+                className="fadmin-select"
+                aria-label="Ürün sınıfı filtresi"
+                value={sinifFiltre}
+                onChange={(e) => {
+                  setSinifFiltre(e.target.value);
+                  setSayfa(1);
+                }}
+              >
+                <option value="all">Tüm sınıflar (TEG + Tıbbi Cihaz)</option>
+                <option value="teg">Yalnızca TEG ({fmt(sayaclar.teg_sayisi || 0)})</option>
+                <option value="tibbi_cihaz">Yalnızca Tıbbi Cihaz ({fmt(sayaclar.tibbi_cihaz_sayisi || 0)})</option>
+              </select>
+            )}
 
             <select
               className="fadmin-select"
@@ -677,7 +771,7 @@ export default function ProductsView({
                           </small>
                         </td>
                         <td>
-                          <ScopeTag yapi={u.yapi} />
+                          <ScopeTag yapi={u.yapi} urunSinifi={u.urun_sinifi} />
                         </td>
                         <td>
                           {u.form}
@@ -770,6 +864,93 @@ export default function ProductsView({
         }
       >
         {renderDrawerGovde()}
+      </AdminDrawer>
+
+      <AdminDrawer
+        open={ekleAcik}
+        onClose={() => setEkleAcik(false)}
+        eyebrow="TEG & TIBBİ CİHAZ KATALOĞU"
+        title="Yeni Ürün Ekle"
+        subtitle="Barkod veya Firma + Ürün Adı ile açık kaynaktan otomatik etiket / IFU okuma"
+        footer={
+          <>
+            <button
+              type="button"
+              className="fadmin-btn"
+              onClick={() => setEkleAcik(false)}
+              disabled={ekleKaydediliyor}
+            >
+              Vazgeç
+            </button>
+            <button
+              type="button"
+              className="fadmin-btn fadmin-btn--teg"
+              onClick={handleYeniUrunEkle}
+              disabled={ekleKaydediliyor}
+            >
+              {ekleKaydediliyor ? 'Okunuyor ve kaydediliyor...' : 'Ekle ve kartı oku'}
+            </button>
+          </>
+        }
+      >
+        <form onSubmit={handleYeniUrunEkle} style={{ display: 'grid', gap: 14 }}>
+          <div className="fadmin-field">
+            <label htmlFor="yeni-sinif">Ürün sınıfı</label>
+            <select
+              id="yeni-sinif"
+              className="fadmin-input"
+              value={yeniUrunForm.urun_sinifi}
+              onChange={(e) => setYeniUrunForm((p) => ({ ...p, urun_sinifi: e.target.value }))}
+            >
+              <option value="teg">Takviye Edici Gıda (TEG)</option>
+              <option value="tibbi_cihaz">Tıbbi Cihaz (IFU · Fiziksel / Mekanik Etki)</option>
+            </select>
+          </div>
+          <div className="fadmin-field">
+            <label htmlFor="yeni-barkod">Barkod (Biliniyorsa — boş bırakılırsa açık kaynaktan aranır)</label>
+            <input
+              id="yeni-barkod"
+              type="text"
+              className="fadmin-input"
+              placeholder="Örn: 8699293097068"
+              value={yeniUrunForm.barkod}
+              onChange={(e) => setYeniUrunForm((p) => ({ ...p, barkod: e.target.value }))}
+            />
+          </div>
+          <div className="fadmin-field">
+            <label htmlFor="yeni-ad">Ticari ürün adı</label>
+            <input
+              id="yeni-ad"
+              type="text"
+              className="fadmin-input"
+              placeholder="Örn: Cistus Antivirus Pastil 10 Pastil"
+              value={yeniUrunForm.urun_adi}
+              onChange={(e) => setYeniUrunForm((p) => ({ ...p, urun_adi: e.target.value }))}
+            />
+          </div>
+          <div className="fadmin-field">
+            <label htmlFor="yeni-firma">Firma adı</label>
+            <input
+              id="yeni-firma"
+              type="text"
+              className="fadmin-input"
+              placeholder="Örn: Genveon İlaç"
+              value={yeniUrunForm.ana_firma}
+              onChange={(e) => setYeniUrunForm((p) => ({ ...p, ana_firma: e.target.value }))}
+            />
+          </div>
+          <div className="fadmin-field">
+            <label htmlFor="yeni-marka">Marka (İsteğe bağlı)</label>
+            <input
+              id="yeni-marka"
+              type="text"
+              className="fadmin-input"
+              placeholder="Örn: Cistus Antivirus"
+              value={yeniUrunForm.marka}
+              onChange={(e) => setYeniUrunForm((p) => ({ ...p, marka: e.target.value }))}
+            />
+          </div>
+        </form>
       </AdminDrawer>
     </div>
   );

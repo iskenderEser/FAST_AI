@@ -113,7 +113,7 @@ function Toolbar({ onToggleRaporlar, raporlarAcik, beseriKullanilabilir, tegKull
             onClick={() => onModDegis('teg')}
           >
             <Leaf size={13} aria-hidden="true" />
-            <span>Takviye (TEG)</span>
+            <span>TEG &amp; Tıbbi Cihaz</span>
           </button>
         </div>
       )}

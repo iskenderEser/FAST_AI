@@ -3,11 +3,15 @@ import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { generateText } from '@/lib/aiClient'
 import { cozumleTegProfil } from '@/lib/tegPubmedHelper'
+import { cozumleUrunSinifi, TIBBI_CIHAZ_IHTIYAC_PROMPT } from '@/lib/tibbiCihazHelper'
 
 const YASAK_TEG_TESHIS_VE_BICAK_KALIP =
   /\b(tedavi|iyileştir|önler|şifa|reçete|osteoartrit|romatoid|artrit|ankilozan|anemi|depresyon|anksiyete|hipertansiyon|diyabet|enfeksiyon|enflamasyon|ödem|nöropati|insomni|osteoporoz|tonsillofarenjit|farenjit|pnömoni|kanser|ülser|kireçlenme|bıçak)\b/i
 
-function parseIhtiyacListesi(rawText) {
+const YASAK_TC_KALIP =
+  /\b(şifa\s+verir|kesin\s+çözüm|kanser|antibiyotik|reçete\s+edilir|bıçak)\b/i
+
+function parseIhtiyacListesi(rawText, sinif = 'teg') {
   if (!rawText) return []
   const temiz = String(rawText).replace(/```json/gi, '').replace(/```/g, '').trim()
   let adaylar = []
@@ -32,12 +36,13 @@ function parseIhtiyacListesi(rawText) {
       .filter(Boolean)
   }
 
+  const yasakRe = sinif === 'tibbi_cihaz' ? YASAK_TC_KALIP : YASAK_TEG_TESHIS_VE_BICAK_KALIP
   const seen = new Set()
   const sonuc = []
   for (const ham of adaylar) {
     const metin = String(ham || '').trim().replace(/^["'“”«»]+|["'“”«»]+$/g, '').trim()
     if (metin.length < 15) continue
-    if (YASAK_TEG_TESHIS_VE_BICAK_KALIP.test(metin)) continue
+    if (yasakRe.test(metin)) continue
     const key = metin.toLocaleLowerCase('tr-TR')
     if (seen.has(key)) continue
     seen.add(key)
@@ -76,7 +81,7 @@ export async function POST(request) {
 
     const { data: urun, error: uErr } = await supabase
       .from('teg_urunler')
-      .select('id, firma_id, aktif, bilesenler, mevzuat_uyarisi, yas_ve_kullanim')
+      .select('id, firma_id, aktif, alt_kategori, farmasotik_form, bilesenler, mevzuat_uyarisi, yas_ve_kullanim')
       .eq('id', teg_urun_id)
       .eq('aktif', true)
       .maybeSingle()
@@ -113,39 +118,57 @@ export async function POST(request) {
       )
     }
 
-    const { data: promptKaydi, error: pErr } = await supabase
-      .from('cpr_prompts')
-      .select('prompt_text')
-      .eq('stil', 'teg_ihtiyac')
-      .eq('aktif', true)
-      .maybeSingle()
-
-    if (pErr || !promptKaydi) {
-      return NextResponse.json(
-        { success: false, error: 'TEG ihtiyaç promptu veritabanında bulunamadı.' },
-        { status: 404 }
-      )
-    }
-
+    const sinif = cozumleUrunSinifi(urun)
     const haric = Array.isArray(haric_tut)
       ? haric_tut.map(s => String(s || '').trim()).filter(Boolean).slice(0, 30)
       : []
 
-    const beyanModuAciklama =
-      beyan_modu === 'formulasyon_odagi'
-        ? 'Resmi sağlık beyansız saf formülasyon ürünü — yalnızca günlük yaşam rutini ve beslenme desteği bağlamında yakınmalar üret.'
-        : 'Onaylı fizyolojik sağlık beyanı çerçevesinde günlük ihtiyaç yakınmaları üret.'
+    let sablonMetin = ''
+    if (sinif === 'tibbi_cihaz') {
+      const { data: tcPrompt } = await supabase
+        .from('cpr_prompts')
+        .select('prompt_text')
+        .eq('stil', 'tc_ihtiyac')
+        .eq('aktif', true)
+        .maybeSingle()
+      sablonMetin = tcPrompt?.prompt_text || TIBBI_CIHAZ_IHTIYAC_PROMPT
+    } else {
+      const { data: promptKaydi, error: pErr } = await supabase
+        .from('cpr_prompts')
+        .select('prompt_text')
+        .eq('stil', 'teg_ihtiyac')
+        .eq('aktif', true)
+        .maybeSingle()
 
-    const prompt = promptKaydi.prompt_text
+      if (pErr || !promptKaydi) {
+        return NextResponse.json(
+          { success: false, error: 'TEG ihtiyaç promptu veritabanında bulunamadı.' },
+          { status: 404 }
+        )
+      }
+      sablonMetin = promptKaydi.prompt_text
+    }
+
+    const beyanModuAciklama =
+      sinif === 'tibbi_cihaz'
+        ? 'Tıbbi Cihaz resmi Kullanım Kılavuzu (IFU) fiziksel/mekanik koruma ve semptom yatıştırma çerçevesinde günlük yakınmalar üret.'
+        : (beyan_modu === 'formulasyon_odagi'
+            ? 'Resmi sağlık beyansız saf formülasyon ürünü — yalnızca günlük yaşam rutini ve beslenme desteği bağlamında yakınmalar üret.'
+            : 'Onaylı fizyolojik sağlık beyanı çerçevesinde günlük ihtiyaç yakınmaları üret.')
+
+    const prompt = sablonMetin
       .replace(/\{beyan_modu_aciklama\}/g, beyanModuAciklama)
       .replace(/\{beyan_metni\}/g, temizBeyan)
+      .replace(/\{form\}/g, urun.farmasotik_form || 'Tıbbi Cihaz')
+      .replace(/\{alt_kategori\}/g, urun.alt_kategori || 'Tıbbi Cihaz')
+      .replace(/\{etki_mekanizmasi\}/g, urun.yas_ve_kullanim?.etki_mekanizmasi || 'Fiziksel / mekanik koruyucu etki')
       .replace(/\{hedef_profil\}/g, profil.promptProfilMetni)
       .replace(/\{yas_grubu\}/g, profil.etiket)
       .replace(/\{bilesenler\}/g, bilesenOzetMetni(urun.bilesenler))
       .replace(/\{gosterilen_ihtiyaclar\}/g, haric.length > 0 ? haric.map((x, i) => `${i + 1}. ${x}`).join('\n') : 'yok')
 
     const raw = await generateText(prompt, { temperature: 0.5, maxOutputTokens: 800 })
-    const oneriler = parseIhtiyacListesi(raw)
+    const oneriler = parseIhtiyacListesi(raw, sinif)
 
     return NextResponse.json({
       success: true,
