@@ -15,6 +15,7 @@ import { FeedbackModal } from './cards/Kart5StilCPR/FeedbackModal';
 import { WarningBanner } from './cards/Kart5StilCPR/WarningBanner';
 import { STYLES, STYLE_LABELS } from './cards/Kart5StilCPR/constants';
 import { buildDocDefinition, sanitizeFilename, downloadPDF } from '../utils/pdfUtils';
+import { cozumleTibbiCihazRakipGrubu } from '@/lib/tibbiCihazHelper';
 
 const YAS_SECENEKLERI = [
   { id: '4-10 yaş', label: '4–10 yaş' },
@@ -208,16 +209,35 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
     [urunler]
   );
 
+  const seciliTcRakipGrubu = useMemo(() => {
+    if (!isTibbiCihaz || !seciliUrunDetay) return '';
+    return seciliUrunDetay.tc_rakip_grubu || cozumleTibbiCihazRakipGrubu(seciliUrunDetay);
+  }, [isTibbiCihaz, seciliUrunDetay]);
+
   const rakipOptions = useMemo(
     () =>
       rakipKatalog
         .filter(r => {
           if (String(r.id) === seciliUrunId) return false;
+          // Ürünün kendi firmasının diğer ürünlerini rakip olarak gösterme
+          if (
+            seciliUrunDetay?.ana_firma &&
+            r.ana_firma &&
+            r.ana_firma.toLocaleLowerCase('tr-TR') === seciliUrunDetay.ana_firma.toLocaleLowerCase('tr-TR')
+          ) {
+            return false;
+          }
           const rSinif =
             r.urun_sinifi === 'tibbi_cihaz' || /^Tıbbi Cihaz\b/i.test(String(r.alt_kategori || ''))
               ? 'tibbi_cihaz'
               : 'teg';
-          return rSinif === seciliUrunSinifi;
+          if (rSinif !== seciliUrunSinifi) return false;
+
+          if (isTibbiCihaz) {
+            const rGrup = r.tc_rakip_grubu || cozumleTibbiCihazRakipGrubu(r);
+            return rGrup === seciliTcRakipGrubu;
+          }
+          return true;
         })
         .map(r => ({
           value: String(r.id),
@@ -225,7 +245,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
           group: r.alt_kategori || (isTibbiCihaz ? 'Tıbbi Cihaz' : 'Diğer TEG'),
           searchText: `${r.urun_adi} ${r.marka || ''} ${r.ana_firma || ''} ${r.barkod || ''} ${r.alt_kategori || ''}`,
         })),
-    [rakipKatalog, seciliUrunId, seciliUrunSinifi, isTibbiCihaz]
+    [rakipKatalog, seciliUrunId, seciliUrunDetay, seciliUrunSinifi, isTibbiCihaz, seciliTcRakipGrubu]
   );
 
   const beyanlar = useMemo(

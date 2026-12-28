@@ -8,8 +8,7 @@ import { cozumleUrunSinifi, TIBBI_CIHAZ_IHTIYAC_PROMPT } from '@/lib/tibbiCihazH
 const YASAK_TEG_TESHIS_VE_BICAK_KALIP =
   /\b(tedavi|iyileştir|önler|şifa|reçete|osteoartrit|romatoid|artrit|ankilozan|anemi|depresyon|anksiyete|hipertansiyon|diyabet|enfeksiyon|enflamasyon|ödem|nöropati|insomni|osteoporoz|tonsillofarenjit|farenjit|pnömoni|kanser|ülser|kireçlenme|bıçak)\b/i
 
-const YASAK_TC_KALIP =
-  /\b(şifa\s+verir|kesin\s+çözüm|kanser|antibiyotik|reçete\s+edilir|bıçak)\b/i
+const YASAK_TC_KALIP = /\b(bıçak)\b/i
 
 function parseIhtiyacListesi(rawText, sinif = 'teg') {
   if (!rawText) return []

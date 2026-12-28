@@ -23,7 +23,7 @@ const YASAK_BEYAN_KELIMELERI =
   /\b(tedavi\s+eder|tedavi\s+etme|tedavisinde|iyileştirir|önler|şifa\s+verir|kesin\s+çözüm|hastalığını\s+geçirir|kür\s+olarak|reçete\s+edilir|TİTCK|Tarım\s+Bakanlığı|prospektüs|KÜB)\b/i
 
 const YASAK_TIBBI_CIHAZ_KELIMELERI =
-  /\b(antibiyotik\s+etkisi|şifa\s+verir|kesin\s+çözüm|kökünden\s+tedavi|TİTCK|ÜTS|Tarım\s+Bakanlığı|CE\s+belgesi|IFU|kullanım\s+kılavuzu|prospektüs|KÜB)\b/i
+  /\b(TİTCK|ÜTS|Tarım\s+Bakanlığı|CE\s+belgesi|IFU|kullanım\s+kılavuzu|prospektüs|KÜB)\b/i
 
 function formatBilesenListesi(bilesenler = []) {
   if (!Array.isArray(bilesenler) || bilesenler.length === 0) return 'belirtilmedi'

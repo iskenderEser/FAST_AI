@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
-import { cozumleUrunSinifi } from '@/lib/tibbiCihazHelper'
+import { cozumleUrunSinifi, cozumleTibbiCihazRakipGrubu } from '@/lib/tibbiCihazHelper'
 
 const RAKIP_ONBELLEK_MS = 5 * 60 * 1000
 let rakipOnbellek = { zaman: 0, veri: null }
@@ -15,7 +15,7 @@ async function tumAktifTegRakipleriniOku() {
   while (true) {
     const { data, error } = await supabase
       .from('teg_urunler')
-      .select('id, barkod, urun_adi, marka, ana_firma, alt_kategori, farmasotik_form, bilesenler, mevzuat_uyarisi, yas_ve_kullanim')
+      .select('id, barkod, urun_adi, marka, ana_firma, firma_id, alt_kategori, farmasotik_form, bilesenler, mevzuat_uyarisi, yas_ve_kullanim')
       .eq('aktif', true)
       .not('barkod', 'like', 'TEST-%')
       .order('urun_adi', { ascending: true })
@@ -25,16 +25,19 @@ async function tumAktifTegRakipleriniOku() {
     if (error) throw error
     const parca = data || []
     for (const u of parca) {
+      const sinif = cozumleUrunSinifi(u)
       tumu.push({
         id: u.id,
         barkod: u.barkod,
         urun_adi: u.urun_adi,
         marka: u.marka || '',
         ana_firma: u.ana_firma || '',
+        firma_id: u.firma_id || null,
         alt_kategori: u.alt_kategori || '',
         farmasotik_form: u.farmasotik_form || '',
         mevzuat_uyarisi: u.mevzuat_uyarisi || '',
-        urun_sinifi: cozumleUrunSinifi(u),
+        urun_sinifi: sinif,
+        tc_rakip_grubu: sinif === 'tibbi_cihaz' ? cozumleTibbiCihazRakipGrubu(u) : '',
         icerik_hazir: Array.isArray(u.bilesenler) && u.bilesenler.length > 0,
       })
     }
@@ -133,12 +136,16 @@ export async function GET(request) {
       }
     }
 
-    const urunler = satirlar.map(u => ({
-      ...u,
-      urun_sinifi: cozumleUrunSinifi(u),
-      etki_mekanizmasi: u.yas_ve_kullanim?.etki_mekanizmasi || '',
-      icerik_hazir: Array.isArray(u.bilesenler) && u.bilesenler.length > 0,
-    }))
+    const urunler = satirlar.map(u => {
+      const sinif = cozumleUrunSinifi(u)
+      return {
+        ...u,
+        urun_sinifi: sinif,
+        tc_rakip_grubu: sinif === 'tibbi_cihaz' ? cozumleTibbiCihazRakipGrubu(u) : '',
+        etki_mekanizmasi: u.yas_ve_kullanim?.etki_mekanizmasi || '',
+        icerik_hazir: Array.isArray(u.bilesenler) && u.bilesenler.length > 0,
+      }
+    })
 
     const beseriAktif = isAdmin ? true : (firmaBilgi ? firmaBilgi.beseri_aktif !== false : true)
     const tegAktif = isAdmin ? true : (Boolean(firmaBilgi?.teg_aktif) || urunler.length > 0)
