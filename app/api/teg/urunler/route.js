@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth'
 import { olusturFormulasyonOdagiSecenekleri, olusturTibbiCihazVarsayilanAmac, tegUrunIcerikDoldur } from '@/lib/tegIcerikDoldur'
 import { tegIcerikOku } from '@/lib/tegIcerikClient'
 import { cozumleUrunSinifi, etiketUrunSinifi } from '@/lib/tibbiCihazHelper'
+import { okuUrunBolgeKunyesi, uretKanitliBolgeEtiketi, BOLGE_MAP } from '@/lib/tegBolgeTaksonomisi'
 import { kaydetAdminAudit } from '@/lib/adminAudit'
 
 const LISTE_KOLONLARI =
@@ -61,12 +62,24 @@ export async function GET(request) {
                 : olusturFormulasyonOdagiSecenekleri(urun))
             : [])
 
+      const kunye = okuUrunBolgeKunyesi(urun)
+      const etkinKunye =
+        kunye.bolge_etiketleri.length > 0 || urun?.yas_ve_kullanim?.etiket_kanit_durumu
+          ? kunye
+          : uretKanitliBolgeEtiketi(urun, { beyanlar: sonBeyanlar })
+
       return NextResponse.json({
         success: true,
         urun: {
           ...urun,
           urun_sinifi: sinif,
           etki_mekanizmasi: urun.yas_ve_kullanim?.etki_mekanizmasi || '',
+          bolge_etiketleri: etkinKunye.bolge_etiketleri,
+          etiket_kanit_durumu: etkinKunye.etiket_kanit_durumu,
+          etiket_kaynak_tipi: etkinKunye.etiket_kaynak_tipi,
+          etiket_kaynak_detayi: etkinKunye.etiket_kaynak_detayi,
+          etiket_kaynak_url: etkinKunye.etiket_kaynak_url,
+          etiket_guncelleme: etkinKunye.etiket_guncelleme,
           beyanlar: sonBeyanlar,
           resmi_beyan_sayisi: resmiListe.length,
           icerik_hazir: icerikHazir,
@@ -182,43 +195,84 @@ export async function PATCH(request) {
     if (!id) {
       return NextResponse.json({ success: false, error: 'Ürün ID zorunludur.' }, { status: 400 })
     }
-    if (typeof govde?.aktif !== 'boolean') {
-      return NextResponse.json({ success: false, error: 'Güncellenecek geçerli bir aktif durumu belirtilmedi.' }, { status: 400 })
+    const aktifGuncellemeVar = typeof govde?.aktif === 'boolean'
+    const etiketGuncellemeVar = isAdmin && Array.isArray(govde?.bolge_etiketleri)
+
+    if (!aktifGuncellemeVar && !etiketGuncellemeVar) {
+      return NextResponse.json({ success: false, error: 'Güncellenecek geçerli bir alan belirtilmedi.' }, { status: 400 })
     }
 
     const { data: mevcut, error: mErr } = await supabase
       .from('teg_urunler')
-      .select('id, urun_adi, firma_id')
+      .select('id, urun_adi, firma_id, aktif, yas_ve_kullanim, icerik_adresi')
       .eq('id', id)
       .single()
 
     if (mErr || !mevcut) {
-      return NextResponse.json({ success: false, error: 'TEG ürünü bulunamadı.' }, { status: 404 })
+      return NextResponse.json({ success: false, error: 'Ürün bulunamadı.' }, { status: 404 })
     }
     if (!isAdmin && mevcut.firma_id !== auth.user.firma_id) {
-      return NextResponse.json({ success: false, error: 'Başka bir firmanın TEG ürününü güncelleyemezsiniz.' }, { status: 403 })
+      return NextResponse.json({ success: false, error: 'Başka bir firmanın ürününü güncelleyemezsiniz.' }, { status: 403 })
+    }
+
+    const guncelVeri = {
+      updated_at: new Date().toISOString(),
+    }
+    if (aktifGuncellemeVar) {
+      guncelVeri.aktif = govde.aktif
+    }
+
+    if (etiketGuncellemeVar) {
+      const gecerliEtiketler = Array.from(
+        new Set(govde.bolge_etiketleri.map(x => String(x || '').trim()).filter(x => BOLGE_MAP.has(x)))
+      )
+      const kaynakDetayi = String(govde?.etiket_kaynak_detayi || '').trim()
+      const kaynakUrl = String(govde?.etiket_kaynak_url || mevcut.icerik_adresi || '').trim()
+      const mevcutYk = mevcut.yas_ve_kullanim && typeof mevcut.yas_ve_kullanim === 'object' ? mevcut.yas_ve_kullanim : {}
+
+      guncelVeri.yas_ve_kullanim = {
+        ...mevcutYk,
+        bolge_etiketleri: gecerliEtiketler,
+        etiket_kanit_durumu: gecerliEtiketler.length > 0 ? 'admin_onayli' : 'inceleme_bekliyor',
+        etiket_kaynak_tipi: gecerliEtiketler.length > 0 ? 'admin_onayi' : '',
+        etiket_kaynak_detayi:
+          gecerliEtiketler.length > 0
+            ? (kaynakDetayi || 'Admin tarafından bölge sınıflandırması doğrulandı ve onaylandı.')
+            : 'Admin tarafından inceleme bekliyor durumuna alındı.',
+        etiket_kaynak_url: kaynakUrl,
+        etiket_guncelleme: new Date().toISOString(),
+      }
     }
 
     const { data: guncel, error: uErr } = await supabase
       .from('teg_urunler')
-      .update({
-        aktif: govde.aktif,
-        updated_at: new Date().toISOString(),
-      })
+      .update(guncelVeri)
       .eq('id', id)
-      .select('id, aktif')
+      .select('id, aktif, yas_ve_kullanim')
       .single()
 
     if (uErr) throw uErr
 
-    await kaydetAdminAudit({
-      baslik: 'Ürün tanıtım durumu güncellendi',
-      detay: `${mevcut.urun_adi} · ${guncel.aktif ? 'Tanıtımda' : 'Tanıtım dışı'}`,
-      yapi: 'teg',
-      ikon: 'box',
-      kullanici_id: auth.user.kullanici_id,
-      firma_id: mevcut.firma_id || null,
-    })
+    if (etiketGuncellemeVar) {
+      const okunanKunye = okuUrunBolgeKunyesi(guncel)
+      await kaydetAdminAudit({
+        baslik: 'Ürün bölge etiketi ve kanıt künyesi onaylandı',
+        detay: `${mevcut.urun_adi} · [${okunanKunye.bolge_etiketleri.join(', ') || 'inceleme_bekliyor'}]`,
+        yapi: 'teg',
+        ikon: 'shield',
+        kullanici_id: auth.user.kullanici_id,
+        firma_id: mevcut.firma_id || null,
+      })
+    } else if (aktifGuncellemeVar) {
+      await kaydetAdminAudit({
+        baslik: 'Ürün tanıtım durumu güncellendi',
+        detay: `${mevcut.urun_adi} · ${guncel.aktif ? 'Tanıtımda' : 'Tanıtım dışı'}`,
+        yapi: 'teg',
+        ikon: 'box',
+        kullanici_id: auth.user.kullanici_id,
+        firma_id: mevcut.firma_id || null,
+      })
+    }
 
     return NextResponse.json({ success: true, data: guncel })
   } catch (err) {

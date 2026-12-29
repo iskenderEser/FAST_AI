@@ -2,6 +2,15 @@ import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { cozumleUrunSinifi, cozumleTibbiCihazRakipGrubu } from '@/lib/tibbiCihazHelper'
+import { okuUrunBolgeKunyesi, uretKanitliBolgeEtiketi } from '@/lib/tegBolgeTaksonomisi'
+
+function cozumleKatalogBolgeKunyesi(u) {
+  const mevcut = okuUrunBolgeKunyesi(u)
+  if (mevcut.bolge_etiketleri.length > 0 || u?.yas_ve_kullanim?.etiket_kanit_durumu === 'inceleme_bekliyor') {
+    return mevcut
+  }
+  return uretKanitliBolgeEtiketi(u)
+}
 
 const RAKIP_ONBELLEK_MS = 5 * 60 * 1000
 let rakipOnbellek = { zaman: 0, veri: null }
@@ -26,6 +35,7 @@ async function tumAktifTegRakipleriniOku() {
     const parca = data || []
     for (const u of parca) {
       const sinif = cozumleUrunSinifi(u)
+      const kunye = cozumleKatalogBolgeKunyesi(u)
       tumu.push({
         id: u.id,
         barkod: u.barkod,
@@ -38,6 +48,8 @@ async function tumAktifTegRakipleriniOku() {
         mevzuat_uyarisi: u.mevzuat_uyarisi || '',
         urun_sinifi: sinif,
         tc_rakip_grubu: sinif === 'tibbi_cihaz' ? cozumleTibbiCihazRakipGrubu(u) : '',
+        bolge_etiketleri: kunye.bolge_etiketleri,
+        etiket_kanit_durumu: kunye.etiket_kanit_durumu,
         icerik_hazir: Array.isArray(u.bilesenler) && u.bilesenler.length > 0,
       })
     }
@@ -138,10 +150,13 @@ export async function GET(request) {
 
     const urunler = satirlar.map(u => {
       const sinif = cozumleUrunSinifi(u)
+      const kunye = cozumleKatalogBolgeKunyesi(u)
       return {
         ...u,
         urun_sinifi: sinif,
         tc_rakip_grubu: sinif === 'tibbi_cihaz' ? cozumleTibbiCihazRakipGrubu(u) : '',
+        bolge_etiketleri: kunye.bolge_etiketleri,
+        etiket_kanit_durumu: kunye.etiket_kanit_durumu,
         etki_mekanizmasi: u.yas_ve_kullanim?.etki_mekanizmasi || '',
         icerik_hazir: Array.isArray(u.bilesenler) && u.bilesenler.length > 0,
       }

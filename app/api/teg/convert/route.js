@@ -232,11 +232,19 @@ export async function POST(request) {
       )
     }
 
+    const rakipSinif = rakipUrun ? cozumleUrunSinifi(rakipUrun) : ''
     const rakipMetni = rakipUrun
       ? [
-          `Rakip Form: ${rakipUrun.farmasotik_form || 'belirtilmedi'}`,
-          `Rakip Bileşenler (ticari marka adını kullanma, yalnızca karşı düşen bileşen/tuz formunu kullan):\n${formatBilesenListesi(rakipUrun.bilesenler)}`,
-          `Rakip Özellikler:\n${formatOzellikListesi(rakipUrun.ozellikler)}`,
+          `Karşılaştırılan Ürün Statüsü: ${
+            rakipSinif === 'tibbi_cihaz'
+              ? 'Tıbbi Cihaz (fiziksel/mekanik etkili ürün)'
+              : 'Takviye Edici Gıda (besinsel/fizyolojik takviye; fiziksel bariyer oluşturan tıbbi cihaz değildir)'
+          }`,
+          `Karşılaştırılan Ürün Formu: ${rakipUrun.farmasotik_form || 'belirtilmedi'}`,
+          `Karşılaştırılan Ürün Bileşenleri (ticari marka adını ASLA kullanma, yalnızca karşı düşen bileşen/tuz/form yapısını kullan):\n${formatBilesenListesi(rakipUrun.bilesenler)}`,
+          anaSinif === 'teg' && rakipSinif === 'tibbi_cihaz'
+            ? 'MEVZUAT SINIR KORUMASI: Tanıttığın kendi ürünün Takviye Edici Gıda statüsündedir; karşılaştırılan ürün tıbbi cihaz olsa bile kendi ürününe ASLA hastalık önleme, tedavi etme veya fiziksel tıbbi cihaz bariyeri iddiası yükleme; yalnızca kendi onaylı sağlık beyanın, içerik zenginliğin veya kullanım formu farkın üzerinden konuş.'
+            : `Karşılaştırılan Ürün Özellikleri:\n${formatOzellikListesi(rakipUrun.ozellikler)}`,
         ].join('\n')
       : 'Rakip ürün seçilmedi.'
 

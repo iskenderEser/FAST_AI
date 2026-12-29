@@ -15,7 +15,13 @@ import { FeedbackModal } from './cards/Kart5StilCPR/FeedbackModal';
 import { WarningBanner } from './cards/Kart5StilCPR/WarningBanner';
 import { STYLES, STYLE_LABELS } from './cards/Kart5StilCPR/constants';
 import { buildDocDefinition, sanitizeFilename, downloadPDF } from '../utils/pdfUtils';
-import { cozumleTibbiCihazRakipGrubu } from '@/lib/tibbiCihazHelper';
+import {
+  cozumleAktifSikayetBolgesi,
+  hesaplaFormYakinlikPuani,
+  etiketBolgeAdi,
+  okuUrunBolgeKunyesi,
+  uretKanitliBolgeEtiketi,
+} from '@/lib/tegBolgeTaksonomisi';
 
 const YAS_SECENEKLERI = [
   { id: '4-10 yaş', label: '4–10 yaş' },
@@ -197,11 +203,11 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
           u.urun_sinifi === 'tibbi_cihaz' ||
           u.yas_ve_kullanim?.urun_sinifi === 'tibbi_cihaz' ||
           /^Tıbbi Cihaz\b/i.test(String(u.alt_kategori || ''));
-        const sinifEtiket = tcMi ? 'Tıbbi Cihaz' : 'TEG';
+        const sinifEtiket = tcMi ? 'Tıbbi Cihaz' : 'Takviye Edici Gıda TEG';
         const firmaBaslik = u.ana_firma || 'Portföy Ürünleri';
         return {
           value: String(u.id),
-          label: `${u.urun_adi} [${sinifEtiket}]`,
+          label: u.urun_adi,
           group: `${firmaBaslik} · ${tcMi ? 'Tıbbi Cihazlar' : 'Takviye Edici Gıdalar'}`,
           searchText: `${u.urun_adi} ${sinifEtiket} ${u.marka || ''} ${u.barkod || ''} ${u.alt_kategori || ''} ${u.ana_firma || ''}`,
         };
@@ -209,44 +215,70 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
     [urunler]
   );
 
-  const seciliTcRakipGrubu = useMemo(() => {
-    if (!isTibbiCihaz || !seciliUrunDetay) return '';
-    return seciliUrunDetay.tc_rakip_grubu || cozumleTibbiCihazRakipGrubu(seciliUrunDetay);
-  }, [isTibbiCihaz, seciliUrunDetay]);
+  const aktifSikayetBolgesi = useMemo(() => {
+    if (!seciliUrunDetay) return '';
+    return cozumleAktifSikayetBolgesi({
+      urun: seciliUrunDetay,
+      beyanMetni: seciliBeyan,
+      ihtiyacCumlesi: seciliIhtiyac,
+    });
+  }, [seciliUrunDetay, seciliBeyan, seciliIhtiyac]);
 
-  const rakipOptions = useMemo(
-    () =>
-      rakipKatalog
-        .filter(r => {
-          if (String(r.id) === seciliUrunId) return false;
-          // Ürünün kendi firmasının diğer ürünlerini rakip olarak gösterme
-          if (
-            seciliUrunDetay?.ana_firma &&
-            r.ana_firma &&
-            r.ana_firma.toLocaleLowerCase('tr-TR') === seciliUrunDetay.ana_firma.toLocaleLowerCase('tr-TR')
-          ) {
-            return false;
-          }
-          const rSinif =
-            r.urun_sinifi === 'tibbi_cihaz' || /^Tıbbi Cihaz\b/i.test(String(r.alt_kategori || ''))
-              ? 'tibbi_cihaz'
-              : 'teg';
-          if (rSinif !== seciliUrunSinifi) return false;
+  const rakipOptions = useMemo(() => {
+    if (!seciliUrunDetay || !aktifSikayetBolgesi) return [];
+    const bolgeEtiket = etiketBolgeAdi(aktifSikayetBolgesi);
+    const seciliFirmaNorm = String(seciliUrunDetay.ana_firma || '').trim().toLocaleLowerCase('tr-TR');
 
-          if (isTibbiCihaz) {
-            const rGrup = r.tc_rakip_grubu || cozumleTibbiCihazRakipGrubu(r);
-            return rGrup === seciliTcRakipGrubu;
-          }
-          return true;
-        })
-        .map(r => ({
-          value: String(r.id),
-          label: `${r.urun_adi}${r.farmasotik_form ? ` — ${r.farmasotik_form}` : ''}`,
-          group: r.alt_kategori || (isTibbiCihaz ? 'Tıbbi Cihaz' : 'Diğer TEG'),
-          searchText: `${r.urun_adi} ${r.marka || ''} ${r.ana_firma || ''} ${r.barkod || ''} ${r.alt_kategori || ''}`,
-        })),
-    [rakipKatalog, seciliUrunId, seciliUrunDetay, seciliUrunSinifi, isTibbiCihaz, seciliTcRakipGrubu]
-  );
+    return rakipKatalog
+      .filter(r => {
+        if (String(r.id) === seciliUrunId) return false;
+        if (seciliUrunDetay.firma_id && r.firma_id && seciliUrunDetay.firma_id === r.firma_id) {
+          return false;
+        }
+        if (seciliFirmaNorm && r.ana_firma && r.ana_firma.trim().toLocaleLowerCase('tr-TR') === seciliFirmaNorm) {
+          return false;
+        }
+
+        const rBolgeler = Array.isArray(r.bolge_etiketleri)
+          ? r.bolge_etiketleri
+          : (okuUrunBolgeKunyesi(r).bolge_etiketleri.length > 0
+              ? okuUrunBolgeKunyesi(r).bolge_etiketleri
+              : uretKanitliBolgeEtiketi(r).bolge_etiketleri);
+        const rDurum = r.etiket_kanit_durumu || 'dogrulandi';
+
+        if (rDurum === 'inceleme_bekliyor' || rBolgeler.length === 0) return false;
+        return rBolgeler.includes(aktifSikayetBolgesi);
+      })
+      .map(r => {
+        const formPuani = hesaplaFormYakinlikPuani(
+          seciliUrunDetay.farmasotik_form,
+          r.farmasotik_form,
+          aktifSikayetBolgesi
+        );
+        return { r, formPuani };
+      })
+      .sort((a, b) => {
+        if (b.formPuani !== a.formPuani) return b.formPuani - a.formPuani;
+        return String(a.r.urun_adi || '').localeCompare(String(b.r.urun_adi || ''), 'tr-TR');
+      })
+      .map(({ r, formPuani }) => ({
+        value: String(r.id),
+        label: `${r.urun_adi}${r.farmasotik_form ? ` — ${r.farmasotik_form}` : ''}`,
+        group:
+          formPuani >= 85
+            ? `${bolgeEtiket} · Aynı / Yakın Uygulama Formu`
+            : `${bolgeEtiket} · Aynı Bölgedeki Diğer Formlar`,
+        searchText: `${r.urun_adi} ${r.marka || ''} ${r.ana_firma || ''} ${r.barkod || ''} ${r.alt_kategori || ''} ${r.farmasotik_form || ''}`,
+      }));
+  }, [rakipKatalog, seciliUrunId, seciliUrunDetay, aktifSikayetBolgesi]);
+
+  useEffect(() => {
+    if (!seciliRakipId) return;
+    const halaGecerli = rakipOptions.some(opt => opt.value === String(seciliRakipId));
+    if (!halaGecerli) {
+      setSeciliRakipId('');
+    }
+  }, [rakipOptions, seciliRakipId]);
 
   const beyanlar = useMemo(
     () => (Array.isArray(seciliUrunDetay?.beyanlar) ? seciliUrunDetay.beyanlar : []),
@@ -928,7 +960,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
   );
 
   const beyanSelectEtiketi = isTibbiCihaz
-    ? 'Onaylı Kullanım Amacı (IFU)'
+    ? 'Kullanım Amacı / Etki Alanı'
     : (aktifBeyanModu === 'formulasyon_odagi'
         ? 'Formülasyon Tanıtım Odağı (Resmi Sağlık Beyansız Saf Ürün)'
         : 'Onaylı Sağlık Beyanı');
@@ -939,19 +971,19 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
   return (
     <>
       <Accordion
-        title="TEG & Tıbbi Cihaz Seçimi"
-        subtitle="Bütünleşik ürün listesi, içerik / IFU kartı ve onaylı tanıtım çerçevesi"
+        title="Ürün Seçimi"
+        subtitle="Bütünleşik ürün listesi, içerik kartı ve tanıtım çerçevesi"
         defaultOpen={true}
         counterBadge={seciliUrunDetay ? (isTibbiCihaz ? 'Tıbbi Cihaz · Hazır' : 'TEG · Hazır') : null}
       >
         <div className="kart3-stack">
           <SearchableSelect
-            label="Ürün Seçiniz (TEG / Tıbbi Cihaz)"
+            label="Ürün Seçiniz"
             value={seciliUrunId}
             onChange={handleUrunSec}
             options={urunOptions}
-            placeholder={listeYukleniyor ? 'Katalog yükleniyor...' : 'Seçiniz...'}
-            searchPlaceholder="Ürün, sınıf (TEG / Tıbbi Cihaz), marka, barkod veya firma ara..."
+            placeholder={listeYukleniyor ? 'Ürün listesi yükleniyor...' : 'Seçiniz...'}
+            searchPlaceholder="Ürün, marka, barkod veya firma ara..."
             preserveLegacyValue={false}
           />
 
@@ -968,11 +1000,17 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
                 />
               </div>
 
+              {isTibbiCihaz && (
+                <div className="admin-subtext" style={{ marginTop: -4 }}>
+                  <strong>Tıbbi Cihaz:</strong> İlaç veya takviye edici gıda değildir; sistemik ya da kimyasal yolla değil, uygulandığı yüzeyde fiziksel (mekanik) etki göstererek çalışır.
+                </div>
+              )}
+
               {icerikLoading && (
                 <div className="admin-panel__loading">
                   <Loader2 size={15} className="ui-spin" aria-hidden="true" />{' '}
                   {isTibbiCihaz
-                    ? 'Kullanım kılavuzu (IFU) okunuyor ve fiziksel etki çerçevesi çıkarılıyor...'
+                    ? 'Ürün içerik kartı ve fiziksel kullanım alanı okunuyor...'
                     : 'Etiket içerik kartı okunuyor ve sağlık beyanları eşleştiriliyor...'}
                 </div>
               )}
@@ -982,7 +1020,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
                   <div className="teg-bilesen-ozet__title">
                     <ShieldCheck size={13} aria-hidden="true" />
                     <span>
-                      {isTibbiCihaz ? `IFU Bileşimi (${bilesenler.length} bileşen)` : `Etiket İçeriği (${bilesenler.length} bileşen)`}
+                      {isTibbiCihaz ? `Ürün Bileşimi (${bilesenler.length} bileşen)` : `Etiket İçeriği (${bilesenler.length} bileşen)`}
                     </span>
                     {seciliUrunDetay.icerik_adresi && (
                       <a
@@ -1122,21 +1160,26 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
 
                   <div className="ui-divider" />
                   <SearchableSelect
-                    label={isTibbiCihaz ? 'Rakip Tıbbi Cihaz (İsteğe Bağlı)' : 'Rakip TEG Ürünü (İsteğe Bağlı)'}
+                    label="Karşılaştırılacak Ürün (İsteğe Bağlı)"
                     value={seciliRakipId}
                     onChange={handleRakipDegis}
                     options={rakipOptions}
                     placeholder={
-                      isTibbiCihaz
-                        ? 'Kıyaslamak için rakip tıbbi cihaz seçebilirsiniz...'
-                        : 'Kıyaslamak için rakip TEG seçebilirsiniz...'
+                      aktifSikayetBolgesi
+                        ? `${etiketBolgeAdi(aktifSikayetBolgesi)} alanından ürün seçebilirsiniz...`
+                        : 'Kıyaslamak için ürün seçebilirsiniz...'
                     }
-                    searchPlaceholder="Rakip ürün, marka veya barkod ara..."
+                    searchPlaceholder="Ürün adı, marka, form veya barkod ara..."
                     preserveLegacyValue={false}
                   />
+                  {aktifSikayetBolgesi && !seciliRakipObj && (
+                    <div className="admin-subtext">
+                      Aktif kullanım alanı: <strong>{etiketBolgeAdi(aktifSikayetBolgesi)}</strong> ({rakipOptions.length} eşleşen ürün)
+                    </div>
+                  )}
                   {seciliRakipObj && (
                     <div className="admin-subtext">
-                      Rakip: <strong>{seciliRakipObj.urun_adi}</strong>
+                      Karşılaştırılan ürün: <strong>{seciliRakipObj.urun_adi}</strong>
                       {seciliRakipObj.ana_firma ? ` — ${seciliRakipObj.ana_firma}` : ''}
                     </div>
                   )}

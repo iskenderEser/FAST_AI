@@ -16,6 +16,12 @@ import {
 } from 'lucide-react';
 import { useToast } from '../../components/ui/Toast';
 import { AdminDrawer, ScopeBar, ScopeTag, YAPI_ETIKETLERI } from '../AdminDrawer';
+import {
+  BOLGE_TAKSONOMISI,
+  ETIKET_KANIT_DURUM_ETIKETLERI,
+  ETIKET_KAYNAK_TIPI_ETIKETLERI,
+  etiketBolgeAdi,
+} from '@/lib/tegBolgeTaksonomisi';
 
 const SAYFA_BOYUTU = 50;
 const fmt = (n) => Number(n || 0).toLocaleString('tr-TR');
@@ -38,6 +44,16 @@ function KartDurumRozeti({ durum }) {
   return <span className="fadmin-badge fadmin-badge--off">Kart eksik</span>;
 }
 
+function KanitDurumRozeti({ durum }) {
+  if (durum === 'admin_onayli') {
+    return <span className="fadmin-badge fadmin-badge--on">Admin onaylı</span>;
+  }
+  if (durum === 'dogrulandi') {
+    return <span className="fadmin-badge fadmin-badge--teg">Kanıt doğrulandı</span>;
+  }
+  return <span className="fadmin-badge fadmin-badge--warn">Kanıt bekliyor</span>;
+}
+
 export default function ProductsView({
   yapi,
   onYapiChange,
@@ -58,6 +74,7 @@ export default function ProductsView({
   const [durumFiltre, setDurumFiltre] = useState('all'); // all | active | passive | reference
   const [kartFiltre, setKartFiltre] = useState('all'); // all | ready | pending | review
   const [sinifFiltre, setSinifFiltre] = useState('all'); // all | teg | tibbi_cihaz
+  const [kanitFiltre, setKanitFiltre] = useState('all'); // all | dogrulandi | admin_onayli | inceleme_bekliyor
   const [sayfa, setSayfa] = useState(1);
 
   // Yeni TEG / Tıbbi Cihaz ekleme çekmecesi
@@ -79,6 +96,10 @@ export default function ProductsView({
   const [kartOkunuyor, setKartOkunuyor] = useState(false);
   const [seciliAktiflik, setSeciliAktiflik] = useState(true);
   const [durumKaydediliyor, setDurumKaydediliyor] = useState(false);
+  const [duzenBolgeler, setDuzenBolgeler] = useState([]);
+  const [duzenKaynakDetay, setDuzenKaynakDetay] = useState('');
+  const [duzenKaynakUrl, setDuzenKaynakUrl] = useState('');
+  const [etiketKaydediliyor, setEtiketKaydediliyor] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -93,6 +114,7 @@ export default function ProductsView({
     setDurumFiltre('all');
     setKartFiltre('all');
     setSinifFiltre('all');
+    setKanitFiltre('all');
     setArama('');
     setAramaSorgu('');
     setSeciliSatir(null);
@@ -107,6 +129,7 @@ export default function ProductsView({
         durum: durumFiltre,
         kart: kartFiltre,
         sinif: sinifFiltre,
+        kanit: kanitFiltre,
         sayfa: String(sayfa),
         sayfa_boyutu: String(SAYFA_BOYUTU),
       });
@@ -126,7 +149,7 @@ export default function ProductsView({
     } finally {
       setLoading(false);
     }
-  }, [yapi, durumFiltre, kartFiltre, sinifFiltre, sayfa, aramaSorgu, toast]);
+  }, [yapi, durumFiltre, kartFiltre, sinifFiltre, kanitFiltre, sayfa, aramaSorgu, toast]);
 
   useEffect(() => {
     yukleUrunler();
@@ -150,6 +173,9 @@ export default function ProductsView({
         const json = await res.json();
         if (json.success && json.urun) {
           setDetayVeri(json.urun);
+          setDuzenBolgeler(Array.isArray(json.urun.bolge_etiketleri) ? json.urun.bolge_etiketleri : []);
+          setDuzenKaynakDetay(json.urun.etiket_kaynak_detayi || '');
+          setDuzenKaynakUrl(json.urun.etiket_kaynak_url || json.urun.icerik_adresi || '');
         }
       }
     } catch {
@@ -246,6 +272,44 @@ export default function ProductsView({
     } finally {
       setDurumKaydediliyor(false);
     }
+  }
+
+  async function handleBolgeEtiketiOnayla() {
+    if (!seciliSatir || !isAdmin) return;
+    setEtiketKaydediliyor(true);
+    try {
+      const res = await fetch('/api/teg/urunler', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: seciliSatir.id,
+          bolge_etiketleri: duzenBolgeler,
+          etiket_kaynak_detayi: duzenKaynakDetay,
+          etiket_kaynak_url: duzenKaynakUrl,
+        }),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Bölge etiketi kaydedilemedi.');
+
+      toast.success(`${seciliSatir.urun_adi} bölge etiketi ve kanıt künyesi Admin onaylı olarak kaydedildi.`);
+      const yenile = await fetch(`/api/teg/urunler?id=${encodeURIComponent(seciliSatir.id)}`).then((r) => r.json());
+      if (yenile?.success && yenile.urun) {
+        setDetayVeri(yenile.urun);
+        setDuzenBolgeler(Array.isArray(yenile.urun.bolge_etiketleri) ? yenile.urun.bolge_etiketleri : []);
+        setDuzenKaynakDetay(yenile.urun.etiket_kaynak_detayi || '');
+        setDuzenKaynakUrl(yenile.urun.etiket_kaynak_url || yenile.urun.icerik_adresi || '');
+      }
+      await yukleUrunler();
+      onDataChanged?.();
+    } catch (err) {
+      toast.error(err.message || 'Bölge etiketi kaydedilemedi.');
+    } finally {
+      setEtiketKaydediliyor(false);
+    }
+  }
+
+  function toggleDuzenBolge(kod) {
+    setDuzenBolgeler((prev) => (prev.includes(kod) ? prev.filter((x) => x !== kod) : [...prev, kod]));
   }
 
   async function handleYeniUrunEkle(e) {
@@ -445,28 +509,128 @@ export default function ProductsView({
       seciliSatir.urun_sinifi === 'tibbi_cihaz' ||
       yasVeKullanim.urun_sinifi === 'tibbi_cihaz';
     const etkiMekanizmasi = t.etki_mekanizmasi || yasVeKullanim.etki_mekanizmasi || '';
+    const bolgeEtiketleri = Array.isArray(t.bolge_etiketleri) ? t.bolge_etiketleri : (seciliSatir.bolge_etiketleri || []);
+    const kanitDurumu = t.etiket_kanit_durumu || seciliSatir.etiket_kanit_durumu || 'inceleme_bekliyor';
+    const kaynakTipi = t.etiket_kaynak_tipi || seciliSatir.etiket_kaynak_tipi || '';
+    const kaynakDetayi = t.etiket_kaynak_detayi || seciliSatir.etiket_kaynak_detayi || '';
+    const kaynakUrl = t.etiket_kaynak_url || t.icerik_adresi || seciliSatir.etiket_kaynak_url || '';
 
     return (
       <>
         <div className="fadmin-tagstack" style={{ marginBottom: 16 }}>
           <ScopeTag yapi="teg" urunSinifi={isTc ? 'tibbi_cihaz' : 'teg'} />
           <KartDurumRozeti durum={seciliSatir.kart_durumu} />
-          {t.icerik_adresi && (
+          <KanitDurumRozeti durum={kanitDurumu} />
+          {kaynakUrl && (
             <a
-              href={t.icerik_adresi}
+              href={kaynakUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="fadmin-text-link"
               style={{ marginLeft: 'auto' }}
             >
-              <span>{isTc ? 'Kaynak IFU Sayfası' : 'Kaynak Etiket Sayfası'}</span>
+              <span>Doğrulanan Kaynak Sayfası</span>
               <ExternalLink size={13} aria-hidden="true" />
             </a>
           )}
         </div>
 
         <div className="fadmin-detail-group">
-          <h3>{isTc ? 'Tıbbi Cihaz IFU Kimliği (Salt Okunur)' : 'Etiket ve Sağlık Beyanı Kimliği (Salt Okunur)'}</h3>
+          <h3>Anatomik Bölge Etiketleri ve Kanıt Künyesi</h3>
+          <div className="fadmin-kv">
+            <span>Atanan anatomik bölge(ler)</span>
+            <strong>
+              {bolgeEtiketleri.length > 0
+                ? bolgeEtiketleri.map(etiketBolgeAdi).join(' · ')
+                : 'Henüz atanmadı (Kanıt doğrulaması bekliyor)'}
+            </strong>
+          </div>
+          <div className="fadmin-kv">
+            <span>Kanıt durumu</span>
+            <strong>{ETIKET_KANIT_DURUM_ETIKETLERI[kanitDurumu] || kanitDurumu}</strong>
+          </div>
+          <div className="fadmin-kv">
+            <span>Kanıt türü</span>
+            <strong>{ETIKET_KAYNAK_TIPI_ETIKETLERI[kaynakTipi] || 'Kaynak okuması bekleniyor'}</strong>
+          </div>
+          <div className="fadmin-kv">
+            <span>Dayanak / kaynak detayı</span>
+            <strong>{kaynakDetayi || '—'}</strong>
+          </div>
+          {kaynakUrl && (
+            <div className="fadmin-kv">
+              <span>Kaynak URL</span>
+              <strong>
+                <a href={kaynakUrl} target="_blank" rel="noopener noreferrer" className="fadmin-text-link">
+                  <span>{kaynakUrl}</span>
+                  <ExternalLink size={12} aria-hidden="true" />
+                </a>
+              </strong>
+            </div>
+          )}
+
+          {isAdmin && (
+            <details style={{ marginTop: 12 }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>
+                Bölge etiketini ve kanıt kaynağını düzenle / Admin onayıyla kilitle
+              </summary>
+              <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {BOLGE_TAKSONOMISI.map((b) => {
+                    const secili = duzenBolgeler.includes(b.kod);
+                    return (
+                      <button
+                        key={b.kod}
+                        type="button"
+                        onClick={() => toggleDuzenBolge(b.kod)}
+                        className={`fadmin-btn ${secili ? 'fadmin-btn--teg' : ''}`}
+                        style={{ padding: '4px 9px', fontSize: 12 }}
+                        title={b.standart}
+                      >
+                        {b.etiket}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="fadmin-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="fadmin-kanit-detay">Kanıt / dayanak açıklaması</label>
+                  <input
+                    id="fadmin-kanit-detay"
+                    type="text"
+                    className="fadmin-input"
+                    placeholder="Örn: Üretici resmi ürün bilgisi — Propolis + C Vitamini boğaz pastili"
+                    value={duzenKaynakDetay}
+                    onChange={(e) => setDuzenKaynakDetay(e.target.value)}
+                  />
+                </div>
+                <div className="fadmin-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="fadmin-kanit-url">Kaynak URL (varsa)</label>
+                  <input
+                    id="fadmin-kanit-url"
+                    type="url"
+                    className="fadmin-input"
+                    placeholder="https://..."
+                    value={duzenKaynakUrl}
+                    onChange={(e) => setDuzenKaynakUrl(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    className="fadmin-btn fadmin-btn--teg"
+                    onClick={handleBolgeEtiketiOnayla}
+                    disabled={etiketKaydediliyor}
+                  >
+                    {etiketKaydediliyor ? 'Kaydediliyor...' : 'Admin Onaylı Olarak Kaydet ve Kilitle'}
+                  </button>
+                </div>
+              </div>
+            </details>
+          )}
+        </div>
+
+        <div className="fadmin-detail-group">
+          <h3>{isTc ? 'Tıbbi Cihaz Ürün Kimliği (Salt Okunur)' : 'Etiket ve Sağlık Beyanı Kimliği (Salt Okunur)'}</h3>
           <div className="fadmin-kv">
             <span>Barkod</span>
             <strong><code>{t.barkod || seciliSatir.kimlik}</code></strong>
@@ -515,7 +679,7 @@ export default function ProductsView({
         )}
 
         <div className="fadmin-detail-group">
-          <h3>{isTc ? `IFU Bileşimi (${bilesenler.length})` : `Etiket Bileşenleri ve %BRD (${bilesenler.length})`}</h3>
+          <h3>{isTc ? `Ürün Bileşimi (${bilesenler.length})` : `Etiket Bileşenleri ve %BRD (${bilesenler.length})`}</h3>
           {bilesenler.length > 0 ? (
             <ul className="fadmin-detail-list">
               {bilesenler.map((b, i) => (
@@ -533,7 +697,7 @@ export default function ProductsView({
         </div>
 
         <div className="fadmin-detail-group">
-          <h3>{isTc ? `Onaylı Kullanım Amaçları — IFU (${beyanlar.length})` : `Eşleşen Resmi Sağlık Beyanları / Tanıtım Çerçevesi (${beyanlar.length})`}</h3>
+          <h3>{isTc ? `Kullanım Amaçları / Etki Alanı (${beyanlar.length})` : `Eşleşen Resmi Sağlık Beyanları / Tanıtım Çerçevesi (${beyanlar.length})`}</h3>
           {beyanlar.length > 0 ? (
             <ul className="fadmin-detail-list">
               {beyanlar.map((b, i) => (
@@ -687,19 +851,36 @@ export default function ProductsView({
             </div>
 
             {!isMed && (
-              <select
-                className="fadmin-select"
-                aria-label="Ürün sınıfı filtresi"
-                value={sinifFiltre}
-                onChange={(e) => {
-                  setSinifFiltre(e.target.value);
-                  setSayfa(1);
-                }}
-              >
-                <option value="all">Tüm sınıflar (TEG + Tıbbi Cihaz)</option>
-                <option value="teg">Yalnızca TEG ({fmt(sayaclar.teg_sayisi || 0)})</option>
-                <option value="tibbi_cihaz">Yalnızca Tıbbi Cihaz ({fmt(sayaclar.tibbi_cihaz_sayisi || 0)})</option>
-              </select>
+              <>
+                <select
+                  className="fadmin-select"
+                  aria-label="Ürün sınıfı filtresi"
+                  value={sinifFiltre}
+                  onChange={(e) => {
+                    setSinifFiltre(e.target.value);
+                    setSayfa(1);
+                  }}
+                >
+                  <option value="all">Tüm sınıflar (TEG + Tıbbi Cihaz)</option>
+                  <option value="teg">Yalnızca TEG ({fmt(sayaclar.teg_sayisi || 0)})</option>
+                  <option value="tibbi_cihaz">Yalnızca Tıbbi Cihaz ({fmt(sayaclar.tibbi_cihaz_sayisi || 0)})</option>
+                </select>
+
+                <select
+                  className="fadmin-select"
+                  aria-label="Bölge kanıt durumu filtresi"
+                  value={kanitFiltre}
+                  onChange={(e) => {
+                    setKanitFiltre(e.target.value);
+                    setSayfa(1);
+                  }}
+                >
+                  <option value="all">Tüm bölge kanıt durumları</option>
+                  <option value="dogrulandi">Kanıt doğrulandı ({fmt(sayaclar.kanit_dogrulandi || 0)})</option>
+                  <option value="admin_onayli">Admin onaylı ({fmt(sayaclar.kanit_admin_onayli || 0)})</option>
+                  <option value="inceleme_bekliyor">Kanıt bekliyor ({fmt(sayaclar.kanit_bekleyen || 0)})</option>
+                </select>
+              </>
             )}
 
             <select
@@ -788,7 +969,15 @@ export default function ProductsView({
                         </td>
                         <td>
                           <KartDurumRozeti durum={u.kart_durumu} />
-                          {u.guncelleme && <small>{u.guncelleme}</small>}
+                          {!isMed && (
+                            <div style={{ marginTop: 4 }}>
+                              <KanitDurumRozeti durum={u.etiket_kanit_durumu} />
+                            </div>
+                          )}
+                          {!isMed && Array.isArray(u.bolge_adlari) && u.bolge_adlari.length > 0 && (
+                            <small>{u.bolge_adlari.slice(0, 2).join(' · ')}</small>
+                          )}
+                          {isMed && u.guncelleme && <small>{u.guncelleme}</small>}
                         </td>
                         <td>
                           <button type="button" className="fadmin-btn" onClick={() => acUrunDrawer(u)}>

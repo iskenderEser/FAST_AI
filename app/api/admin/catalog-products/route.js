@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth'
 import { cozumleUrunSinifi } from '@/lib/tibbiCihazHelper'
+import { okuUrunBolgeKunyesi, uretKanitliBolgeEtiketi, etiketBolgeAdi } from '@/lib/tegBolgeTaksonomisi'
 
 function temizleLikeArama(raw = '') {
   return String(raw || '')
@@ -55,6 +56,7 @@ export async function GET(request) {
     const durum = (searchParams.get('durum') || 'all').trim() // all | active | passive | reference
     const kart = (searchParams.get('kart') || 'all').trim() // all | ready | pending | review
     const sinifFiltre = (searchParams.get('sinif') || 'all').trim() // all | teg | tibbi_cihaz
+    const kanitFiltre = (searchParams.get('kanit') || 'all').trim() // all | dogrulandi | admin_onayli | inceleme_bekliyor
     const istekFirmaId = (searchParams.get('firma_id') || '').trim()
 
     if (!isAdmin && istekFirmaId && istekFirmaId !== auth.user.firma_id) {
@@ -204,6 +206,9 @@ export async function GET(request) {
     let toplamBekleyenKart = 0
     let toplamTegSinifi = 0
     let toplamTcSinifi = 0
+    let toplamKanitDogrulandi = 0
+    let toplamKanitAdminOnayli = 0
+    let toplamKanitBekleyen = 0
     const aramaNorm = arama.toLocaleLowerCase('tr-TR')
     const arananFirmaSet = new Set(arananFirmaIds)
     const eslesenler = []
@@ -213,7 +218,18 @@ export async function GET(request) {
       if (urunSinifi === 'tibbi_cihaz') toplamTcSinifi += 1
       else toplamTegSinifi += 1
 
+      const hamKunye = okuUrunBolgeKunyesi(t)
+      const kunye =
+        hamKunye.bolge_etiketleri.length > 0 || t?.yas_ve_kullanim?.etiket_kanit_durumu
+          ? hamKunye
+          : uretKanitliBolgeEtiketi(t)
+
+      if (kunye.etiket_kanit_durumu === 'admin_onayli') toplamKanitAdminOnayli += 1
+      else if (kunye.etiket_kanit_durumu === 'dogrulandi') toplamKanitDogrulandi += 1
+      else toplamKanitBekleyen += 1
+
       if (sinifFiltre !== 'all' && urunSinifi !== sinifFiltre) continue
+      if (kanitFiltre !== 'all' && kunye.etiket_kanit_durumu !== kanitFiltre) continue
 
       toplamKatalog += 1
       const f = firmaMap.get(t.firma_id)
@@ -231,7 +247,8 @@ export async function GET(request) {
 
       if (aramaNorm) {
         const sinifAdi = urunSinifi === 'tibbi_cihaz' ? 'tıbbi cihaz tibbi cihaz' : 'takviye edici gıda teg'
-        const saman = `${t.urun_adi || ''} ${t.barkod || ''} ${t.marka || ''} ${t.ana_firma || ''} ${t.alt_kategori || ''} ${t.farmasotik_form || ''} ${f?.firma_adi || ''} ${sinifAdi}`.toLocaleLowerCase('tr-TR')
+        const bolgeAdlari = kunye.bolge_etiketleri.map(etiketBolgeAdi).join(' ')
+        const saman = `${t.urun_adi || ''} ${t.barkod || ''} ${t.marka || ''} ${t.ana_firma || ''} ${t.alt_kategori || ''} ${t.farmasotik_form || ''} ${f?.firma_adi || ''} ${sinifAdi} ${bolgeAdlari}`.toLocaleLowerCase('tr-TR')
         if (!saman.includes(aramaNorm) && !(t.firma_id && arananFirmaSet.has(t.firma_id))) continue
       }
 
@@ -248,6 +265,12 @@ export async function GET(request) {
         aktif: Boolean(t.aktif),
         promotable,
         kart_durumu: kartDurumu,
+        bolge_etiketleri: kunye.bolge_etiketleri,
+        bolge_adlari: kunye.bolge_etiketleri.map(etiketBolgeAdi),
+        etiket_kanit_durumu: kunye.etiket_kanit_durumu,
+        etiket_kaynak_tipi: kunye.etiket_kaynak_tipi,
+        etiket_kaynak_detayi: kunye.etiket_kaynak_detayi,
+        etiket_kaynak_url: kunye.etiket_kaynak_url,
         mevzuat_uyarisi: t.mevzuat_uyarisi || '',
         icerik_adresi: t.icerik_adresi || '',
         guncelleme: t.updated_at ? new Date(t.updated_at).toLocaleDateString('tr-TR') : '—',
@@ -276,6 +299,9 @@ export async function GET(request) {
         bekleyen_kart: toplamBekleyenKart,
         teg_sayisi: toplamTegSinifi,
         tibbi_cihaz_sayisi: toplamTcSinifi,
+        kanit_dogrulandi: toplamKanitDogrulandi,
+        kanit_admin_onayli: toplamKanitAdminOnayli,
+        kanit_bekleyen: toplamKanitBekleyen,
       },
     })
   } catch (err) {
