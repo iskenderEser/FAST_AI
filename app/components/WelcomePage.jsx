@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import {
   LogIn,
+  ArrowLeft,
   ChevronRight,
   Mic,
   FileCheck2,
@@ -115,6 +116,10 @@ export default function WelcomePage({ onGoToLogin }) {
               </a>
             </div>
             <div className="fast-welcome-nav__actions">
+              <a href="/" className="fast-welcome-mill-link">
+                <ArrowLeft size={14} aria-hidden="true" />
+                <span>Mill Danışmanlık</span>
+              </a>
               <button
                 type="button"
                 className="fast-welcome-login-btn"
@@ -552,7 +557,9 @@ export default function WelcomePage({ onGoToLogin }) {
               >
                 KVKK Aydınlatma Metni
               </button>
-              <span>Mill Danışmanlık · İstanbul</span>
+              <a href="/" className="fast-welcome-footer__mill-link">
+                Mill Danışmanlık · İstanbul
+              </a>
             </div>
           </div>
           <div className="fast-welcome-footer__bottom">

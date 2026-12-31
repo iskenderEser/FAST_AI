@@ -720,7 +720,13 @@ export default function LoginScreen({ onBackToWelcome }) {
 
       <footer className="fast-auth-footer">
         <p className="fast-auth-motto">Yeteneğinizi, teknolojiyle birleştirin</p>
-        <div className="fast-auth-copyright">© 2026 FAST-AI · Tüm hakları saklıdır</div>
+        <div className="fast-auth-copyright">
+          © 2026 FAST-AI ·{' '}
+          <a href="/" className="fast-auth-mill-link">
+            Mill Danışmanlık
+          </a>{' '}
+          · Tüm hakları saklıdır
+        </div>
       </footer>
     </div>
   );
