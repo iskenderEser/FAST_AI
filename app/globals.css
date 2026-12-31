@@ -6914,6 +6914,7 @@ fieldset.fast-criteria-group {
   top: 48%;
   transform: translate(-50%, -50%);
   width: min(670px, 92vw);
+  max-width: none;
   height: auto;
   opacity: 0.075;
   pointer-events: none;
@@ -7389,7 +7390,8 @@ fieldset.fast-criteria-group {
 
 @media (max-width: 768px) {
   .fast-auth-watermark {
-    width: min(590px, 94vw);
+    height: min(82dvh, 720px);
+    width: auto;
   }
 }
 
@@ -7398,9 +7400,10 @@ fieldset.fast-criteria-group {
     padding: 20px 14px 18px;
   }
   .fast-auth-watermark {
-    width: min(410px, 96vw);
-    top: 46%;
-    opacity: 0.075;
+    height: min(80dvh, 650px);
+    width: auto;
+    top: 47%;
+    opacity: 0.095;
   }
   .fast-auth-head {
     padding: 22px 20px 18px;
