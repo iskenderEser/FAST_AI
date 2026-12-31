@@ -149,7 +149,7 @@ function LSATestContent() {
   useEffect(() => {
     async function load() {
       try {
-        const res  = await fetch('/api/cpr/get-content?type=lsa');
+        const res  = await fetch('/fast/api/cpr/get-content?type=lsa');
         const data = await res.json();
         if (data.success && data.lsa) setQuestions(data.lsa);
       } catch (err) {

@@ -8,6 +8,13 @@ import LoginScreen from './components/LoginScreen';
 import MainContent from './components/MainContent';
 import AdminContent from './admin/AdminContent';
 
+export const BASE_PATH = '/fast';
+const LOGIN_PATH = `${BASE_PATH}/login`;
+
+function isLoginPathname(pathname) {
+  return pathname === LOGIN_PATH || pathname === `${LOGIN_PATH}/` || pathname === '/login';
+}
+
 // ============================================
 // PWA SERVICE WORKER
 // ============================================
@@ -15,7 +22,7 @@ function PWARegistration() {
   useEffect(() => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
-        .register('/service-worker.js')
+        .register(`${BASE_PATH}/service-worker.js`, { scope: `${BASE_PATH}/` })
         .catch(err => console.error('PWA Service Worker kaydedilemedi:', err));
     }
   }, []);
@@ -29,7 +36,7 @@ function PWARegistration() {
 function resolveInitialGuestView() {
   if (typeof window === 'undefined') return 'welcome';
   const path = window.location.pathname;
-  if (path === '/login') return 'login';
+  if (isLoginPathname(path)) return 'login';
   const isStandalone =
     window.matchMedia('(display-mode: standalone)').matches ||
     window.navigator.standalone ||
@@ -43,7 +50,7 @@ function App() {
 
   useEffect(() => {
     const handlePopState = () => {
-      if (window.location.pathname === '/login') {
+      if (isLoginPathname(window.location.pathname)) {
         setGuestView('login');
       } else {
         setGuestView('welcome');
@@ -53,18 +60,18 @@ function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Kullanıcı giriş yaptığında URL /login kalmışsa temizce / adresine çek
+  // Kullanıcı giriş yaptığında URL /fast/login kalmışsa temizce /fast adresine çek
   useEffect(() => {
-    if (currentUser && typeof window !== 'undefined' && window.location.pathname === '/login') {
-      window.history.replaceState(null, '', '/');
+    if (currentUser && typeof window !== 'undefined' && isLoginPathname(window.location.pathname)) {
+      window.history.replaceState(null, '', BASE_PATH);
     }
   }, [currentUser]);
 
   const goToLogin = useCallback(() => {
     setGuestView('login');
     if (typeof window !== 'undefined') {
-      if (window.location.pathname !== '/login') {
-        window.history.pushState(null, '', '/login');
+      if (!isLoginPathname(window.location.pathname)) {
+        window.history.pushState(null, '', LOGIN_PATH);
       }
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
@@ -73,8 +80,8 @@ function App() {
   const goToWelcome = useCallback(() => {
     setGuestView('welcome');
     if (typeof window !== 'undefined') {
-      if (window.location.pathname !== '/') {
-        window.history.pushState(null, '', '/');
+      if (window.location.pathname !== BASE_PATH && window.location.pathname !== `${BASE_PATH}/`) {
+        window.history.pushState(null, '', BASE_PATH);
       }
       window.scrollTo({ top: 0, behavior: 'instant' });
     }

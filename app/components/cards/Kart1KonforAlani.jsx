@@ -249,7 +249,7 @@ function ComfortZoneContent({ selections, setSelections, results, setResults, lo
     setLoading(true);
 
     try {
-      const response = await fetch('/api/cpr/analyze-comfort', {
+      const response = await fetch('/fast/api/cpr/analyze-comfort', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ differences, similarities })

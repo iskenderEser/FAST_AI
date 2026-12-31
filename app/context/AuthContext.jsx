@@ -22,7 +22,7 @@ export function AuthProvider({ children }) {
     setCurrentUser(null);
     if (typeof window !== 'undefined') {
       window.currentUser = null;
-      fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      fetch('/fast/api/auth/logout', { method: 'POST' }).catch(() => {});
     }
     console.log('🚪 Çıkış yapıldı');
   }, []);

@@ -54,7 +54,7 @@ export default function AdminContent() {
       return undefined;
     }
     let iptal = false;
-    fetch('/api/admin/firms')
+    fetch('/fast/api/admin/firms')
       .then((r) => r.json())
       .then((json) => {
         if (iptal || !json.success) return;
@@ -79,7 +79,7 @@ export default function AdminContent() {
     setOverviewLoading(true);
     try {
       const res = await fetch(
-        `/api/admin/overview?yapi=${encodeURIComponent(yapi)}&filtre=${encodeURIComponent(filtre)}`
+        `/fast/api/admin/overview?yapi=${encodeURIComponent(yapi)}&filtre=${encodeURIComponent(filtre)}`
       );
       const json = await res.json();
       if (json.success) {
@@ -146,14 +146,14 @@ export default function AdminContent() {
     setSyncCalisiyor(hedefYapi);
     try {
       if (hedefYapi === 'med') {
-        const res = await fetch('/api/admin/titck-sync', { method: 'POST' });
+        const res = await fetch('/fast/api/admin/titck-sync', { method: 'POST' });
         const json = await res.json();
         if (!json.success) throw new Error(json.error || 'TİTCK senkronizasyonu başarısız oldu.');
         toast.success(
           `TİTCK kataloğu güncellendi (${json.yeniEklenenFirmaSayisi || 0} yeni firma, ${json.yeniEklenenUrunSayisi || 0} yeni ilaç).`
         );
       } else {
-        const res = await fetch('/api/admin/teg-sync', { method: 'POST' });
+        const res = await fetch('/fast/api/admin/teg-sync', { method: 'POST' });
         const json = await res.json();
         if (!json.success) throw new Error(json.error || 'TEG kataloğu doğrulanamadı.');
         toast.success(
@@ -198,7 +198,7 @@ export default function AdminContent() {
             aria-label="FAST ekranını yenile"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/fast_ai_logo.svg" alt="FAST-AI" className="fadmin-brand-logo" />
+            <img src="/fast/fast_ai_logo.svg" alt="FAST-AI" className="fadmin-brand-logo" />
           </button>
           <div className="fadmin-brand-meta">
             <div className="fadmin-brand-title">{isAdmin ? 'ADMIN' : 'YÖNETİCİ'}</div>

@@ -125,7 +125,7 @@ export function FastCPRProvider({ children, overrideFirmaId = null }) {
     if (!currentUser) return;
     async function loadUrunler() {
       try {
-        const url = etkinFirmaId ? `/api/urun/list?firma_id=${encodeURIComponent(etkinFirmaId)}` : '/api/urun/list';
+        const url = etkinFirmaId ? `/fast/api/urun/list?firma_id=${encodeURIComponent(etkinFirmaId)}` : '/fast/api/urun/list';
         const res  = await fetch(url);
         const data = await res.json();
         if (data.success) setUrunler(data.urunler);
@@ -135,7 +135,7 @@ export function FastCPRProvider({ children, overrideFirmaId = null }) {
     }
     async function loadFarmasotikFormlar() {
       try {
-        const res  = await fetch('/api/urun/farmasotik-formlar');
+        const res  = await fetch('/fast/api/urun/farmasotik-formlar');
         const data = await res.json();
         if (data.success) setFarmasotikFormlar(data.data || []);
       } catch (err) {
@@ -144,7 +144,7 @@ export function FastCPRProvider({ children, overrideFirmaId = null }) {
     }
     async function loadRakipKatalog() {
       try {
-        const res = await fetch('/api/urun/katalog');
+        const res = await fetch('/fast/api/urun/katalog');
         const data = await res.json();
         if (data.success) setRakipKatalog(data.katalog || []);
       } catch (err) {
@@ -168,7 +168,7 @@ export function FastCPRProvider({ children, overrideFirmaId = null }) {
     sikayetIstekleriRef.current.add(hedefAnahtar);
     setSikayetLoading(true);
     try {
-      const res = await fetch('/api/cpr/suggest-problems', {
+      const res = await fetch('/fast/api/cpr/suggest-problems', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -324,7 +324,7 @@ export function FastCPRProvider({ children, overrideFirmaId = null }) {
 
       const detayPromise = onbellekDetay
         ? Promise.resolve(onbellekDetay)
-        : fetch(`/api/urun/detail?id=${encodeURIComponent(anahtarId)}`)
+        : fetch(`/fast/api/urun/detail?id=${encodeURIComponent(anahtarId)}`)
             .then(r => r.json())
             .then(d => {
               if (!d?.success || !d.urun) return null;
@@ -337,7 +337,7 @@ export function FastCPRProvider({ children, overrideFirmaId = null }) {
       const onEnd = aktifEndikasyon;
       const contentPromise = onAtc4 && onEnd
         ? fetch(
-            `/api/cpr/get-content?atc4=${encodeURIComponent(onAtc4)}&pop=${encodeURIComponent(onPop)}&endikasyon=${encodeURIComponent(onEnd)}`
+            `/fast/api/cpr/get-content?atc4=${encodeURIComponent(onAtc4)}&pop=${encodeURIComponent(onPop)}&endikasyon=${encodeURIComponent(onEnd)}`
           )
             .then(r => r.json())
             .catch(() => null)
@@ -408,7 +408,7 @@ export function FastCPRProvider({ children, overrideFirmaId = null }) {
       if (!contentData) {
         setSikayetLoading(true);
         const contentRes = await fetch(
-          `/api/cpr/get-content?atc4=${encodeURIComponent(u.atc_kodu_4)}&pop=${encodeURIComponent(aktifPop)}&endikasyon=${encodeURIComponent(aktifEndikasyon)}`
+          `/fast/api/cpr/get-content?atc4=${encodeURIComponent(u.atc_kodu_4)}&pop=${encodeURIComponent(aktifPop)}&endikasyon=${encodeURIComponent(aktifEndikasyon)}`
         );
         contentData = await contentRes.json();
         if (urunSecimIstekRef.current !== istekId) return;
@@ -500,7 +500,7 @@ export function FastCPRProvider({ children, overrideFirmaId = null }) {
 
       if (selectedUrun.atc_kodu_4) {
         fetch(
-          `/api/cpr/get-content?atc4=${encodeURIComponent(selectedUrun.atc_kodu_4)}&pop=${encodeURIComponent(popNorm)}&endikasyon=${encodeURIComponent(yeniEndikasyon)}`
+          `/fast/api/cpr/get-content?atc4=${encodeURIComponent(selectedUrun.atc_kodu_4)}&pop=${encodeURIComponent(popNorm)}&endikasyon=${encodeURIComponent(yeniEndikasyon)}`
         )
           .then(res => res.json())
           .then(contentData => {
@@ -549,7 +549,7 @@ export function FastCPRProvider({ children, overrideFirmaId = null }) {
 
     setSikayetLoading(true);
     fetch(
-      `/api/cpr/get-content?atc4=${encodeURIComponent(selectedUrun.atc_kodu_4)}&pop=${encodeURIComponent(popNorm)}&endikasyon=${encodeURIComponent(yeniEndikasyon)}`
+      `/fast/api/cpr/get-content?atc4=${encodeURIComponent(selectedUrun.atc_kodu_4)}&pop=${encodeURIComponent(popNorm)}&endikasyon=${encodeURIComponent(yeniEndikasyon)}`
     )
       .then(res => res.json())
       .then(contentData => {
@@ -657,7 +657,7 @@ export function FastCPRProvider({ children, overrideFirmaId = null }) {
 
         if (selectedUrun.atc_kodu_4) {
           fetch(
-            `/api/cpr/get-content?atc4=${encodeURIComponent(selectedUrun.atc_kodu_4)}&pop=${encodeURIComponent(yeniNorm)}&endikasyon=${encodeURIComponent(selectedEndikasyon)}`
+            `/fast/api/cpr/get-content?atc4=${encodeURIComponent(selectedUrun.atc_kodu_4)}&pop=${encodeURIComponent(yeniNorm)}&endikasyon=${encodeURIComponent(selectedEndikasyon)}`
           )
             .then(res => res.json())
             .then(contentData => {
@@ -704,7 +704,7 @@ export function FastCPRProvider({ children, overrideFirmaId = null }) {
 
       if (selectedUrun.atc_kodu_4) {
         fetch(
-          `/api/cpr/get-content?atc4=${encodeURIComponent(selectedUrun.atc_kodu_4)}&pop=${encodeURIComponent(yeniNorm)}&endikasyon=${encodeURIComponent(selectedEndikasyon)}`
+          `/fast/api/cpr/get-content?atc4=${encodeURIComponent(selectedUrun.atc_kodu_4)}&pop=${encodeURIComponent(yeniNorm)}&endikasyon=${encodeURIComponent(selectedEndikasyon)}`
         )
           .then(res => res.json())
           .then(contentData => {

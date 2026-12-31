@@ -41,7 +41,7 @@ export default function S4Survey({ onStyleCalculated }) {
   useEffect(() => {
     async function loadQuestions() {
       try {
-        const res  = await fetch('/api/cpr/get-content?type=s4');
+        const res  = await fetch('/fast/api/cpr/get-content?type=s4');
         const data = await res.json();
         if (data.success && data.s4) setQuestions(data.s4);
       } catch (err) {

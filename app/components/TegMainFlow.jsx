@@ -156,11 +156,11 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
   useEffect(() => {
     let iptal = false;
     const ownUrl = overrideFirmaId
-      ? `/api/teg/rep-catalog?mode=own&firma_id=${encodeURIComponent(overrideFirmaId)}`
-      : '/api/teg/rep-catalog?mode=own';
+      ? `/fast/api/teg/rep-catalog?mode=own&firma_id=${encodeURIComponent(overrideFirmaId)}`
+      : '/fast/api/teg/rep-catalog?mode=own';
     Promise.all([
       fetch(ownUrl).then(r => r.json()),
-      fetch('/api/teg/rep-catalog?mode=competitors').then(r => r.json()),
+      fetch('/fast/api/teg/rep-catalog?mode=competitors').then(r => r.json()),
     ])
       .then(([ownData, compData]) => {
         if (iptal) return;
@@ -354,7 +354,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
     setIcerikLoading(true);
 
     try {
-      const res = await fetch('/api/teg/hydrate', {
+      const res = await fetch('/fast/api/teg/hydrate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ teg_urun_id: yeniId }),
@@ -417,7 +417,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
     }
     setIhtiyacLoading(true);
     try {
-      const res = await fetch('/api/teg/suggest-needs', {
+      const res = await fetch('/fast/api/teg/suggest-needs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -474,7 +474,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
     setBtnState(prev => ({ ...prev, [styleId]: 'loading' }));
 
     try {
-      const res = await fetch('/api/teg/convert', {
+      const res = await fetch('/fast/api/teg/convert', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -651,7 +651,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
 
     setAudioState(prev => ({ ...prev, [styleId]: { status: 'loading', voice } }));
     try {
-      const res = await fetch('/api/cpr/tts', {
+      const res = await fetch('/fast/api/cpr/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, voice }),
@@ -709,7 +709,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
     }));
 
     try {
-      const res = await fetch('/api/teg/pubmed-alternative', {
+      const res = await fetch('/fast/api/teg/pubmed-alternative', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -855,7 +855,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
     if (!currentUser?.kullanici_id) return;
     setSavingStyle(birincilStil);
     try {
-      const res = await fetch('/api/pdf/save', {
+      const res = await fetch('/fast/api/pdf/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -923,7 +923,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
     if (seciliNedenler.length === 0 || hedefIdler.length === 0) return;
     setModalLoading(true);
     try {
-      await fetch('/api/cpr/feedback-update', {
+      await fetch('/fast/api/cpr/feedback-update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

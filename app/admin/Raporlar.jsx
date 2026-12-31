@@ -521,11 +521,11 @@ export default function Raporlar() {
     try {
       let url = '';
       if (rol === 'admin') {
-        url = `/api/rapor/admin?filtre=${f}`;
+        url = `/fast/api/rapor/admin?filtre=${f}`;
       } else if (rol === 'yonetici') {
-        url = `/api/rapor/yonetici?filtre=${f}&firma_id=${currentUser.firma_id}`;
+        url = `/fast/api/rapor/yonetici?filtre=${f}&firma_id=${currentUser.firma_id}`;
       } else if (rol === 'kullanici') {
-        url = `/api/rapor/kullanici?filtre=${f}&kullanici_id=${currentUser.kullanici_id}`;
+        url = `/fast/api/rapor/kullanici?filtre=${f}&kullanici_id=${currentUser.kullanici_id}`;
       }
       const res  = await fetch(url);
       const json = await res.json();

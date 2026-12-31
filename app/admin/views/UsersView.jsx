@@ -46,8 +46,8 @@ export default function UsersView({
     setLoading(true);
     try {
       const [kulRes, firmaRes] = await Promise.all([
-        fetch(`/api/panel/users?yapi=${encodeURIComponent(yapi)}`),
-        fetch(`/api/admin/firms?yapi=${encodeURIComponent(yapi)}`),
+        fetch(`/fast/api/panel/users?yapi=${encodeURIComponent(yapi)}`),
+        fetch(`/fast/api/admin/firms?yapi=${encodeURIComponent(yapi)}`),
       ]);
       const [kulJson, firmaJson] = await Promise.all([kulRes.json(), firmaRes.json()]);
       if (kulJson.success) setKullanicilar(kulJson.data || []);
@@ -129,7 +129,7 @@ export default function UsersView({
     setKaydediliyor(true);
     setHataMesaji('');
     try {
-      const res = await fetch('/api/panel/users', {
+      const res = await fetch('/fast/api/panel/users', {
         method: duzenlenen ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

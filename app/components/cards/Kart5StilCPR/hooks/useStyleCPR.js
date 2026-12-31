@@ -230,7 +230,7 @@ export function useStyleCPR() {
         : selectedClaimText;
       const mevcutAtcClaim = isAtc4 ? (selectedSikayetObj?.claim || '') : '';
 
-      const response = await fetch('/api/cpr/convert', {
+      const response = await fetch('/fast/api/cpr/convert', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -396,7 +396,7 @@ export function useStyleCPR() {
     const aktifSikayet = selectedProblem || selectedClaimText;
     if (selectedUrun?.id && aktifSikayet) {
       try {
-        const checkRes = await fetch('/api/pdf/check-match', {
+        const checkRes = await fetch('/fast/api/pdf/check-match', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -582,7 +582,7 @@ export function useStyleCPR() {
     if (!currentUser?.kullanici_id) return;
     setSavingStyle(birincilStil);
     try {
-      const res = await fetch('/api/pdf/save', {
+      const res = await fetch('/fast/api/pdf/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -703,7 +703,7 @@ export function useStyleCPR() {
     if (seciliNedenler.length === 0 || hedefIdler.length === 0) return;
     setModalLoading(true);
     try {
-      await fetch('/api/cpr/feedback-update', {
+      await fetch('/fast/api/cpr/feedback-update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -792,7 +792,7 @@ export function useStyleCPR() {
 
     setAudioState(prev => ({ ...prev, [styleId]: { status: 'loading', voice } }));
     try {
-      const res = await fetch('/api/cpr/tts', {
+      const res = await fetch('/fast/api/cpr/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, voice }),
@@ -863,7 +863,7 @@ export function useStyleCPR() {
     }));
 
     try {
-      const res = await fetch('/api/cpr/pubmed-alternative', {
+      const res = await fetch('/fast/api/cpr/pubmed-alternative', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

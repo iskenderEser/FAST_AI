@@ -3,15 +3,15 @@
   "short_name": "FAST-AI",
   "description": "Tanıtımın Verimliliğini Destekler",
   "lang": "tr",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "/fast",
+  "scope": "/fast",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#f6f5f2",
   "theme_color": "#08214d",
   "icons": [
     {
-      "src": "/fast_favicon.svg",
+      "src": "/fast/fast_favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

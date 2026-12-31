@@ -31,7 +31,7 @@ export default function LiveTestView({
     if (!isAdmin) return undefined;
 
     let iptal = false;
-    fetch(`/api/admin/firms?yapi=${encodeURIComponent(yapi)}`)
+    fetch(`/fast/api/admin/firms?yapi=${encodeURIComponent(yapi)}`)
       .then((r) => r.json())
       .then((json) => {
         if (iptal || !json.success) return;

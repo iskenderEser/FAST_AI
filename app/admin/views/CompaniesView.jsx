@@ -36,7 +36,7 @@ export default function CompaniesView({
   const yukleFirmalar = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/firms?yapi=${encodeURIComponent(yapi)}`);
+      const res = await fetch(`/fast/api/admin/firms?yapi=${encodeURIComponent(yapi)}`);
       const json = await res.json();
       if (json.success) {
         setFirmalar(json.data || []);
@@ -110,7 +110,7 @@ export default function CompaniesView({
     setKaydediliyor(true);
     setHataMesaji('');
     try {
-      const res = await fetch('/api/admin/firms', {
+      const res = await fetch('/fast/api/admin/firms', {
         method: duzenlenen ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

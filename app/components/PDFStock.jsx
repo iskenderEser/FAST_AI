@@ -196,7 +196,7 @@ export default function PDFStock() {
 
     try {
       const res = await fetch(
-        `/api/pdf/list?kullanici_id=${currentUser.kullanici_id}`,
+        `/fast/api/pdf/list?kullanici_id=${currentUser.kullanici_id}`,
         { signal: abortController.signal }
       );
 
@@ -230,7 +230,7 @@ export default function PDFStock() {
     setArsivList(prev => prev.filter(item => item.id !== id));
 
     try {
-      const res = await fetch(`/api/pdf/delete?id=${id}&kullanici_id=${currentUser.kullanici_id}`, {
+      const res = await fetch(`/fast/api/pdf/delete?id=${id}&kullanici_id=${currentUser.kullanici_id}`, {
         method: 'DELETE'
       });
       if (!res.ok) throw new Error('Silme işlemi başarısız');

@@ -402,7 +402,7 @@ export default function LoginScreen({ onBackToWelcome }) {
 
     setIsSubmitting(true);
     try {
-      const response = await fetch('/api/auth/verify-otp', {
+      const response = await fetch('/fast/api/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -430,7 +430,7 @@ export default function LoginScreen({ onBackToWelcome }) {
             gps_lon = pos.coords.longitude;
           } catch (e) {}
 
-          const sessionRes = await fetch('/api/auth/check-session', {
+          const sessionRes = await fetch('/fast/api/auth/check-session', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ telefon: fullPhone, device_id, gps_lat, gps_lon, firma_kodu: company })
@@ -438,7 +438,7 @@ export default function LoginScreen({ onBackToWelcome }) {
           const sessionData = await sessionRes.json();
 
           if (sessionData.success && sessionData.skip_otp) {
-            const verifyRes = await fetch('/api/auth/verify-otp', {
+            const verifyRes = await fetch('/fast/api/auth/verify-otp', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -460,7 +460,7 @@ export default function LoginScreen({ onBackToWelcome }) {
           setOtpPhoneDisplay(displayPhone);
           pendingAuth.current = { phone: fullPhone, device_id, gps_lat, gps_lon };
 
-          await fetch('/api/auth/send-otp', {
+          await fetch('/fast/api/auth/send-otp', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ firma_kodu: company, telefon: fullPhone })
@@ -494,7 +494,7 @@ export default function LoginScreen({ onBackToWelcome }) {
     if (!pending) return;
 
     try {
-      await fetch('/api/auth/send-otp', {
+      await fetch('/fast/api/auth/send-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ firma_kodu: companyCode.trim(), telefon: pending.phone })
@@ -529,7 +529,7 @@ export default function LoginScreen({ onBackToWelcome }) {
 
     setIsVerifying(true);
     try {
-      const response = await fetch('/api/auth/verify-otp', {
+      const response = await fetch('/fast/api/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -566,7 +566,7 @@ export default function LoginScreen({ onBackToWelcome }) {
   return (
     <div id="loginScreen" className="fast-auth-page">
       <img
-        src="/fast_fingerprint_watermark.svg"
+        src="/fast/fast_fingerprint_watermark.svg"
         alt=""
         aria-hidden="true"
         className="fast-auth-watermark"
@@ -577,7 +577,7 @@ export default function LoginScreen({ onBackToWelcome }) {
           <header className="fast-auth-head">
             <div className="fast-auth-brand-row">
               <img
-                src="/fast_ai_logo.svg"
+                src="/fast/fast_ai_logo.svg"
                 alt="FAST-AI"
                 className="fast-auth-logo"
               />

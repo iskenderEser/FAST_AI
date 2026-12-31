@@ -135,7 +135,7 @@ export default function ProductsView({
       });
       if (aramaSorgu) params.set('arama', aramaSorgu);
 
-      const res = await fetch(`/api/admin/catalog-products?${params.toString()}`);
+      const res = await fetch(`/fast/api/admin/catalog-products?${params.toString()}`);
       const json = await res.json();
       if (json.success) {
         setUrunler(json.urunler || []);
@@ -163,13 +163,13 @@ export default function ProductsView({
 
     try {
       if (yapi === 'med') {
-        const res = await fetch(`/api/urun/detail?id=${encodeURIComponent(satir.id)}&hydrate=0`);
+        const res = await fetch(`/fast/api/urun/detail?id=${encodeURIComponent(satir.id)}&hydrate=0`);
         const json = await res.json();
         if (json.success && json.urun) {
           setDetayVeri(json.urun);
         }
       } else {
-        const res = await fetch(`/api/teg/urunler?id=${encodeURIComponent(satir.id)}`);
+        const res = await fetch(`/fast/api/teg/urunler?id=${encodeURIComponent(satir.id)}`);
         const json = await res.json();
         if (json.success && json.urun) {
           setDetayVeri(json.urun);
@@ -190,7 +190,7 @@ export default function ProductsView({
     setKartOkunuyor(true);
     try {
       if (yapi === 'med') {
-        const res = await fetch('/api/urun/hydrate', {
+        const res = await fetch('/fast/api/urun/hydrate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ urun_id: seciliSatir.id, yeniden_oku: yenidenOku }),
@@ -210,7 +210,7 @@ export default function ProductsView({
           toast.error(json.error || `${seciliSatir.urun_adi} için TİTCK KÜB belgesi bulunamadı.`);
         }
       } else {
-        const res = await fetch('/api/teg/hydrate', {
+        const res = await fetch('/fast/api/teg/hydrate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ teg_urun_id: seciliSatir.id, yeniden_oku: yenidenOku }),
@@ -244,8 +244,8 @@ export default function ProductsView({
     try {
       const endpoint =
         yapi === 'med'
-          ? `/api/admin/urunler?id=${encodeURIComponent(seciliSatir.id)}`
-          : '/api/teg/urunler';
+          ? `/fast/api/admin/urunler?id=${encodeURIComponent(seciliSatir.id)}`
+          : '/fast/api/teg/urunler';
       const body =
         yapi === 'med'
           ? { aktif: seciliAktiflik }
@@ -278,7 +278,7 @@ export default function ProductsView({
     if (!seciliSatir || !isAdmin) return;
     setEtiketKaydediliyor(true);
     try {
-      const res = await fetch('/api/teg/urunler', {
+      const res = await fetch('/fast/api/teg/urunler', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -292,7 +292,7 @@ export default function ProductsView({
       if (!json.success) throw new Error(json.error || 'Bölge etiketi kaydedilemedi.');
 
       toast.success(`${seciliSatir.urun_adi} bölge etiketi ve kanıt künyesi Admin onaylı olarak kaydedildi.`);
-      const yenile = await fetch(`/api/teg/urunler?id=${encodeURIComponent(seciliSatir.id)}`).then((r) => r.json());
+      const yenile = await fetch(`/fast/api/teg/urunler?id=${encodeURIComponent(seciliSatir.id)}`).then((r) => r.json());
       if (yenile?.success && yenile.urun) {
         setDetayVeri(yenile.urun);
         setDuzenBolgeler(Array.isArray(yenile.urun.bolge_etiketleri) ? yenile.urun.bolge_etiketleri : []);
@@ -320,7 +320,7 @@ export default function ProductsView({
     }
     setEkleKaydediliyor(true);
     try {
-      const res = await fetch('/api/teg/urunler', {
+      const res = await fetch('/fast/api/teg/urunler', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(yeniUrunForm),

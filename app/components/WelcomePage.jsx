@@ -89,7 +89,7 @@ export default function WelcomePage({ onGoToLogin }) {
         <div className="fast-welcome-container fast-welcome-header__inner">
           <a href="#top" className="fast-welcome-brand">
             <img
-              src="/fast_ai_logo.svg"
+              src="/fast/fast_ai_logo.svg"
               alt="FAST-AI"
               className="fast-welcome-brand__logo"
             />
@@ -131,7 +131,7 @@ export default function WelcomePage({ onGoToLogin }) {
       {/* HERO (KAPAK) */}
       <section className="fast-welcome-hero">
         <img
-          src="/fast_fingerprint_watermark.svg"
+          src="/fast/fast_fingerprint_watermark.svg"
           alt=""
           aria-hidden="true"
           className="fast-welcome-hero__watermark"
@@ -528,7 +528,7 @@ export default function WelcomePage({ onGoToLogin }) {
           <div className="fast-welcome-footer__top">
             <div className="fast-welcome-brand">
               <img
-                src="/fast_ai_logo.svg"
+                src="/fast/fast_ai_logo.svg"
                 alt="FAST-AI"
                 className="fast-welcome-brand__logo"
               />

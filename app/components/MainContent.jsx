@@ -48,7 +48,7 @@ function Header({ initials, userName, firmName, onLogoClick, onProfileToggle, on
       <div className="fast-app-header__inner">
         <div className="fast-brand-group">
           <button type="button" className="fast-logo-btn cursor-pointer" onClick={onLogoClick} aria-label="Ekranı yenile" title="Yenile">
-            <img src="/fast_ai_logo.svg" alt="FAST-AI" className="brand-logo fast-brand-logo" />
+            <img src="/fast/fast_ai_logo.svg" alt="FAST-AI" className="brand-logo fast-brand-logo" />
           </button>
           <span className="fast-brand-tagline">Tanıtımın Verimliliğini Destekler</span>
         </div>
@@ -163,7 +163,7 @@ export default function MainContent() {
   useEffect(() => {
     if (!currentUser || currentUser.rol === 'admin') return undefined;
     let iptal = false;
-    fetch('/api/teg/rep-catalog?mode=own')
+    fetch('/fast/api/teg/rep-catalog?mode=own')
       .then(r => r.json())
       .then(data => {
         if (!iptal && data?.success) {

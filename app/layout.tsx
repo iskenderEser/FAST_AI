@@ -22,15 +22,15 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "FAST-AI",
   description: "Tanıtımın Verimliliğini Destekler",
-  manifest: "/manifest.json",
+  manifest: "/fast/manifest.json",
   appleWebApp: {
     capable: true,
     title: "FAST-AI",
     statusBarStyle: "default",
   },
   icons: {
-    icon: "/fast_favicon.svg",
-    apple: "/fast_favicon.svg",
+    icon: "/fast/fast_favicon.svg",
+    apple: "/fast/fast_favicon.svg",
   },
 };
 
