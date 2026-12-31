@@ -195,7 +195,7 @@ function MessageBanner({ message }) {
 // MAIN LOGIN SCREEN
 // ============================================
 
-export default function LoginScreen() {
+export default function LoginScreen({ onBackToWelcome }) {
   const { login } = useAuth();
 
   // Form state (phone saf 10 haneli rakam olarak tutulur)
@@ -705,6 +705,17 @@ export default function LoginScreen() {
             />
           )}
         </section>
+
+        {onBackToWelcome && (
+          <button
+            type="button"
+            className="fast-auth-back-welcome"
+            onClick={onBackToWelcome}
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span>FAST-AI’ı tanıyın</span>
+          </button>
+        )}
       </div>
 
       <footer className="fast-auth-footer">

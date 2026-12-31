@@ -7444,3 +7444,843 @@ fieldset.fast-criteria-group {
 
 
 
+/* ============================================
+   FAST-AI KARŞILAMA SAYFASI (.fast-welcome-*)
+   ============================================ */
+
+.fast-welcome-page {
+  background: #ffffff;
+  color: #0f1b2d;
+  line-height: 1.55;
+  min-height: 100dvh;
+}
+
+.fast-welcome-container {
+  width: 100%;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+.fast-welcome-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid #edf1f7;
+}
+
+.fast-welcome-header::after {
+  content: "";
+  display: block;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(209, 9, 8, 0.82) 0%,
+    rgba(109, 44, 96, 0.55) 48%,
+    rgba(0, 60, 187, 0.85) 100%
+  );
+}
+
+.fast-welcome-header__inner {
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.fast-welcome-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  text-decoration: none;
+}
+
+.fast-welcome-brand__logo {
+  height: 29px;
+  width: auto;
+  display: block;
+}
+
+.fast-welcome-brand__divider {
+  width: 1px;
+  height: 20px;
+  background: #d5dfec;
+}
+
+.fast-welcome-brand__tagline {
+  font-size: 13px;
+  font-weight: 560;
+  color: #64748b;
+  letter-spacing: -0.01em;
+}
+
+.fast-welcome-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.fast-welcome-nav__links {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.fast-welcome-nav__link {
+  font-size: 13px;
+  font-weight: 620;
+  color: #475569;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.fast-welcome-nav__link:hover {
+  color: #08214d;
+}
+
+.fast-welcome-nav__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fast-welcome-login-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 0;
+  background: #003cbb;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 660;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -8px rgba(0, 60, 187, 0.48);
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.fast-welcome-login-btn:hover {
+  background: #002e94;
+}
+
+/* Hero (Kapak) */
+.fast-welcome-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 76px 0 72px;
+  background:
+    radial-gradient(circle at 18% 24%, rgba(209, 9, 8, 0.032), transparent 45%),
+    radial-gradient(circle at 82% 66%, rgba(0, 60, 187, 0.042), transparent 48%),
+    linear-gradient(180deg, #faf9f7 0%, #ffffff 100%);
+  border-bottom: 1px solid #edf1f7;
+}
+
+.fast-welcome-hero__watermark {
+  position: absolute;
+  right: max(-40px, calc(50% - 580px));
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(560px, 78vw);
+  max-width: none;
+  height: auto;
+  opacity: 0.075;
+  pointer-events: none;
+  user-select: none;
+}
+
+.fast-welcome-hero__inner {
+  position: relative;
+  z-index: 1;
+  max-width: 876px;
+  margin-left: max(0px, calc(50% - 570px));
+}
+
+.fast-welcome-hero__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.fast-welcome-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 740;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #003cbb;
+}
+
+.fast-welcome-eyebrow__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d10908;
+}
+
+.fast-welcome-model-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #d7e1ef;
+  color: #08214d;
+  font-size: 12px;
+  font-weight: 670;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(8, 33, 77, 0.05);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fast-welcome-model-pill:hover {
+  border-color: #9cb5dc;
+  box-shadow: 0 6px 18px rgba(8, 33, 77, 0.09);
+}
+
+.fast-welcome-hero__h1 {
+  margin: 0 0 18px;
+  font-size: clamp(32px, 4.4vw, 50px);
+  font-weight: 340;
+  line-height: 1.15;
+  letter-spacing: -0.028em;
+  color: #08214d;
+}
+
+.fast-welcome-hero__h1 strong {
+  font-weight: 660;
+  color: #003cbb;
+}
+
+.fast-welcome-hero__lead {
+  margin: 0 0 24px;
+  font-size: clamp(16.5px, 1.8vw, 19.5px);
+  color: #334155;
+  max-width: 720px;
+  line-height: 1.6;
+}
+
+.fast-welcome-scopes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.fast-welcome-scope-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #dce5f2;
+  font-size: 12.8px;
+  font-weight: 620;
+  color: #08214d;
+}
+
+.fast-welcome-scope-chip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #0b5fff;
+  display: inline-block;
+}
+
+/* Bölümler */
+.fast-welcome-section {
+  padding: 76px 0;
+  border-bottom: 1px solid #edf1f7;
+  scroll-margin-top: 74px;
+}
+
+.fast-welcome-section--alt {
+  background: #f7f9fc;
+}
+
+.fast-welcome-section__head {
+  max-width: 760px;
+  margin-bottom: 44px;
+}
+
+.fast-welcome-section__h2 {
+  margin: 10px 0 12px;
+  font-size: clamp(26px, 3.1vw, 36px);
+  font-weight: 360;
+  letter-spacing: -0.024em;
+  line-height: 1.22;
+  color: #08214d;
+}
+
+.fast-welcome-section__h2 span {
+  font-weight: 650;
+  color: #003cbb;
+}
+
+.fast-welcome-section__sub {
+  margin: 0;
+  font-size: 16px;
+  color: #64748b;
+  line-height: 1.62;
+}
+
+.fast-welcome-quote {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #f4f7fc;
+  border: 1px solid #e1e9f5;
+  font-size: 13px;
+  font-weight: 640;
+  color: #08214d;
+}
+
+/* 1. Felsefe Sütunları */
+.fast-welcome-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.fast-welcome-pillar {
+  background: #ffffff;
+  border: 1px solid #e4eaf2;
+  border-radius: 18px;
+  padding: 28px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.fast-welcome-pillar:hover {
+  border-color: #bfd0ea;
+  box-shadow: 0 14px 32px -18px rgba(8, 33, 77, 0.14);
+}
+
+.fast-welcome-pillar__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fast-welcome-pillar__code {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 8px;
+  background: #ebf1ff;
+  color: #003cbb;
+  font-size: 12px;
+  font-weight: 760;
+  letter-spacing: 0.06em;
+}
+
+.fast-welcome-pillar__code--red {
+  background: #fdeeee;
+  color: #d10908;
+}
+
+.fast-welcome-pillar__en {
+  font-size: 11.5px;
+  color: #7c8ba1;
+  font-weight: 540;
+}
+
+.fast-welcome-pillar__title {
+  margin: 4px 0 0;
+  font-size: 18.5px;
+  font-weight: 670;
+  color: #08214d;
+  letter-spacing: -0.015em;
+}
+
+.fast-welcome-pillar__desc {
+  margin: 0;
+  font-size: 14.3px;
+  color: #334155;
+  line-height: 1.58;
+}
+
+.fast-welcome-pillar__meta {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px dashed #e2e8f0;
+  font-size: 12.5px;
+  color: #64748b;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fast-welcome-pillar__tag {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f5f7fb;
+  color: #475569;
+  font-weight: 580;
+}
+
+/* 2. FAST-AI Köprü Kutusu */
+.fast-welcome-bridge {
+  background: #ffffff;
+  border: 1px solid #e4eaf2;
+  border-radius: 20px;
+  padding: 34px 36px;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 36px;
+  align-items: center;
+}
+
+.fast-welcome-bridge__points {
+  display: grid;
+  gap: 16px;
+}
+
+.fast-welcome-bridge__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+
+.fast-welcome-bridge__ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #ebf1ff;
+  color: #003cbb;
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-top: 2px;
+}
+
+.fast-welcome-bridge__item h4 {
+  margin: 0 0 3px;
+  font-size: 15px;
+  font-weight: 670;
+  color: #08214d;
+}
+
+.fast-welcome-bridge__item p {
+  margin: 0;
+  font-size: 13.8px;
+  color: #334155;
+  line-height: 1.54;
+}
+
+.fast-welcome-styles-matrix {
+  background: #f8fafd;
+  border: 1px solid #e3ebf6;
+  border-radius: 16px;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.fast-welcome-style-tile {
+  background: #ffffff;
+  border: 1px solid #e4ebf5;
+  border-radius: 12px;
+  padding: 14px 15px;
+}
+
+.fast-welcome-style-tile__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.fast-welcome-style-tile__name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #08214d;
+}
+
+.fast-welcome-style-tile__tr {
+  font-size: 11px;
+  font-weight: 640;
+  color: #003cbb;
+  background: #ebf1ff;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.fast-welcome-style-tile__desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+/* 3. Yararları (2x2 Sol Çizgili) */
+.fast-welcome-benefits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 40px;
+}
+
+.fast-welcome-benefit {
+  position: relative;
+  padding-left: 22px;
+  border-left: 2px solid #cbd9f0;
+  transition: border-color 0.16s ease;
+}
+
+.fast-welcome-benefit:hover {
+  border-left-color: #003cbb;
+}
+
+.fast-welcome-benefit__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.fast-welcome-benefit__badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ebf1ff;
+  color: #003cbb;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.fast-welcome-benefit__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 670;
+  color: #08214d;
+  letter-spacing: -0.01em;
+}
+
+.fast-welcome-benefit__text {
+  margin: 0;
+  font-size: 14.5px;
+  color: #334155;
+  line-height: 1.58;
+}
+
+/* 4. Nasıl Kullanılır (01-04 Yatay Süreç) */
+.fast-welcome-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.fast-welcome-step {
+  padding-top: 18px;
+  border-top: 2px solid #cddaf0;
+  transition: border-color 0.16s ease;
+}
+
+.fast-welcome-step:hover {
+  border-top-color: #003cbb;
+}
+
+.fast-welcome-step__num {
+  font-size: 13px;
+  font-weight: 760;
+  letter-spacing: 0.08em;
+  color: #003cbb;
+  margin-bottom: 8px;
+}
+
+.fast-welcome-step__title {
+  margin: 0 0 8px;
+  font-size: 17.5px;
+  font-weight: 680;
+  color: #08214d;
+  letter-spacing: -0.015em;
+}
+
+.fast-welcome-step__desc {
+  margin: 0;
+  font-size: 13.8px;
+  color: #334155;
+  line-height: 1.56;
+}
+
+.fast-welcome-cpr-strip {
+  margin-top: 38px;
+  padding: 20px 24px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid #e4eaf2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.fast-welcome-cpr-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.fast-welcome-cpr-letter {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #08214d;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 760;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.fast-welcome-cpr-letter--p {
+  background: #003cbb;
+}
+
+.fast-welcome-cpr-letter--r {
+  background: #d10908;
+}
+
+.fast-welcome-cpr-cell strong {
+  display: block;
+  font-size: 13.5px;
+  color: #08214d;
+  margin-bottom: 2px;
+}
+
+.fast-welcome-cpr-cell span {
+  font-size: 12.6px;
+  color: #64748b;
+  line-height: 1.45;
+  display: block;
+}
+
+/* Footer */
+.fast-welcome-footer {
+  padding: 40px 0 36px;
+  background: #ffffff;
+}
+
+.fast-welcome-footer__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #edf1f7;
+}
+
+.fast-welcome-footer__motto {
+  font-size: 15px;
+  font-weight: 650;
+  color: #08214d;
+}
+
+.fast-welcome-footer__links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  font-size: 12.8px;
+  color: #64748b;
+}
+
+.fast-welcome-footer__link-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.fast-welcome-footer__link-btn:hover {
+  color: #08214d;
+}
+
+.fast-welcome-footer__bottom {
+  padding-top: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12.3px;
+  color: #7c8ba1;
+}
+
+/* Modal */
+.fast-welcome-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(8, 25, 56, 0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.fast-welcome-modal {
+  width: 100%;
+  max-width: 660px;
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid #e4eaf2;
+  box-shadow: 0 24px 60px rgba(8, 25, 56, 0.22);
+  overflow: hidden;
+}
+
+.fast-welcome-modal__head {
+  padding: 18px 24px;
+  border-bottom: 1px solid #edf1f7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fast-welcome-modal__head h3 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 680;
+  color: #08214d;
+}
+
+.fast-welcome-modal__close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #e4eaf2;
+  background: #f8fafc;
+  color: #64748b;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.fast-welcome-modal__close:hover {
+  color: #08214d;
+  background: #eef2f7;
+}
+
+.fast-welcome-modal__body {
+  padding: 22px 24px 24px;
+  display: grid;
+  gap: 14px;
+  font-size: 14px;
+  line-height: 1.58;
+  color: #334155;
+}
+
+/* Giriş ekranındaki "← FAST-AI'ı tanıyın" geri dönüş bağı */
+.fast-auth-back-welcome {
+  margin: 14px auto 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 630;
+  color: #3b4b63;
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.fast-auth-back-welcome:hover {
+  color: #003cbb;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.fast-auth-shell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+@media (max-width: 960px) {
+  .fast-welcome-pillars {
+    grid-template-columns: 1fr;
+  }
+  .fast-welcome-bridge {
+    grid-template-columns: 1fr;
+    padding: 26px 22px;
+  }
+  .fast-welcome-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fast-welcome-cpr-strip {
+    grid-template-columns: 1fr;
+  }
+  .fast-welcome-nav__links {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .fast-welcome-container {
+    padding: 0 18px;
+  }
+  .fast-welcome-header__inner {
+    height: 64px;
+  }
+  .fast-welcome-brand__divider,
+  .fast-welcome-brand__tagline {
+    display: none;
+  }
+  .fast-welcome-brand__logo {
+    height: 25px;
+  }
+  .fast-welcome-hero {
+    padding: 48px 0 46px;
+  }
+  .fast-welcome-hero__watermark {
+    right: 50%;
+    transform: translate(50%, -50%);
+    height: min(72dvh, 560px);
+    width: auto;
+    max-width: none;
+    opacity: 0.085;
+  }
+  .fast-welcome-section {
+    padding: 52px 0;
+  }
+  .fast-welcome-benefits {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .fast-welcome-steps {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .fast-welcome-styles-matrix {
+    grid-template-columns: 1fr;
+  }
+}

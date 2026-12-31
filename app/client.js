@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './components/ui/Toast';
+import WelcomePage from './components/WelcomePage';
 import LoginScreen from './components/LoginScreen';
 import MainContent from './components/MainContent';
 import AdminContent from './admin/AdminContent';
@@ -23,13 +24,72 @@ function PWARegistration() {
 }
 
 // ============================================
-// ANA UYGULAMA — Login / rol bazlı yönlendirme
+// ANA UYGULAMA — Welcome / Login / Rol bazlı yönlendirme
 // ============================================
+function resolveInitialGuestView() {
+  if (typeof window === 'undefined') return 'welcome';
+  const path = window.location.pathname;
+  if (path === '/login') return 'login';
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone ||
+    document.referrer.includes('android-app://');
+  return isStandalone ? 'login' : 'welcome';
+}
+
 function App() {
   const { currentUser, yenilemeNo } = useAuth();
+  const [guestView, setGuestView] = useState(resolveInitialGuestView);
 
-  if (!currentUser) return <LoginScreen />;
-  if (currentUser.rol === 'admin' || currentUser.rol === 'yonetici') return <AdminContent key={yenilemeNo} />;
+  useEffect(() => {
+    const handlePopState = () => {
+      if (window.location.pathname === '/login') {
+        setGuestView('login');
+      } else {
+        setGuestView('welcome');
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Kullanıcı giriş yaptığında URL /login kalmışsa temizce / adresine çek
+  useEffect(() => {
+    if (currentUser && typeof window !== 'undefined' && window.location.pathname === '/login') {
+      window.history.replaceState(null, '', '/');
+    }
+  }, [currentUser]);
+
+  const goToLogin = useCallback(() => {
+    setGuestView('login');
+    if (typeof window !== 'undefined') {
+      if (window.location.pathname !== '/login') {
+        window.history.pushState(null, '', '/login');
+      }
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, []);
+
+  const goToWelcome = useCallback(() => {
+    setGuestView('welcome');
+    if (typeof window !== 'undefined') {
+      if (window.location.pathname !== '/') {
+        window.history.pushState(null, '', '/');
+      }
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, []);
+
+  if (!currentUser) {
+    if (guestView === 'login') {
+      return <LoginScreen onBackToWelcome={goToWelcome} />;
+    }
+    return <WelcomePage onGoToLogin={goToLogin} />;
+  }
+
+  if (currentUser.rol === 'admin' || currentUser.rol === 'yonetici') {
+    return <AdminContent key={yenilemeNo} />;
+  }
   return <MainContent key={yenilemeNo} />;
 }
 
