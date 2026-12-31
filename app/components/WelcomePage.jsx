@@ -491,31 +491,31 @@ export default function WelcomePage({ onGoToLogin }) {
 
           <div className="fast-welcome-cpr-strip" aria-label="CPR Açılımı">
             <div className="fast-welcome-cpr-cell">
-              <span className="fast-welcome-cpr-letter">C</span>
-              <div>
+              <div className="fast-welcome-cpr-letter">C</div>
+              <div className="fast-welcome-cpr-copy">
                 <strong>Claim · Problem ve Etki</strong>
-                <span>
+                <p>
                   Hastalığın veya ihtiyacın yarattığı problemi ve günlük yaşama etkisini tanımlar.
-                </span>
+                </p>
               </div>
             </div>
             <div className="fast-welcome-cpr-cell">
-              <span className="fast-welcome-cpr-letter fast-welcome-cpr-letter--p">P</span>
-              <div>
+              <div className="fast-welcome-cpr-letter fast-welcome-cpr-letter--p">P</div>
+              <div className="fast-welcome-cpr-copy">
                 <strong>Proposition · Üstünlük ve Değer</strong>
-                <span>
+                <p>
                   Ürünün rekabette öne çıkan özelliğini ve etkiyi nasıl ortadan kaldırdığını ortaya
                   koyar.
-                </span>
+                </p>
               </div>
             </div>
             <div className="fast-welcome-cpr-cell">
-              <span className="fast-welcome-cpr-letter fast-welcome-cpr-letter--r">R</span>
-              <div>
+              <div className="fast-welcome-cpr-letter fast-welcome-cpr-letter--r">R</div>
+              <div className="fast-welcome-cpr-copy">
                 <strong>Recommendation · Kabul ve Kapanış</strong>
-                <span>
+                <p>
                   Sunulan değerin karşınızdaki tarafından kabul edilip edilmediğini netleştirir.
-                </span>
+                </p>
               </div>
             </div>
           </div>

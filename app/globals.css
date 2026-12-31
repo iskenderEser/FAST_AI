@@ -8042,15 +8042,17 @@ fieldset.fast-criteria-group {
 }
 
 .fast-welcome-cpr-letter {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 9px;
   background: #08214d;
   color: #ffffff;
   font-size: 14px;
   font-weight: 760;
-  display: grid;
-  place-items: center;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
 }
 
@@ -8062,18 +8064,18 @@ fieldset.fast-criteria-group {
   background: #d10908;
 }
 
-.fast-welcome-cpr-cell strong {
+.fast-welcome-cpr-copy strong {
   display: block;
   font-size: 13.5px;
   color: #08214d;
   margin-bottom: 2px;
 }
 
-.fast-welcome-cpr-cell span {
+.fast-welcome-cpr-copy p {
+  margin: 0;
   font-size: 12.6px;
   color: #64748b;
   line-height: 1.45;
-  display: block;
 }
 
 /* Footer */
