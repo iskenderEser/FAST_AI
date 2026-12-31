@@ -1,10 +1,14 @@
 'use client';
 import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 
 export function Accordion({
   children,
   title,
   subtitle,
+  stepLabel,
+  icon: Icon,
+  badgeTone = 'green',
   counter,
   counterBadge,
   defaultOpen = false,
@@ -24,6 +28,43 @@ export function Accordion({
     }
     onToggle?.(next);
   };
+
+  if (variant === 'step') {
+    return (
+      <article className={`fast-step-card${isOpen ? ' is-open' : ''}`}>
+        <button
+          type="button"
+          className="fast-step-head"
+          onClick={handleToggle}
+          aria-expanded={isOpen}
+        >
+          <div className="fast-step-head__left">
+            {Icon && (
+              <span className="fast-step-icon" aria-hidden="true">
+                <Icon size={19} strokeWidth={1.8} />
+              </span>
+            )}
+            <div className="fast-step-title-wrap">
+              {stepLabel && <div className="fast-step-eyebrow">{stepLabel}</div>}
+              <div className="fast-step-title-row">
+                <h2 className="fast-step-title">{title}</h2>
+              </div>
+              {subtitle && <p className="fast-step-subtitle">{subtitle}</p>}
+            </div>
+          </div>
+          <div className="fast-step-head__right">
+            {counterBadge && (
+              <span className={`fast-status-pill fast-status-pill--${badgeTone}`}>
+                {counterBadge}
+              </span>
+            )}
+            <ChevronDown size={18} className="fast-head-chevron" aria-hidden="true" />
+          </div>
+        </button>
+        {isOpen && <div className="fast-step-body">{children}</div>}
+      </article>
+    );
+  }
 
   return (
     <details className={`shared-accordion shared-accordion--${variant}`} open={isOpen}>

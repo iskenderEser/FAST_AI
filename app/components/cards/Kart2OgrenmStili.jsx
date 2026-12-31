@@ -1,17 +1,35 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2, Compass, ChevronDown, ClipboardCheck } from 'lucide-react';
 import { useFastCPR } from '../../context/FastCPRContext';
-import { Button } from '../ui/Button';
 import { Accordion } from '../ui/Accordion';
-import { Pill } from '../ui/Pill';
 
 const LEARNING_STYLES = [
-  { id: 'activist',   label: 'ACTIVIST'   },
-  { id: 'reflector',  label: 'REFLECTOR'  },
-  { id: 'theorist',   label: 'THEORIST'   },
-  { id: 'pragmatist', label: 'PRAGMATIST' }
+  {
+    id: 'activist',
+    label: 'ACTIVIST',
+    name: 'Activist',
+    desc: 'Yeniliğe ve gerçek deneyime açıktır; hızlıca denemek ister.',
+  },
+  {
+    id: 'reflector',
+    label: 'REFLECTOR',
+    name: 'Reflector',
+    desc: 'Farklı gözlem ve deneyimleri dikkatle dinler; çok yönlü değerlendirdikten sonra karar verir.',
+  },
+  {
+    id: 'theorist',
+    label: 'THEORIST',
+    name: 'Theorist',
+    desc: 'Bilimsel dayanağa, rasyonel çerçeveye ve neden-sonuç tutarlılığına önem verir.',
+  },
+  {
+    id: 'pragmatist',
+    label: 'PRAGMATIST',
+    name: 'Pragmatist',
+    desc: 'Uygulanabilirliğe odaklanır; pratikte hemen işe yarayan net çözümü ister.',
+  }
 ];
 
 const STYLE_TO_ID = {
@@ -201,91 +219,74 @@ function LSATestContent() {
     );
   }
 
+  const renderAxisBlock = (axisKey, axisTitle, axisCount, warningMsg, subItems) => {
+    const isAxisOpen = acikAna === axisKey;
+    return (
+      <div className={`fast-lsa-axis${isAxisOpen ? ' is-open' : ''}`}>
+        <button
+          type="button"
+          className="fast-lsa-axis__head"
+          aria-expanded={isAxisOpen}
+          onClick={() => setAcikAna(prev => (prev === axisKey ? null : axisKey))}
+        >
+          <span className="fast-lsa-axis__title">{axisTitle}</span>
+          <span className="fast-lsa-axis__right">
+            <span className="fast-lsa-counter">{axisCount} / {ANA_MAX}</span>
+            <ChevronDown size={16} className="fast-lsa-chev" aria-hidden="true" />
+          </span>
+        </button>
+
+        {isAxisOpen && (
+          <div className="fast-lsa-axis__body">
+            {warningMsg && <WarningMessage message={warningMsg} />}
+
+            {subItems.map(({ key, label, count, list, locked }) => {
+              const isSubOpen = acikAlt === key;
+              return (
+                <div key={key} className={`fast-lsa-sub${isSubOpen ? ' is-open' : ''}`}>
+                  <button
+                    type="button"
+                    className="fast-lsa-sub__head"
+                    aria-expanded={isSubOpen}
+                    onClick={() => setAcikAlt(prev => (prev === key ? null : key))}
+                  >
+                    <span className="fast-lsa-sub__title">{label}</span>
+                    <span className="fast-lsa-axis__right">
+                      <span className="fast-lsa-counter fast-lsa-counter--sub">{count} / {ALT_MAX}</span>
+                      <ChevronDown size={15} className="fast-lsa-chev" aria-hidden="true" />
+                    </span>
+                  </button>
+
+                  {isSubOpen && (
+                    <div className="fast-lsa-sub__body">
+                      <QuestionList
+                        questions={list}
+                        selections={selections}
+                        onCheck={handleCheck}
+                        anaKilitli={locked}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <div className="kart2__content">
+    <div className="fast-lsa-stack">
+      {renderAxisBlock('algilama', 'Bilgiyi Nasıl Algılıyor?', algCount, uyariAlg, [
+        { key: 'CE', label: 'Yaşayarak', count: ceCount, list: ce, locked: algKilitli },
+        { key: 'AC', label: 'Kavramsallaştırarak', count: acCount, list: ac, locked: algKilitli },
+      ])}
 
-      {/* ANA ACCORDION 1 — BİLGİYİ NASIL ALGILIYOR? */}
-      <Accordion
-        title="Bilgiyi Nasıl Algılıyor?"
-        counter={`${algCount} / ${ANA_MAX}`}
-        open={acikAna === 'algilama'}
-        onToggle={() => setAcikAna(prev => prev === 'algilama' ? null : 'algilama')}
-        variant="default"
-      >
-        {uyariAlg && <WarningMessage message={uyariAlg} />}
-
-        <Accordion
-          title="Yaşayarak"
-          counter={`${ceCount} / ${ALT_MAX}`}
-          open={acikAlt === 'CE'}
-          onToggle={() => setAcikAlt(prev => prev === 'CE' ? null : 'CE')}
-          variant="s4-cat"
-        >
-          <QuestionList
-            questions={ce}
-            selections={selections}
-            onCheck={handleCheck}
-            anaKilitli={algKilitli}
-          />
-        </Accordion>
-
-        <Accordion
-          title="Kavramsallaştırarak"
-          counter={`${acCount} / ${ALT_MAX}`}
-          open={acikAlt === 'AC'}
-          onToggle={() => setAcikAlt(prev => prev === 'AC' ? null : 'AC')}
-          variant="s4-cat"
-        >
-          <QuestionList
-            questions={ac}
-            selections={selections}
-            onCheck={handleCheck}
-            anaKilitli={algKilitli}
-          />
-        </Accordion>
-      </Accordion>
-
-      {/* ANA ACCORDION 2 — BİLGİYİ NASIL İŞLİYOR? */}
-      <Accordion
-        title="Bilgiyi Nasıl İşliyor?"
-        counter={`${islCount} / ${ANA_MAX}`}
-        open={acikAna === 'isleme'}
-        onToggle={() => setAcikAna(prev => prev === 'isleme' ? null : 'isleme')}
-        variant="default"
-      >
-        {uyariIsl && <WarningMessage message={uyariIsl} />}
-
-        <Accordion
-          title="Gözlemleyerek"
-          counter={`${roCount} / ${ALT_MAX}`}
-          open={acikAlt === 'RO'}
-          onToggle={() => setAcikAlt(prev => prev === 'RO' ? null : 'RO')}
-          variant="s4-cat"
-        >
-          <QuestionList
-            questions={ro}
-            selections={selections}
-            onCheck={handleCheck}
-            anaKilitli={islKilitli}
-          />
-        </Accordion>
-
-        <Accordion
-          title="Yaparak"
-          counter={`${aeCount} / ${ALT_MAX}`}
-          open={acikAlt === 'AE'}
-          onToggle={() => setAcikAlt(prev => prev === 'AE' ? null : 'AE')}
-          variant="s4-cat"
-        >
-          <QuestionList
-            questions={ae}
-            selections={selections}
-            onCheck={handleCheck}
-            anaKilitli={islKilitli}
-          />
-        </Accordion>
-      </Accordion>
-
+      {renderAxisBlock('isleme', 'Bilgiyi Nasıl İşliyor?', islCount, uyariIsl, [
+        { key: 'RO', label: 'Gözlemleyerek', count: roCount, list: ro, locked: islKilitli },
+        { key: 'AE', label: 'Yaparak', count: aeCount, list: ae, locked: islKilitli },
+      ])}
     </div>
   );
 }
@@ -296,46 +297,97 @@ function LSATestContent() {
 
 export default function Kart2OgrenmStili() {
   const { learningStyles, handleLearningStyleToggle, handleToggleAll } = useFastCPR();
+  const [lsaOpen, setLsaOpen] = useState(false);
   const allSelected = learningStyles.length === LEARNING_STYLES.length;
+  const hasSelection = learningStyles.length > 0;
+
+  const styleHeaderBadge =
+    learningStyles.length === 1
+      ? (LEARNING_STYLES.find((s) => s.id === learningStyles[0])?.name || learningStyles[0])
+      : learningStyles.length > 1
+        ? `${learningStyles.length} Stil`
+        : 'Seçim Bekleniyor';
 
   return (
     <Accordion
+      variant="step"
+      stepLabel="Adım 02"
+      icon={Compass}
       title="Öğrenme Stili"
-      subtitle="Doktorun öğrenme stilini belirle"
+      subtitle={
+        <>
+          Herkesin öğrenme stili farklıdır ve farklı öğrenir. Karşınızdakinin öğrenme stilini doğrudan seçebileceğiniz gibi
+          <br className="fast-subtitle-break" /> LSA aracılığıyla belirleyebilirsiniz. FAST&apos;te öğrenme stili zorunludur.
+        </>
+      }
       defaultOpen={true}
-      counterBadge={learningStyles.length > 0 ? `${learningStyles.length} stil seçildi` : null}
+      badgeTone={hasSelection ? 'green' : 'neutral'}
+      counterBadge={styleHeaderBadge}
     >
-      <div className="kart2">
-        <LSATestContent />
-
-        <div className="kart2__override">
-          <div className="kart2__override-header">
-            <div className="kart2__override-label">
-              Öğrenme Stilini Seçiniz <span className="kart2__required">(zorunludur)</span>
-            </div>
-            <Button
-              variant="ghost"
-              size="small"
-              className="kart2__toggle-all-btn"
-              onClick={() => handleToggleAll(LEARNING_STYLES)}
-            >
-              {allSelected ? 'Seçimi Kaldır' : 'Hepsini Seç'}
-            </Button>
-          </div>
-          <div className="kart2__pills">
-            {LEARNING_STYLES.map(s => (
-              <Pill
-                key={s.id}
-                variant="learning"
-                selected={learningStyles.includes(s.id)}
-                onClick={() => handleLearningStyleToggle(s.id)}
-              >
-                {s.label}
-              </Pill>
-            ))}
-          </div>
+      <section className="fast-card-section">
+        <div className="fast-style-picker-top">
+          <span className="fast-field-label" style={{ margin: 0 }}>
+            Görüşülecek kişinin öğrenme stilini seçiniz
+          </span>
+          <button
+            type="button"
+            className="fast-text-action"
+            style={{ margin: 0, padding: 0 }}
+            onClick={() => handleToggleAll(LEARNING_STYLES)}
+          >
+            {allSelected ? 'Seçimi Kaldır' : 'Hepsini Seç'}
+          </button>
         </div>
-      </div>
+
+        <div className="fast-style-picker-grid">
+          {LEARNING_STYLES.map((s) => {
+            const isSelected = learningStyles.includes(s.id);
+            return (
+              <button
+                key={s.id}
+                type="button"
+                className={`fast-style-tile${isSelected ? ' is-selected' : ''}`}
+                onClick={() => handleLearningStyleToggle(s.id)}
+                aria-pressed={isSelected}
+              >
+                <div className="fast-style-tile__head">
+                  <span>{s.name}</span>
+                  <span className="fast-style-check" aria-hidden="true">
+                    {isSelected ? '✓' : ''}
+                  </span>
+                </div>
+                <div className="fast-style-tile__desc">{s.desc}</div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="fast-card-section fast-card-section--lsa">
+        <button
+          type="button"
+          className={`fast-lsa-section-toggle${lsaOpen ? ' is-open' : ''}`}
+          aria-expanded={lsaOpen}
+          onClick={() => setLsaOpen(prev => !prev)}
+        >
+          <span className="fast-lsa-section-toggle__left">
+            <ClipboardCheck size={18} aria-hidden="true" />
+            <span className="fast-lsa-section-toggle__title">
+              Öğrenme Stili Değerlendirmesi (LSA)
+            </span>
+          </span>
+          <span className="fast-lsa-section-toggle__right">
+            <span className="fast-optional-tag">İsteğe bağlı</span>
+            <ChevronDown size={18} className="fast-lsa-chev" aria-hidden="true" />
+          </span>
+        </button>
+
+        {lsaOpen && (
+          <div className="fast-lsa-section-body">
+            <LSATestContent />
+          </div>
+        )}
+      </section>
     </Accordion>
   );
 }

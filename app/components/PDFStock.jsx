@@ -289,17 +289,17 @@ export default function PDFStock() {
   return (
     <>
       <div className="pdf-button-container">
-        <Button
-          variant="secondary"
-          className="pdf-stock-badge"
+        <button
+          type="button"
+          className="fast-utility-btn pdf-stock-badge"
           onClick={openModal}
         >
-          <Archive size={15} aria-hidden="true" />
+          <Archive size={16} aria-hidden="true" />
           <span>CPR Arşivi</span>
           {arsivCount > 0 && (
-            <span className="pdf-count">{arsivCount}</span>
+            <span className="fast-utility-count">{arsivCount}</span>
           )}
-        </Button>
+        </button>
       </div>
 
       <Modal

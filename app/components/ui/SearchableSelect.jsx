@@ -28,6 +28,7 @@ export function SearchableSelect({
   disabled = false,
   maxMenuHeight = 360,
   maxRenderedOptions = 0,
+  multilineTrigger = false,
   className = '',
   triggerClassName = '',
 }) {
@@ -367,6 +368,7 @@ export function SearchableSelect({
   const triggerClasses = [
     'ui-control',
     'ui-combo__trigger',
+    multilineTrigger ? 'ui-combo__trigger--multiline' : '',
     open ? 'ui-combo__trigger--open' : '',
     disabled ? 'ui-combo__trigger--disabled' : '!cursor-pointer',
     error ? 'ui-control--error' : '',

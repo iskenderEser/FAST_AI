@@ -198,7 +198,7 @@ export default function AdminContent() {
             aria-label="FAST ekranını yenile"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/fast_logo.svg" alt="FAST" className="fadmin-brand-logo" />
+            <img src="/fast_ai_logo.svg" alt="FAST-AI" className="fadmin-brand-logo" />
           </button>
           <div className="fadmin-brand-meta">
             <div className="fadmin-brand-title">{isAdmin ? 'ADMIN' : 'YÖNETİCİ'}</div>

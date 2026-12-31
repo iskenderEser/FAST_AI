@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { BarChart3, FileText, Pill, Leaf } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { FastCPRProvider } from '../context/FastCPRContext';
-import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import S4Survey from './S4Survey';
 import PDFStock from './PDFStock';
@@ -45,33 +44,33 @@ function ProfileDropdown({ isOpen, onClose, userName, firmName, onOpenS4Modal })
 
 function Header({ initials, userName, firmName, onLogoClick, onProfileToggle, onLogout, profilDropdownOpen, onCloseDropdown, onOpenS4Modal }) {
   return (
-    <div className="main-header">
-      <div>
-        <div className="logo">
-          <button type="button" className="cursor-pointer" onClick={onLogoClick} aria-label="Ekranı yenile" title="Yenile">
-            <img src="/fast_logo.svg" alt="FAST AI" className="brand-logo brand-logo--header" />
+    <header className="fast-app-header">
+      <div className="fast-app-header__inner">
+        <div className="fast-brand-group">
+          <button type="button" className="fast-logo-btn cursor-pointer" onClick={onLogoClick} aria-label="Ekranı yenile" title="Yenile">
+            <img src="/fast_ai_logo.svg" alt="FAST-AI" className="brand-logo fast-brand-logo" />
           </button>
+          <span className="fast-brand-tagline">Tanıtımın Verimliliğini Destekler</span>
         </div>
-        <div className="logo-subtitle">Tanıtımın Verimliliğini Destekler</div>
+        <div className="header-actions fast-user-actions">
+          <button type="button" className="fast-profile-pill" onClick={onProfileToggle}>
+            <span className="fast-avatar">{initials}</span>
+            <span>Profilim</span>
+            <span className="dropdown-arrow">▾</span>
+          </button>
+          <button type="button" className="fast-ghost-top-btn" onClick={onLogout}>
+            Çıkış
+          </button>
+          <ProfileDropdown
+            isOpen={profilDropdownOpen}
+            onClose={onCloseDropdown}
+            userName={userName}
+            firmName={firmName}
+            onOpenS4Modal={onOpenS4Modal}
+          />
+        </div>
       </div>
-      <div className="header-actions">
-        <button className="profile-button" onClick={onProfileToggle}>
-          <div className="profile-avatar">{initials}</div>
-          <span>Profilim</span>
-          <span className="dropdown-arrow">▾</span>
-        </button>
-        <Button variant="ghost" size="small" onClick={onLogout}>
-          Çıkış
-        </Button>
-        <ProfileDropdown
-          isOpen={profilDropdownOpen}
-          onClose={onCloseDropdown}
-          userName={userName}
-          firmName={firmName}
-          onOpenS4Modal={onOpenS4Modal}
-        />
-      </div>
-    </div>
+    </header>
   );
 }
 
@@ -82,41 +81,49 @@ function Header({ initials, userName, firmName, onLogoClick, onProfileToggle, on
 function Toolbar({ onToggleRaporlar, raporlarAcik, beseriKullanilabilir, tegKullanilabilir, aktifMod, onModDegis }) {
   const ciftModVar = Boolean(beseriKullanilabilir && tegKullanilabilir);
   return (
-    <div className="main-toolbar">
-      <PDFStock />
-      <Button
-        variant={raporlarAcik ? 'primary' : 'ghost'}
-        size="small"
-        onClick={onToggleRaporlar}
-      >
-        {raporlarAcik ? (
-          <FileText size={15} aria-hidden="true" />
-        ) : (
-          <BarChart3 size={15} aria-hidden="true" />
-        )}
-        <span>{raporlarAcik ? 'CPR Üret' : 'Raporlar'}</span>
-      </Button>
-
-      {!raporlarAcik && ciftModVar && (
-        <div className="mode-switch" role="group" aria-label="Ürün Kategorisi">
+    <div className="fast-workspace-bar">
+      {!raporlarAcik && ciftModVar ? (
+        <div className="fast-mode-tabs" role="tablist" aria-label="Çalışma Alanı">
           <button
             type="button"
-            className={`mode-switch__btn${aktifMod === 'ilac' ? ' mode-switch__btn--active' : ''}`}
+            role="tab"
+            aria-selected={aktifMod === 'ilac'}
+            className={`fast-mode-tab${aktifMod === 'ilac' ? ' is-active' : ''}`}
             onClick={() => onModDegis('ilac')}
           >
-            <Pill size={13} aria-hidden="true" />
-            <span>İlaç</span>
+            <Pill size={16} aria-hidden="true" />
+            <span>Beşeri İlaç</span>
           </button>
           <button
             type="button"
-            className={`mode-switch__btn${aktifMod === 'teg' ? ' mode-switch__btn--active mode-switch__btn--teg' : ''}`}
+            role="tab"
+            aria-selected={aktifMod === 'teg'}
+            className={`fast-mode-tab${aktifMod === 'teg' ? ' is-active' : ''}`}
             onClick={() => onModDegis('teg')}
           >
-            <Leaf size={13} aria-hidden="true" />
+            <Leaf size={16} aria-hidden="true" />
             <span>TEG &amp; Tıbbi Cihaz</span>
           </button>
         </div>
+      ) : (
+        <div />
       )}
+
+      <div className="fast-utility-group">
+        <PDFStock />
+        <button
+          type="button"
+          className={`fast-utility-btn${raporlarAcik ? ' is-active' : ''}`}
+          onClick={onToggleRaporlar}
+        >
+          {raporlarAcik ? (
+            <FileText size={16} aria-hidden="true" />
+          ) : (
+            <BarChart3 size={16} aria-hidden="true" />
+          )}
+          <span>{raporlarAcik ? 'CPR Üret' : 'Raporlar'}</span>
+        </button>
+      </div>
     </div>
   );
 }
@@ -223,7 +230,7 @@ export default function MainContent() {
         )}
 
         {!raporlarAcik && (
-          <div className="main-container">
+          <main className="fast-flow-shell">
             <Kart1KonforAlani />
             <Kart2OgrenmStili />
             {aktifMod === 'teg' ? (
@@ -234,7 +241,7 @@ export default function MainContent() {
                 <Kart5StilCPR />
               </>
             )}
-          </div>
+          </main>
         )}
 
         <Modal

@@ -16,16 +16,16 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#003cbb",
+  themeColor: "#08214d",
 };
 
 export const metadata: Metadata = {
-  title: "FAST AI",
+  title: "FAST-AI",
   description: "Tanıtımın Verimliliğini Destekler",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
-    title: "FAST AI",
+    title: "FAST-AI",
     statusBarStyle: "default",
   },
   icons: {

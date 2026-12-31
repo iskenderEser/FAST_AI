@@ -1,21 +1,63 @@
 'use client';
 
-import { Flame, Eye, Compass, Wrench, Loader2, Check, AlertCircle, FileDown, Volume2, Square, BookOpen, ExternalLink, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Button } from '../../ui/Button';
-import { Pill } from '../../ui/Pill';
-import { Card, CardHeader, CardTitle, CardContent, CardActions } from '../../ui/Card';
-
-const STYLE_ICONS = {
-  activist: Flame,
-  reflector: Eye,
-  theorist: Compass,
-  pragmatist: Wrench,
-};
+import { useState } from 'react';
+import {
+  Loader2,
+  Check,
+  AlertCircle,
+  FileDown,
+  Volume2,
+  Square,
+  BookOpen,
+  ExternalLink,
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+} from 'lucide-react';
 
 const VOICE_OPTIONS = [
   { key: 'ela', label: "Elâ'dan Dinle", stopLabel: 'Durdur (Elâ)' },
   { key: 'efe', label: "Efe'den Dinle", stopLabel: 'Durdur (Efe)' },
 ];
+
+function SpeechContent({ cprText, isActive, isLoading }) {
+  if (cprText) {
+    const paragraphs = cprText
+      .split(/\r?\n\s*\n/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+
+    return (
+      <div className={`fast-speech-surface${isLoading ? ' is-regenerating' : ''}`} aria-busy={Boolean(isLoading)}>
+        {paragraphs.map((paragraph, idx) => (
+          <p key={idx}>{paragraph}</p>
+        ))}
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="fast-speech-surface fast-speech-surface--loading" role="status">
+        <div className="fast-speech-skeleton" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+        <span className="fast-speech-hint">Konuşma metni hazırlanıyor...</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fast-speech-empty">
+      {isActive
+        ? 'Seçimleriniz hazır. Konuşma metnini oluşturmak için CPR Üret düğmesine basın.'
+        : 'Üstteki seçimleri tamamladığınızda konuşma metni burada oluşturulur.'}
+    </div>
+  );
+}
 
 export function StyleCard({
   style,
@@ -31,14 +73,13 @@ export function StyleCard({
   isLoading,
   btnState,
   onConvert,
-  onTextChange,
   onSave,
   isSaving,
   audioState = { status: 'idle', voice: null },
   onToggleAudio,
-  textareaRef
 }) {
-  const BadgeIcon = STYLE_ICONS[style.id] || Flame;
+  const [copied, setCopied] = useState(false);
+
   const isAnyAudioLoading = audioState?.status === 'loading';
   const gosterilecekKanitlar = cprText && Array.isArray(pubmedKanitlari) ? pubmedKanitlari : [];
   const kanitBasligi = kanitEtiketModu === 'teg'
@@ -49,8 +90,9 @@ export function StyleCard({
         ? 'Karşılaştırmalı Klinik Kanıt (PubMed)'
         : 'Bilimsel Klinik Kanıt (PubMed)');
   const bosKanitMesaji = kanitEtiketModu === 'teg'
-    ? "PubMed'de bu kriterlere uygun bilimsel çalışma bulunamadı."
-    : "PubMed'de bu kriterlere uygun klinik çalışma bulunamadı.";
+    ? "PubMed'de bu kriterlere uygun bilimsel çalışma kaydı yer almıyor."
+    : "PubMed'de bu kriterlere uygun klinik çalışma kaydı yer almıyor.";
+
   const altHistory = Array.isArray(altLitState?.history) ? altLitState.history : [];
   const altActiveIndex = altLitState?.activeIndex ?? 0;
   const altWrittenIndex = typeof altLitState?.writtenIndex === 'number' ? altLitState.writtenIndex : 0;
@@ -62,224 +104,248 @@ export function StyleCard({
   const altKalanHak = Math.max(0, 2 - (altLitState?.requestsUsed ?? 0));
   const altButonGoster = Boolean(onAlternatifLiteratur && !altLitState?.exhausted && altKalanHak > 0);
 
+  const handleCopy = async () => {
+    if (!cprText) return;
+    try {
+      await navigator.clipboard.writeText(cprText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Pano erişimi engelliyse sessiz geç
+    }
+  };
+
   const renderBtnContent = () => {
     switch (btnState) {
       case 'loading':
         return (
           <>
-            <Loader2 size={13} className="ui-spin" aria-hidden="true" />
+            <Loader2 size={14} className="ui-spin" aria-hidden="true" />
             <span>Üretiliyor...</span>
           </>
         );
       case 'success':
         return (
           <>
-            <Check size={13} aria-hidden="true" />
+            <Check size={14} aria-hidden="true" />
             <span>Üretildi</span>
           </>
         );
       case 'error':
         return (
           <>
-            <AlertCircle size={13} aria-hidden="true" />
+            <AlertCircle size={14} aria-hidden="true" />
             <span>Hata</span>
           </>
         );
       default:
-        return 'CPR Üret';
+        return cprText ? (
+          <>
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>Yeniden Üret</span>
+          </>
+        ) : (
+          <span>CPR Üret</span>
+        );
     }
   };
 
-  const getBtnVariant = () => {
-    switch (btnState) {
-      case 'success': return 'primary';
-      case 'error':   return 'secondary';
-      default:        return 'ghost';
-    }
-  };
+  const generateBtnClass =
+    isActive && !cprText
+      ? 'fast-btn fast-btn--primary'
+      : 'fast-btn fast-btn--ghost';
 
   return (
-    <Card variant="default" hoverable={true} className="style-card">
-      <CardHeader>
-        <div className="style-card-header">
-          <div>
-            <CardTitle>{style.title}</CardTitle>
-            <Pill variant="learning">
-              <BadgeIcon size={12} aria-hidden="true" />
-              <span>{style.badgeText}</span>
-            </Pill>
-          </div>
-          <Button
-            variant={getBtnVariant()}
-            size="small"
-            onClick={onConvert}
-            disabled={isLoading || !isActive}
-          >
-            {renderBtnContent()}
-          </Button>
+    <div className="fast-cpr-card">
+      <div className="fast-cpr-toolbar">
+        <div className="fast-cpr-style-tabs">
+          <span className="fast-cpr-style-badge is-active">
+            <span>{style.title}</span>
+            {style.badgeText && (
+              <span className="fast-cpr-style-trait">· {style.badgeText}</span>
+            )}
+          </span>
         </div>
-      </CardHeader>
-      <CardContent>
-        <div className="textarea-wrapper">
-          <textarea
-            ref={textareaRef}
-            className="styled-cpr-area styled-cpr-area--full"
-            value={cprText}
-            readOnly
-            onCut={(e) => e.preventDefault()}
-            placeholder="CPR Üret butonuna basın."
-          />
-        </div>
-        {gosterilecekKanitlar.length > 0 ? (
-          <div className="pubmed-ref-box">
-            <div className="pubmed-ref-box__header">
-              <div className="pubmed-ref-box__title">
-                <BookOpen size={13} aria-hidden="true" />
-                <span>{kanitBasligi}</span>
-              </div>
-              <div className="pubmed-ref-box__controls">
-                {altHistory.length > 1 && (
-                  <div className="pubmed-stepper">
-                    <button
-                      type="button"
-                      className="pubmed-stepper__btn"
-                      onClick={() => onLiteraturSec?.(altActiveIndex - 1)}
-                      disabled={altActiveIndex <= 0}
-                      aria-label="Önceki çalışma"
-                    >
-                      <ChevronLeft size={12} aria-hidden="true" />
-                    </button>
-                    <span className="pubmed-stepper__count">
-                      {altActiveIndex + 1}/{altHistory.length}
-                    </span>
-                    <button
-                      type="button"
-                      className="pubmed-stepper__btn"
-                      onClick={() => onLiteraturSec?.(altActiveIndex + 1)}
-                      disabled={altActiveIndex >= altHistory.length - 1}
-                      aria-label="Sonraki çalışma"
-                    >
-                      <ChevronRight size={12} aria-hidden="true" />
-                    </button>
-                  </div>
-                )}
-                {altButonGoster && (
+
+        <button
+          type="button"
+          className={generateBtnClass}
+          onClick={onConvert}
+          disabled={isLoading || !isActive}
+        >
+          {renderBtnContent()}
+        </button>
+      </div>
+
+      <SpeechContent cprText={cprText} isActive={isActive} isLoading={isLoading} />
+
+      {gosterilecekKanitlar.length > 0 ? (
+        <div className="fast-pubmed-sheet">
+          <div className="fast-pubmed-sheet__top">
+            <span className="fast-pubmed-label">
+              <BookOpen size={15} aria-hidden="true" />
+              <span>{kanitBasligi}</span>
+            </span>
+
+            <div className="fast-pubmed-tools">
+              {altHistory.length > 1 && (
+                <span className="fast-stepper-pill">
                   <button
                     type="button"
-                    className="pubmed-alt-btn"
-                    onClick={onAlternatifLiteratur}
-                    disabled={Boolean(altLitState?.loading)}
+                    onClick={() => onLiteraturSec?.(altActiveIndex - 1)}
+                    disabled={altActiveIndex <= 0}
+                    aria-label="Önceki çalışma"
                   >
-                    {altLitState?.loading ? (
-                      <Loader2 size={11} className="ui-spin" aria-hidden="true" />
-                    ) : (
-                      <RefreshCw size={11} aria-hidden="true" />
-                    )}
-                    <span>Farklı Çalışma ({altKalanHak})</span>
+                    <ChevronLeft size={13} aria-hidden="true" />
                   </button>
-                )}
-              </div>
-            </div>
-            <div className="pubmed-ref-box__list">
-              {gosterilecekKanitlar.map((kanit) => {
-                const kunyeParcalari = [kanit.calisma_tipi, kanit.dergi, kanit.yil].filter(Boolean);
-                const url = kanit.pubmed_url || `https://pubmed.ncbi.nlm.nih.gov/${kanit.pmid}/`;
-                return (
-                  <div key={kanit.pmid} className="pubmed-ref-item">
-                    <div className="pubmed-ref-item__title">{kanit.baslik}</div>
-                    <div className="pubmed-ref-item__footer">
-                      <span className="pubmed-ref-item__meta">{kunyeParcalari.join(' · ')}</span>
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="pubmed-ref-item__link"
-                      >
-                        <span>PMID: {kanit.pmid}</span>
-                        <ExternalLink size={11} aria-hidden="true" />
-                      </a>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            {altCalismaDegisti && (
-              <div className="pubmed-rewrite-bar">
-                <span className="pubmed-rewrite-bar__text">CPR önceki çalışmayla yazıldı.</span>
+                  <span>
+                    {altActiveIndex + 1}/{altHistory.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onLiteraturSec?.(altActiveIndex + 1)}
+                    disabled={altActiveIndex >= altHistory.length - 1}
+                    aria-label="Sonraki çalışma"
+                  >
+                    <ChevronRight size={13} aria-hidden="true" />
+                  </button>
+                </span>
+              )}
+
+              {altButonGoster && (
                 <button
                   type="button"
-                  className="pubmed-alt-btn"
-                  onClick={onCprBuCalismaylaYenile}
-                  disabled={Boolean(isLoading)}
+                  className="fast-mini-pill-btn"
+                  onClick={onAlternatifLiteratur}
+                  disabled={Boolean(altLitState?.loading)}
                 >
-                  {isLoading ? (
-                    <Loader2 size={11} className="ui-spin" aria-hidden="true" />
+                  {altLitState?.loading ? (
+                    <Loader2 size={12} className="ui-spin" aria-hidden="true" />
                   ) : (
-                    <RefreshCw size={11} aria-hidden="true" />
+                    <RefreshCw size={12} aria-hidden="true" />
                   )}
-                  <span>Bu Çalışmayla Yenile</span>
+                  <span>Farklı Çalışma ({altKalanHak})</span>
                 </button>
-              </div>
-            )}
-            {altLitState?.message && (
-              <div className="pubmed-alt-note">{altLitState.message}</div>
-            )}
+              )}
+            </div>
           </div>
-        ) : Boolean(cprText) && !isLoading ? (
-          <div className="pubmed-empty-box" role="status">
-            <BookOpen size={13} className="pubmed-empty-box__icon" aria-hidden="true" />
-            <span>{bosKanitMesaji}</span>
-          </div>
-        ) : null}
-      </CardContent>
-      {cprText && (
-        <CardActions>
-          {VOICE_OPTIONS.map(({ key, label, stopLabel }) => {
-            const isThisVoiceLoading = audioState?.status === 'loading' && audioState?.voice === key;
-            const isThisVoicePlaying = audioState?.status === 'playing' && audioState?.voice === key;
 
-            return (
-              <Button
-                key={key}
-                variant={isThisVoicePlaying ? 'secondary' : 'ghost'}
-                size="small"
-                onClick={() => onToggleAudio?.(key)}
-                disabled={isAnyAudioLoading}
+          <div className="fast-pubmed-list">
+            {gosterilecekKanitlar.map((kanit) => {
+              const kunyeParcalari = [kanit.calisma_tipi, kanit.dergi, kanit.yil].filter(Boolean);
+              const url = kanit.pubmed_url || `https://pubmed.ncbi.nlm.nih.gov/${kanit.pmid}/`;
+              return (
+                <div key={kanit.pmid} className="fast-pubmed-item">
+                  <div className="fast-pubmed-title">{kanit.baslik}</div>
+                  <div className="fast-pubmed-meta">
+                    <span>{kunyeParcalari.join(' · ')}</span>
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="fast-ext-link"
+                    >
+                      <span>PMID: {kanit.pmid}</span>
+                      <ExternalLink size={13} aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {altCalismaDegisti && (
+            <div className="fast-pubmed-rewrite">
+              <span>CPR önceki çalışmayla yazıldı.</span>
+              <button
+                type="button"
+                className="fast-mini-pill-btn"
+                onClick={onCprBuCalismaylaYenile}
+                disabled={Boolean(isLoading)}
               >
-                {isThisVoiceLoading ? (
-                  <>
-                    <Loader2 size={13} className="ui-spin" aria-hidden="true" />
-                    <span>Seslendiriliyor...</span>
-                  </>
-                ) : isThisVoicePlaying ? (
-                  <>
-                    <Square size={12} aria-hidden="true" />
-                    <span>{stopLabel}</span>
-                  </>
+                {isLoading ? (
+                  <Loader2 size={12} className="ui-spin" aria-hidden="true" />
                 ) : (
-                  <>
-                    <Volume2 size={14} aria-hidden="true" />
-                    <span>{label}</span>
-                  </>
+                  <RefreshCw size={12} aria-hidden="true" />
                 )}
-              </Button>
-            );
-          })}
-          <Button variant="primary" size="small" onClick={onSave} disabled={isSaving}>
-            {isSaving ? (
-              <>
-                <Loader2 size={13} className="ui-spin" aria-hidden="true" />
-                <span>Kaydediliyor...</span>
-              </>
-            ) : (
-              <>
-                <FileDown size={14} aria-hidden="true" />
-                <span>PDF Olarak Kaydet</span>
-              </>
-            )}
-          </Button>
-        </CardActions>
+                <span>Bu Çalışmayla Yenile</span>
+              </button>
+            </div>
+          )}
+
+          {altLitState?.message && (
+            <div className="fast-pubmed-note">{altLitState.message}</div>
+          )}
+        </div>
+      ) : Boolean(cprText) && !isLoading ? (
+        <div className="fast-pubmed-quiet-note" role="status">
+          <BookOpen size={14} aria-hidden="true" />
+          <span>{bosKanitMesaji}</span>
+        </div>
+      ) : null}
+
+      {cprText && (
+        <div className="fast-cpr-footer">
+          <div className="fast-voice-group">
+            {VOICE_OPTIONS.map(({ key, label, stopLabel }) => {
+              const isThisVoiceLoading = audioState?.status === 'loading' && audioState?.voice === key;
+              const isThisVoicePlaying = audioState?.status === 'playing' && audioState?.voice === key;
+
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={`fast-btn fast-btn--secondary${isThisVoicePlaying ? ' is-playing' : ''}`}
+                  onClick={() => onToggleAudio?.(key)}
+                  disabled={isAnyAudioLoading}
+                >
+                  {isThisVoiceLoading ? (
+                    <>
+                      <Loader2 size={15} className="ui-spin" aria-hidden="true" />
+                      <span>Seslendiriliyor...</span>
+                    </>
+                  ) : isThisVoicePlaying ? (
+                    <>
+                      <Square size={14} aria-hidden="true" />
+                      <span>{stopLabel}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 size={16} aria-hidden="true" />
+                      <span>{label}</span>
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="fast-footer-right">
+            <button type="button" className="fast-btn fast-btn--ghost" onClick={handleCopy}>
+              <Copy size={15} aria-hidden="true" />
+              <span>{copied ? 'Kopyalandı ✓' : 'Metni Kopyala'}</span>
+            </button>
+            <button
+              type="button"
+              className="fast-btn fast-btn--primary"
+              onClick={onSave}
+              disabled={isSaving}
+            >
+              {isSaving ? (
+                <>
+                  <Loader2 size={15} className="ui-spin" aria-hidden="true" />
+                  <span>Kaydediliyor...</span>
+                </>
+              ) : (
+                <>
+                  <FileDown size={16} aria-hidden="true" />
+                  <span>PDF Olarak Kaydet</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
       )}
-    </Card>
+    </div>
   );
 }

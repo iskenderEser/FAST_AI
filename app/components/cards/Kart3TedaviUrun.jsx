@@ -1,13 +1,24 @@
 'use client';
 
-import { useMemo } from 'react';
-import { Sparkles, Loader2, AlertTriangle } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import {
+  Loader2,
+  AlertCircle,
+  Package,
+  FileText,
+  Users,
+  MessageSquare,
+  RefreshCw,
+  Plus,
+  ArrowLeftRight,
+  ChevronDown,
+  ExternalLink,
+  Lock,
+} from 'lucide-react';
 import { useFastCPR } from '../../context/FastCPRContext';
 import { Accordion } from '../ui/Accordion';
-import { Button } from '../ui/Button';
 import { ReadonlyField } from '../ui/ReadonlyField';
 import { SearchableSelect } from '../ui/SearchableSelect';
-import { Pill } from '../ui/Pill';
 import {
   YAS_GRUBU_SECENEKLERI,
   CINSIYET_SECENEKLERI,
@@ -22,51 +33,114 @@ const KUB_KISIT_ETIKETLERI = [
   { key: 'karaciger', label: 'Karaciğer yetmezliği' },
 ];
 
-// ============================================
-// PRODUCT DETAILS SECTION
-// ============================================
-
 function normUrunAnahtari(urun) {
   const ad = String(urun?.urun_adi || '').trim().toLocaleLowerCase('tr-TR').replace(/ı/g, 'i');
   return `${urun?.firma_id || ''}::${ad}`;
 }
 
-function ProductDetailsSection({ selectedUrun, usageType, posology, formSecenekleri = [], onFormSelect }) {
+// ============================================
+// BÖLÜM 3A — ÜRÜN VE KÜB KÜNYESİ
+// ============================================
+
+function ProductSheetSection({ selectedUrun, usageType, posology, formSecenekleri = [], onFormSelect }) {
   if (!selectedUrun) return null;
 
+  const etkenMadde = String(selectedUrun.etken_madde || '').trim();
+  const kubUrl = String(selectedUrun.kub_url || selectedUrun.kaynak_url || '').trim();
+  const kubKalemler = [
+    etkenMadde ? ['Etken Madde', etkenMadde] : null,
+    usageType ? ['Farmasötik Form', usageType] : null,
+  ].filter(Boolean);
+
   return (
-    <>
-      <div className="ui-divider" />
-      <div className="kart3-grid3">
-        <ReadonlyField label="Tedavi Alanı" value={selectedUrun.atc_kodu_4 || 'Tanımlanmadı'} />
-        {formSecenekleri.length > 1 ? (
-          <SearchableSelect
-            label="Farmasötik Form"
-            labelVariant="subtle"
-            value={String(selectedUrun.id)}
-            onChange={(val) => {
-              if (val && val !== String(selectedUrun.id)) onFormSelect(val);
-            }}
-            options={formSecenekleri}
-            placeholder="Form seçiniz..."
-            searchPlaceholder="Form ara..."
-            preserveLegacyValue={false}
-          />
-        ) : (
-          <ReadonlyField label="Farmasötik Form" value={usageType} />
-        )}
-        <ReadonlyField label="Pozoloji" value={posology} placeholder="Endikasyon seçilince gelir" />
-      </div>
-    </>
+    <div className="fast-sheet">
+      <dl className="fast-facts">
+        <div>
+          <dt>Tedavi Alanı (ATC)</dt>
+          <dd>{selectedUrun.atc_kodu_4 || 'Tanımlanmadı'}</dd>
+        </div>
+        <div>
+          <dt>Farmasötik Form</dt>
+          <dd>
+            {formSecenekleri.length > 1 && formSecenekleri.length <= 4 ? (
+              <div className="fast-form-pills" role="tablist" aria-label="Farmasötik Form">
+                {formSecenekleri.map((f) => {
+                  const active = f.value === String(selectedUrun.id);
+                  return (
+                    <button
+                      key={f.value}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      className={`fast-form-pill${active ? ' is-active' : ''}`}
+                      onClick={() => {
+                        if (!active) onFormSelect(f.value);
+                      }}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : formSecenekleri.length > 4 ? (
+              <SearchableSelect
+                value={String(selectedUrun.id)}
+                onChange={(val) => {
+                  if (val && val !== String(selectedUrun.id)) onFormSelect(val);
+                }}
+                options={formSecenekleri}
+                placeholder="Form seçiniz..."
+                searchPlaceholder="Form ara..."
+                clearable={false}
+                preserveLegacyValue={false}
+              />
+            ) : (
+              usageType || '—'
+            )}
+          </dd>
+        </div>
+      </dl>
+
+      <p className="fast-fact-line">
+        <b>Pozoloji</b>
+        {posology || 'Onaylı endikasyon seçildiğinde pozoloji bilgisi burada gösterilir.'}
+      </p>
+
+      {kubKalemler.length > 0 && (
+        <details className="fast-sheet-disclosure">
+          <summary>
+            <span>KÜB Özeti ve Etken Madde</span>
+            <span className="fast-meta-count">{kubKalemler.length} kalem</span>
+            <ChevronDown size={17} className="fast-push-end fast-chev" aria-hidden="true" />
+          </summary>
+          <ul className="fast-ingredients-list">
+            {kubKalemler.map(([ad, deger]) => (
+              <li key={ad}>
+                <span>{ad}</span>
+                <strong>{deger}</strong>
+              </li>
+            ))}
+          </ul>
+          <div className="fast-source-row">
+            <span>Kaynak: TİTCK Onaylı Kısa Ürün Bilgisi (KÜB)</span>
+            {kubUrl && (
+              <a href={kubUrl} target="_blank" rel="noopener noreferrer" className="fast-ext-link">
+                <span>Resmi KÜB</span>
+                <ExternalLink size={13} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        </details>
+      )}
+    </div>
   );
 }
 
-function PatientProfileSection({
-  selectedUrun,
-  hastaProfili,
-  hastaProfiliEtiketi,
-  onChange,
-}) {
+// ============================================
+// BÖLÜM 3B — KİŞİYE ÖZEL TANITIM KRİTERLERİ
+// ============================================
+
+function PatientProfileSection({ selectedUrun, hastaProfili, onChange }) {
   if (!selectedUrun) return null;
 
   const hamEtken = String(selectedUrun.etken_madde || selectedUrun.urun_adi || '').trim();
@@ -82,76 +156,79 @@ function PatientProfileSection({
     .filter((item) => item.mesaj);
 
   return (
-    <>
-      <div className="ui-divider" />
-      <div className="kart3-profil-box">
-        <div className="kart3-profil-header">
-          <label className="ui-field__label">Kişiye Özel Tanıtım Kriterleri</label>
-          <span className="kart3-profil-badge">{hastaProfiliEtiketi}</span>
-        </div>
+    <section className="fast-card-section">
+      <div className="fast-section-heading">
+        <Users size={18} aria-hidden="true" />
+        <h3>Kişiye Özel Tanıtım Kriterleri</h3>
+      </div>
 
-        <div className="kart3-profil-row">
-          <span className="kart3-profil-row__label">Yaş Grubu</span>
-          <div className="kart3-profil-chips">
+      <div className="fast-criteria-grid">
+        <fieldset className="fast-criteria-group">
+          <legend className="fast-field-label">Yaş Grubu</legend>
+          <div className="fast-choices">
             {YAS_GRUBU_SECENEKLERI.map((opt) => {
               const yasEngel = bulEngelleyiciProfilUyarisi(
                 selectedUrun.populasyon_uyarilari,
                 { ...hastaProfili, yas_grubu: opt.id, ozel_durum: 'yok' }
               );
+              const isSelected = hastaProfili.yas_grubu === opt.id;
               return (
-                <Pill
+                <button
                   key={opt.id}
-                  variant="default"
-                  selected={hastaProfili.yas_grubu === opt.id}
+                  type="button"
                   disabled={Boolean(yasEngel)}
                   title={yasEngel ? yasEngel.mesaj : undefined}
+                  className={`fast-choice-btn${isSelected ? ' is-selected' : ''}`}
                   onClick={() => onChange('yas_grubu', opt.id)}
                 >
-                  {opt.label}
-                </Pill>
+                  {yasEngel && <Lock size={12} className="fast-lock-ico" aria-hidden="true" />}
+                  <span>{opt.label}</span>
+                </button>
               );
             })}
           </div>
-        </div>
+        </fieldset>
 
-        <div className="kart3-profil-row">
-          <span className="kart3-profil-row__label">Cinsiyet</span>
-          <div className="kart3-profil-chips">
-            {CINSIYET_SECENEKLERI.map((opt) => (
-              <Pill
-                key={opt.id}
-                variant="default"
-                selected={hastaProfili.cinsiyet === opt.id}
-                onClick={() => onChange('cinsiyet', opt.id)}
-              >
-                {opt.label}
-              </Pill>
+        <fieldset className="fast-criteria-group">
+          <legend className="fast-field-label">Cinsiyet</legend>
+          <div className="fast-choices">
+            {CINSIYET_SECENEKLERI.map((opt) => {
+              const isSelected = hastaProfili.cinsiyet === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`fast-choice-btn${isSelected ? ' is-selected' : ''}`}
+                  onClick={() => onChange('cinsiyet', opt.id)}
+                >
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      </div>
+
+      {kubKisitlari.length > 0 && (
+        <div className="fast-kub-alert" role="note" aria-label="KÜB Kısıtları">
+          <AlertCircle size={15} aria-hidden="true" />
+          <div>
+            <strong>KÜB Kısıtı{etkenAdi ? ` — ${etkenAdi}` : ''}: </strong>
+            {kubKisitlari.map((item, i) => (
+              <span key={item.key}>
+                {i > 0 ? ' · ' : ''}
+                <strong>{item.label}:</strong> {item.mesaj}
+              </span>
             ))}
           </div>
         </div>
-
-        {kubKisitlari.length > 0 && (
-          <div className="kart3-kub-strip" role="note" aria-label="KÜB Kısıtları">
-            <div className="kart3-kub-strip__header">
-              <AlertTriangle size={13} className="kart3-kub-strip__icon" aria-hidden="true" />
-              <span>KÜB Kısıtları{etkenAdi ? ` — ${etkenAdi}` : ''}</span>
-            </div>
-            <ul className="kart3-kub-strip__list">
-              {kubKisitlari.map((item) => (
-                <li key={item.key}>
-                  <strong>{item.label}:</strong> {item.mesaj}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    </>
+      )}
+    </section>
   );
 }
 
 // ============================================
-// CLAIM / HASTA ŞİKÂYETİ SECTION
+// BÖLÜM 3C — TANITIM ÇERÇEVESİ
 // ============================================
 
 function ClaimSection({
@@ -205,35 +282,32 @@ function ClaimSection({
 
   if (kubLoading) {
     return (
-      <>
-        <div className="ui-divider" />
+      <section className="fast-card-section">
         <div className="ui-preview ui-preview--info kart3-kub-loading">
           <Loader2 size={15} className="ui-spin" aria-hidden="true" />
           <span>Ürün KÜB bilgileri TİTCK&apos;ten ilk kez yükleniyor, lütfen bekleyiniz...</span>
         </div>
-      </>
+      </section>
     );
   }
 
   if (!hasAtc4) {
     return (
-      <>
-        <div className="ui-divider" />
+      <section className="fast-card-section">
         <div className="ui-preview ui-preview--warm">
           Bu ürün için TİTCK kataloğunda ATC tedavi grubu tanımlı değildir.
         </div>
-      </>
+      </section>
     );
   }
 
   if (endikasyonYuklendi && endikasyonOptions.length === 0) {
     return (
-      <>
-        <div className="ui-divider" />
+      <section className="fast-card-section">
         <div className="ui-preview ui-preview--warm">
           Bu ürünün TİTCK KÜB belgesinde onaylı endikasyon ve pozoloji bilgisine ulaşılamadı.
         </div>
-      </>
+      </section>
     );
   }
 
@@ -243,75 +317,77 @@ function ClaimSection({
     : 'Yeni Şikâyet Üret';
 
   return (
-    <>
-      <div className="ui-divider" />
-      {endikasyonOptions.length === 1 ? (
-        <ReadonlyField label="Onaylı Endikasyon" value={endikasyonOptions[0].label} />
-      ) : (
+    <section className="fast-card-section">
+      <div className="fast-section-heading">
+        <MessageSquare size={18} aria-hidden="true" />
+        <h3>Tanıtım Çerçevesi</h3>
+      </div>
+
+      <div className="fast-field-block">
+        {endikasyonOptions.length === 1 ? (
+          <ReadonlyField label="Onaylı Endikasyon" value={endikasyonOptions[0].label} />
+        ) : (
+          <SearchableSelect
+            label="Onaylı Endikasyon"
+            sheetTitle="Onaylı Endikasyon"
+            multilineTrigger
+            value={selectedEndikasyon}
+            onChange={onEndikasyonChange}
+            options={endikasyonOptions}
+            placeholder="Endikasyon seçiniz..."
+            searchPlaceholder="Endikasyon ara..."
+            preserveLegacyValue={false}
+          />
+        )}
+      </div>
+
+      <div className="fast-field-block">
         <SearchableSelect
-          label="Onaylı Endikasyon"
-          sheetTitle="Onaylı Endikasyon"
-          value={selectedEndikasyon}
-          onChange={onEndikasyonChange}
-          options={endikasyonOptions}
-          placeholder="Endikasyon seçiniz..."
-          searchPlaceholder="Endikasyon ara..."
+          label="Hasta Şikâyeti / Hekim Gözlemi"
+          sheetTitle="Hasta Şikâyeti"
+          multilineTrigger
+          triggerClassName="fast-select--speech"
+          maxMenuHeight={388}
+          value={selectedClaim}
+          onChange={onClaimChange}
+          options={claimOptions}
+          disabled={endikasyonBekleniyor || (sikayetLoading && claimOptions.length === 0)}
+          placeholder={
+            endikasyonBekleniyor
+              ? 'Önce onaylı endikasyon seçiniz...'
+              : sikayetLoading && claimOptions.length === 0
+                ? 'Hasta şikâyetleri üretiliyor...'
+                : 'Şikâyet seçiniz...'
+          }
+          searchPlaceholder="Şikâyet ara..."
           preserveLegacyValue={false}
         />
-      )}
 
-      <div className="ui-divider" />
-      <div className="kart3-sikayet-header">
-        <label className="ui-field__label">Hasta Şikayeti</label>
-        <Button
-          variant="ghost"
-          size="small"
+        <button
+          type="button"
+          className="fast-text-action"
           onClick={onYeniSikayetUret}
           disabled={endikasyonBekleniyor || sikayetLoading}
         >
           {sikayetLoading ? (
             <>
-              <Loader2 size={14} className="ui-spin" aria-hidden="true" />
+              <Loader2 size={15} className="ui-spin" aria-hidden="true" />
               <span>Üretiliyor...</span>
             </>
           ) : (
             <>
-              <Sparkles size={14} aria-hidden="true" />
+              <RefreshCw size={15} aria-hidden="true" />
               <span>{butonEtiketi}</span>
             </>
           )}
-        </Button>
+        </button>
       </div>
-
-      <SearchableSelect
-        sheetTitle="Hasta Şikayeti"
-        maxMenuHeight={388}
-        value={selectedClaim}
-        onChange={onClaimChange}
-        options={claimOptions}
-        disabled={endikasyonBekleniyor || (sikayetLoading && claimOptions.length === 0)}
-        placeholder={
-          endikasyonBekleniyor
-            ? 'Önce onaylı endikasyon seçiniz...'
-            : sikayetLoading && claimOptions.length === 0
-              ? 'Hasta şikâyetleri üretiliyor...'
-              : 'Şikayet seçiniz...'
-        }
-        searchPlaceholder="Şikayet ara..."
-        preserveLegacyValue={false}
-      />
-
-      {selectedClaim && (
-        <div className="ui-preview ui-preview--info">
-          {selectedClaim}
-        </div>
-      )}
-    </>
+    </section>
   );
 }
 
 // ============================================
-// COMPETITOR SECTION
+// BÖLÜM 3D — KARŞILAŞTIRILACAK ÜRÜN (İSTEĞE BAĞLI)
 // ============================================
 
 function CompetitorSection({
@@ -323,6 +399,8 @@ function CompetitorSection({
   selectedRakipForm,
   onRakipKatalogSelect,
 }) {
+  const [openManual, setOpenManual] = useState(false);
+
   const rakipOptions = useMemo(() => {
     if (!selectedUrun || !Array.isArray(rakipKatalog)) return [];
     const seciliMarka = normUrunAnahtari(selectedUrun);
@@ -359,29 +437,65 @@ function CompetitorSection({
 
   if (!selectedUrun) return null;
 
+  const hasSelection = Boolean(selectedRakipId || selectedRakip);
+  const isOpen = openManual || hasSelection;
+
+  const handleDismiss = () => {
+    onRakipKatalogSelect('');
+    setOpenManual(false);
+  };
+
   return (
-    <>
-      <div className="ui-divider" />
-      <SearchableSelect
-        label="Rakip Ürün Bilgileri (TİTCK Kataloğu)"
-        sheetTitle="Rakip Ürün Seçiniz"
-        value={selectedRakipId}
-        onChange={onRakipKatalogSelect}
-        options={rakipOptions}
-        maxMenuHeight={360}
-        maxRenderedOptions={120}
-        placeholder="Rakip ürün veya etken madde seçiniz (opsiyonel)..."
-        searchPlaceholder="Rakip ürün adı, etken madde veya form ara..."
-        preserveLegacyValue={false}
-      />
-      {(selectedRakip || selectedRakipEtken || selectedRakipForm) && (
-        <div className="ui-preview ui-preview--warm">
-          Rakip: <strong>{selectedRakip || 'Belirtilmedi'}</strong>
-          {selectedRakipEtken && ` — ${selectedRakipEtken}`}
-          {selectedRakipForm && ` — ${selectedRakipForm}`}
+    <section className="fast-card-section fast-card-section--compact" aria-label="Karşılaştırılacak Ürün">
+      {!isOpen ? (
+        <button
+          type="button"
+          className="fast-compare-trigger"
+          onClick={() => setOpenManual(true)}
+        >
+          <Plus size={17} aria-hidden="true" />
+          <span className="fast-compare-trigger__text">Karşılaştırılacak Ürün ekle</span>
+          <span className="fast-optional-tag">İsteğe bağlı</span>
+        </button>
+      ) : (
+        <div className="fast-compare-open-box">
+          <div className="fast-compare-open-head">
+            <span className="fast-compare-open-title">
+              <ArrowLeftRight size={16} aria-hidden="true" />
+              <span>Karşılaştırılacak Ürün</span>
+            </span>
+            <button
+              type="button"
+              className="fast-compare-dismiss-btn"
+              onClick={handleDismiss}
+            >
+              {hasSelection ? 'Seçimi Kaldır' : 'Vazgeç'}
+            </button>
+          </div>
+
+          <SearchableSelect
+            sheetTitle="Karşılaştırılacak Ürün Seçiniz"
+            multilineTrigger
+            value={selectedRakipId}
+            onChange={onRakipKatalogSelect}
+            options={rakipOptions}
+            maxMenuHeight={360}
+            maxRenderedOptions={120}
+            placeholder="Karşılaştırmak için ürün veya etken madde seçiniz..."
+            searchPlaceholder="Ürün adı, etken madde veya form ara..."
+            preserveLegacyValue={false}
+          />
+
+          {(selectedRakip || selectedRakipEtken || selectedRakipForm) && (
+            <p className="fast-compare-caption">
+              Beşeri İlaç
+              {selectedRakipEtken ? ` · ${selectedRakipEtken}` : ''}
+              {selectedRakipForm ? ` — ${selectedRakipForm}` : ''}
+            </p>
+          )}
         </div>
       )}
-    </>
+    </section>
   );
 }
 
@@ -399,7 +513,6 @@ export default function Kart3TedaviUrun() {
     usageType,
     posology,
     hastaProfili,
-    hastaProfiliEtiketi,
     handleHastaProfiliChange,
     selectedEndikasyon,
     handleEndikasyonChange,
@@ -473,66 +586,75 @@ export default function Kart3TedaviUrun() {
 
   return (
     <Accordion
-      title="Tedavi Alanı ve Tanıtım Ürünü"
-      subtitle="Ürün seçimi ve bilgileri"
+      variant="step"
+      stepLabel="Adım 03"
+      icon={Package}
+      title="Tanıtım İçeriği"
+      subtitle="Tanıtım yapmak istediğiniz ürünü, hasta şikâyetini ya da ihtiyacını ve rakip ürünü seçin"
       defaultOpen={true}
-      counterBadge={isProductSelected ? 'Hazır' : null}
+      counterBadge={isProductSelected ? 'Beşeri İlaç · Hazır' : null}
     >
-      <div className="kart3-stack">
+      <section className="fast-card-section" aria-label="Ürün bilgileri">
+        <div className="fast-section-heading">
+          <FileText size={18} aria-hidden="true" />
+          <h3>Ürün ve KÜB Künyesi</h3>
+        </div>
+
         <SearchableSelect
-          label="Ürün Seçiniz"
+          label="Tanıtım Ürünü Seçiniz"
+          multilineTrigger
+          triggerClassName="fast-select--product"
           value={selectedUrun?.id ? String(selectedUrun.id) : ''}
           onChange={handleUrunSelect}
           options={urunOptions}
-          placeholder="Seçiniz..."
+          placeholder="Ürün seçiniz..."
           searchPlaceholder="Ürün ara..."
           preserveLegacyValue={false}
         />
 
-        <ProductDetailsSection
+        <ProductSheetSection
           selectedUrun={selectedUrun}
           usageType={usageType}
           posology={posology}
           formSecenekleri={urunFormOptions}
           onFormSelect={handleUrunSelect}
         />
+      </section>
 
-        <PatientProfileSection
-          selectedUrun={selectedUrun}
-          hastaProfili={hastaProfili}
-          hastaProfiliEtiketi={hastaProfiliEtiketi}
-          onChange={handleHastaProfiliChange}
-        />
+      <PatientProfileSection
+        selectedUrun={selectedUrun}
+        hastaProfili={hastaProfili}
+        onChange={handleHastaProfiliChange}
+      />
 
-        {!tanitimEngelli && (
-          <>
-            <ClaimSection
+      {!tanitimEngelli && (
+        <>
+          <ClaimSection
+            selectedUrun={selectedUrun}
+            kubLoading={kubLoading}
+            selectedEndikasyon={selectedEndikasyon}
+            onEndikasyonChange={handleEndikasyonChange}
+            dbSikayetItems={dbSikayetItems}
+            aiSikayetItems={aiSikayetItems}
+            sikayetLoading={sikayetLoading}
+            onYeniSikayetUret={handleYeniSikayetUret}
+            selectedClaim={selectedClaim}
+            onClaimChange={handleClaimChange}
+          />
+
+          {!kubLoading && (
+            <CompetitorSection
               selectedUrun={selectedUrun}
-              kubLoading={kubLoading}
-              selectedEndikasyon={selectedEndikasyon}
-              onEndikasyonChange={handleEndikasyonChange}
-              dbSikayetItems={dbSikayetItems}
-              aiSikayetItems={aiSikayetItems}
-              sikayetLoading={sikayetLoading}
-              onYeniSikayetUret={handleYeniSikayetUret}
-              selectedClaim={selectedClaim}
-              onClaimChange={handleClaimChange}
+              rakipKatalog={rakipKatalog}
+              selectedRakipId={selectedRakipId}
+              selectedRakip={selectedRakip}
+              selectedRakipEtken={selectedRakipEtken}
+              selectedRakipForm={selectedRakipForm}
+              onRakipKatalogSelect={handleRakipKatalogSelect}
             />
-
-            {!kubLoading && (
-              <CompetitorSection
-                selectedUrun={selectedUrun}
-                rakipKatalog={rakipKatalog}
-                selectedRakipId={selectedRakipId}
-                selectedRakip={selectedRakip}
-                selectedRakipEtken={selectedRakipEtken}
-                selectedRakipForm={selectedRakipForm}
-                onRakipKatalogSelect={handleRakipKatalogSelect}
-              />
-            )}
-          </>
-        )}
-      </div>
+          )}
+        </>
+      )}
     </Accordion>
   );
 }

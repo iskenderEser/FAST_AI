@@ -1,20 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
-import { Accordion } from '../../ui/Accordion'; // import { Accordion } from '@/components/ui/Accordion';
+import { Mic } from 'lucide-react';
+import { Accordion } from '../../ui/Accordion';
 import { StyleCard } from './StyleCard';
 import { FeedbackModal } from './FeedbackModal';
 import { HazirPdfModal } from './HazirPdfModal';
 import { WarningBanner } from './WarningBanner';
-import { useStyleCPR } from './hooks/useStyleCPR'; // import { useStyleCPR } from '@/components/cards/Kart5StilCPR/hooks/useStyleCPR';
-
-function autoResize(textareaRefs, styleId) {
-  const el = textareaRefs.current[styleId];
-  if (el) {
-    el.style.height = 'auto';
-    el.style.height = el.scrollHeight + 'px';
-  }
-}
+import { useStyleCPR } from './hooks/useStyleCPR';
 
 export default function Kart5StilCPR() {
   const {
@@ -31,8 +23,6 @@ export default function Kart5StilCPR() {
     altLitByStyle,
     kartAcik,
     visibleStyles,
-    textareaRefs,
-    setCprTexts,
     handleConvert,
     handleHazirPdfEvet,
     handleHazirPdfHayir,
@@ -46,31 +36,24 @@ export default function Kart5StilCPR() {
     closeModal,
   } = useStyleCPR();
 
-  useEffect(() => {
-    visibleStyles.forEach((style) => {
-      autoResize(textareaRefs, style.id);
-    });
-  }, [cprTexts, visibleStyles, textareaRefs]);
-
-  const handleTextChange = (styleId, value) => {
-    setCprTexts(prev => ({ ...prev, [styleId]: value }));
-    autoResize(textareaRefs, styleId);
-  };
-
   const isSaving = (styleId) => savingStyle === styleId;
 
   return (
     <Accordion
+      variant="step"
+      stepLabel="Adım 04"
+      icon={Mic}
+      badgeTone="blue"
       title="Stil Bazlı CPR"
-      subtitle="(öğrenme stiline uygun)"
+      subtitle="Farklı öğrenme stillerine göre CPR'larınızı oluşturabilirsiniz."
       defaultOpen={true}
       counterBadge={`${visibleStyles.length} stil`}
     >
-      <div className="kart5-container">
-        {!kartAcik && <WarningBanner message="Önce ürün, hasta şikayeti ve öğrenme stili seçiniz." />}
-        
-        <div className="style-grid">
-          {visibleStyles.map(style => (
+      <section className="fast-card-section">
+        {!kartAcik && <WarningBanner message="Önce ürün, hasta şikâyeti ve öğrenme stili seçiniz." />}
+
+        <div className="fast-cpr-stack">
+          {visibleStyles.map((style) => (
             <StyleCard
               key={style.id}
               style={style}
@@ -85,16 +68,14 @@ export default function Kart5StilCPR() {
               isLoading={loading[style.id]}
               btnState={btnState[style.id]}
               onConvert={() => handleConvert(style.id)}
-              onTextChange={(e) => handleTextChange(style.id, e.target.value)}
               onSave={() => handleSaveAndDownload(style.id)}
               isSaving={isSaving(style.id)}
               audioState={audioState[style.id]}
               onToggleAudio={(voiceKey) => handleToggleAudio(style.id, voiceKey)}
-              textareaRef={el => textareaRefs.current[style.id] = el}
             />
           ))}
         </div>
-      </div>
+      </section>
 
       <FeedbackModal
         isOpen={modal.open}

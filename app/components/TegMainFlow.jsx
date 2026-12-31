@@ -1,14 +1,25 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Sparkles, Loader2, AlertTriangle, ExternalLink, ShieldCheck } from 'lucide-react';
+import {
+  Loader2,
+  AlertCircle,
+  ExternalLink,
+  Package,
+  FileText,
+  Users,
+  MessageSquare,
+  RefreshCw,
+  Plus,
+  ArrowLeftRight,
+  ChevronDown,
+  Lock,
+  Mic,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useFastCPR } from '../context/FastCPRContext';
 import { Accordion } from './ui/Accordion';
-import { Button } from './ui/Button';
-import { ReadonlyField } from './ui/ReadonlyField';
 import { SearchableSelect } from './ui/SearchableSelect';
-import { Pill } from './ui/Pill';
 import { useToast } from './ui/Toast';
 import { StyleCard } from './cards/Kart5StilCPR/StyleCard';
 import { FeedbackModal } from './cards/Kart5StilCPR/FeedbackModal';
@@ -60,14 +71,6 @@ const createIdleAudioState = () => ({
   pragmatist: { status: 'idle', voice: null },
 });
 
-function autoResize(textareaRefs, styleId) {
-  const el = textareaRefs.current[styleId];
-  if (el) {
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }
-}
-
 export default function TegMainFlow({ overrideFirmaId = null }) {
   const { currentUser } = useAuth();
   const { learningStyles } = useFastCPR();
@@ -90,6 +93,7 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
   const [ihtiyacLoading, setIhtiyacLoading] = useState(false);
 
   const [seciliRakipId, setSeciliRakipId] = useState('');
+  const [compareManualOpen, setCompareManualOpen] = useState(false);
 
   const [cprTexts, setCprTexts] = useState(EMPTY_STYLE_TEXTS);
   const [cprMetaByStyle, setCprMetaByStyle] = useState({});
@@ -103,7 +107,6 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
   const [seciliNedenler, setSeciliNedenler] = useState([]);
   const [modalLoading, setModalLoading] = useState(false);
 
-  const textareaRefs = useRef({});
   const unarchivedRef = useRef({ ...EMPTY_FEEDBACK_MAP });
   const activeAudioRef = useRef({ audio: null, styleId: null, voice: null });
   const audioCacheRef = useRef({});
@@ -179,12 +182,6 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
       : []),
     [learningStyles]
   );
-
-  useEffect(() => {
-    visibleStyles.forEach(style => {
-      autoResize(textareaRefs, style.id);
-    });
-  }, [cprTexts, visibleStyles]);
 
   const seciliUrunSinifi = useMemo(() => {
     if (!seciliUrunDetay) return 'teg';
@@ -968,240 +965,341 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
   const etkiMekanizmasiMetni =
     seciliUrunDetay?.etki_mekanizmasi || seciliUrunDetay?.yas_ve_kullanim?.etki_mekanizmasi || '';
 
+  const isCompareOpen = compareManualOpen || Boolean(seciliRakipId);
+
   return (
     <>
       <Accordion
-        title="Ürün Seçimi"
-        subtitle="Bütünleşik ürün listesi, içerik kartı ve tanıtım çerçevesi"
+        variant="step"
+        stepLabel="Adım 03"
+        icon={Package}
+        title="Tanıtım İçeriği"
+        subtitle="Tanıtım yapmak istediğiniz ürünü, hasta şikâyetini ya da ihtiyacını ve rakip ürünü seçin"
         defaultOpen={true}
         counterBadge={seciliUrunDetay ? (isTibbiCihaz ? 'Tıbbi Cihaz · Hazır' : 'TEG · Hazır') : null}
       >
-        <div className="kart3-stack">
+        {/* BÖLÜM 3A: ÜRÜN VE İÇERİK KÜNYESİ */}
+        <section className="fast-card-section" aria-label="Ürün bilgileri">
+          <div className="fast-section-heading">
+            <FileText size={18} aria-hidden="true" />
+            <h3>Ürün ve İçerik Künyesi</h3>
+          </div>
+
           <SearchableSelect
             label="Ürün Seçiniz"
+            multilineTrigger
+            triggerClassName="fast-select--product"
             value={seciliUrunId}
-            onChange={handleUrunSec}
+            onChange={(val) => {
+              setCompareManualOpen(false);
+              handleUrunSec(val);
+            }}
             options={urunOptions}
-            placeholder={listeYukleniyor ? 'Ürün listesi yükleniyor...' : 'Seçiniz...'}
+            placeholder={listeYukleniyor ? 'Ürün listesi yükleniyor...' : 'Ürün seçiniz...'}
             searchPlaceholder="Ürün, marka, barkod veya firma ara..."
             preserveLegacyValue={false}
           />
 
           {seciliUrunDetay && (
-            <>
-              <div className="ui-divider" />
-              <div className="kart3-grid3">
-                <ReadonlyField label="Sınıf / Kategori" value={seciliUrunDetay.alt_kategori || (isTibbiCihaz ? 'Tıbbi Cihaz' : 'Takviye Edici Gıda')} />
-                <ReadonlyField label="Form" value={seciliUrunDetay.farmasotik_form || '—'} />
-                <ReadonlyField
-                  label="Günlük Doz"
-                  value={seciliUrunDetay.yas_ve_kullanim?.gunluk_doz || ''}
-                  placeholder={icerikLoading ? 'Kart okunuyor...' : 'Kart yüklenince gelir'}
-                />
-              </div>
+            <div className="fast-sheet">
+              <dl className="fast-facts">
+                <div>
+                  <dt>Sınıf / Kategori</dt>
+                  <dd>{seciliUrunDetay.alt_kategori || (isTibbiCihaz ? 'Tıbbi Cihaz' : 'Takviye Edici Gıda')}</dd>
+                </div>
+                <div>
+                  <dt>Form</dt>
+                  <dd>{seciliUrunDetay.farmasotik_form || '—'}</dd>
+                </div>
+              </dl>
+
+              <p className="fast-fact-line">
+                <b>Günlük Doz</b>
+                {seciliUrunDetay.yas_ve_kullanim?.gunluk_doz ||
+                  (icerikLoading ? 'Ürün içerik kartı okunuyor...' : 'Belirtilmedi')}
+              </p>
 
               {isTibbiCihaz && (
-                <div className="admin-subtext" style={{ marginTop: -4 }}>
-                  <strong>Tıbbi Cihaz:</strong> İlaç veya takviye edici gıda değildir; sistemik ya da kimyasal yolla değil, uygulandığı yüzeyde fiziksel (mekanik) etki göstererek çalışır.
-                </div>
+                <p className="fast-fact-line">
+                  <b>Fiziksel / Mekanik Etki</b>
+                  {etkiMekanizmasiMetni ||
+                    'İlaç veya takviye edici gıda değildir; sistemik ya da kimyasal yolla değil, uygulandığı yüzeyde fiziksel (mekanik) etki göstererek çalışır.'}
+                </p>
               )}
 
               {icerikLoading && (
-                <div className="admin-panel__loading">
-                  <Loader2 size={15} className="ui-spin" aria-hidden="true" />{' '}
-                  {isTibbiCihaz
-                    ? 'Ürün içerik kartı ve fiziksel kullanım alanı okunuyor...'
-                    : 'Etiket içerik kartı okunuyor ve sağlık beyanları eşleştiriliyor...'}
+                <div className="fast-sheet-loading">
+                  <Loader2 size={15} className="ui-spin" aria-hidden="true" />
+                  <span>
+                    {isTibbiCihaz
+                      ? 'Ürün içerik kartı ve fiziksel kullanım alanı okunuyor...'
+                      : 'Etiket içerik kartı okunuyor ve sağlık beyanları eşleştiriliyor...'}
+                  </span>
                 </div>
               )}
 
               {!icerikLoading && bilesenler.length > 0 && (
-                <div className="teg-bilesen-ozet">
-                  <div className="teg-bilesen-ozet__title">
-                    <ShieldCheck size={13} aria-hidden="true" />
+                <details className="fast-sheet-disclosure">
+                  <summary>
+                    <span>{isTibbiCihaz ? 'Ürün Bileşimi' : 'Etiket İçeriği'}</span>
+                    <span className="fast-meta-count">{bilesenler.length} bileşen</span>
+                    <ChevronDown size={17} className="fast-push-end fast-chev" aria-hidden="true" />
+                  </summary>
+                  <ul className="fast-ingredients-list">
+                    {bilesenler.map((b, idx) => (
+                      <li key={idx}>
+                        <span>
+                          {b.ad}
+                          {b.kimyasal_form ? ` (${b.kimyasal_form})` : ''}
+                        </span>
+                        <strong>
+                          {b.miktar !== null && b.miktar !== undefined && String(b.miktar).trim() !== ''
+                            ? `${b.miktar}${b.birim ? ` ${b.birim}` : ''}`
+                            : '—'}
+                        </strong>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="fast-source-row">
                     <span>
-                      {isTibbiCihaz ? `Ürün Bileşimi (${bilesenler.length} bileşen)` : `Etiket İçeriği (${bilesenler.length} bileşen)`}
+                      {isTibbiCihaz
+                        ? 'Kaynak: Resmi Kullanma Talimatı (IFU)'
+                        : 'Kaynak: Resmi Üretici Ürün Künyesi'}
                     </span>
                     {seciliUrunDetay.icerik_adresi && (
                       <a
                         href={seciliUrunDetay.icerik_adresi}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="admin-kub-link"
+                        className="fast-ext-link"
                       >
-                        <span>Kaynak</span>
-                        <ExternalLink size={11} aria-hidden="true" />
+                        <span>Resmi Kaynak</span>
+                        <ExternalLink size={13} aria-hidden="true" />
                       </a>
                     )}
                   </div>
-                  {isTibbiCihaz && etkiMekanizmasiMetni && (
-                    <div className="admin-subtext" style={{ marginBottom: 6 }}>
-                      <strong>Fiziksel / Mekanik Etki:</strong> {etkiMekanizmasiMetni}
-                    </div>
-                  )}
-                  <div className="teg-bilesen-chips">
-                    {bilesenler.slice(0, 8).map((b, idx) => (
-                      <span key={idx} className="teg-bilesen-chip">
-                        <strong>{b.ad}</strong>
-                        {b.kimyasal_form ? ` (${b.kimyasal_form})` : ''}
-                        {b.miktar !== null && b.miktar !== undefined ? `: ${b.miktar} ${b.birim || ''}` : ''}
-                      </span>
-                    ))}
-                  </div>
-                </div>
+                </details>
               )}
+            </div>
+          )}
+        </section>
 
-              <div className="ui-divider" />
-              <div className="kart3-profil-box">
-                <div className="kart3-profil-header">
-                  <label className="ui-field__label">Kişiye Özel Tanıtım Kriterleri</label>
-                  <span className="kart3-profil-badge">{profilEtiketi}</span>
-                </div>
+        {/* BÖLÜM 3B: KİŞİYE ÖZEL TANITIM KRİTERLERİ */}
+        {seciliUrunDetay && (
+          <section className="fast-card-section">
+            <div className="fast-section-heading">
+              <Users size={18} aria-hidden="true" />
+              <h3>Kişiye Özel Tanıtım Kriterleri</h3>
+            </div>
 
-                <div className="kart3-profil-row">
-                  <span className="kart3-profil-row__label">Yaş Grubu</span>
-                  <div className="kart3-profil-chips">
-                    {YAS_SECENEKLERI.map(opt => {
-                      const kapali = onsekizUstuKisit && opt.id === '4-10 yaş';
-                      return (
-                        <Pill
-                          key={opt.id}
-                          variant="default"
-                          selected={yasGrubu === opt.id}
-                          disabled={kapali}
-                          title={kapali ? '18 yaş altı bireylerde kullanılmaz' : undefined}
-                          onClick={() => handleProfilDegis(opt.id, cinsiyet)}
-                        >
-                          {opt.label}
-                        </Pill>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="kart3-profil-row">
-                  <span className="kart3-profil-row__label">Cinsiyet</span>
-                  <div className="kart3-profil-chips">
-                    {CINSIYET_SECENEKLERI.map(opt => (
-                      <Pill
+            <div className="fast-criteria-grid">
+              <fieldset className="fast-criteria-group">
+                <legend className="fast-field-label">Yaş Grubu</legend>
+                <div className="fast-choices">
+                  {YAS_SECENEKLERI.map((opt) => {
+                    const kapali = onsekizUstuKisit && opt.id === '4-10 yaş';
+                    const isSelected = yasGrubu === opt.id;
+                    return (
+                      <button
                         key={opt.id}
-                        variant="default"
-                        selected={cinsiyet === opt.id}
+                        type="button"
+                        disabled={kapali}
+                        title={kapali ? '18 yaş altı bireylerde kullanılmaz' : undefined}
+                        className={`fast-choice-btn${isSelected ? ' is-selected' : ''}`}
+                        onClick={() => handleProfilDegis(opt.id, cinsiyet)}
+                      >
+                        {kapali && <Lock size={12} className="fast-lock-ico" aria-hidden="true" />}
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <fieldset className="fast-criteria-group">
+                <legend className="fast-field-label">Cinsiyet</legend>
+                <div className="fast-choices">
+                  {CINSIYET_SECENEKLERI.map((opt) => {
+                    const isSelected = cinsiyet === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`fast-choice-btn${isSelected ? ' is-selected' : ''}`}
                         onClick={() => handleProfilDegis(yasGrubu, opt.id)}
                       >
-                        {opt.label}
-                      </Pill>
-                    ))}
-                  </div>
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+              </fieldset>
+            </div>
 
-                {seciliUrunDetay.mevzuat_uyarisi && (
-                  <div className="kart3-kub-strip" role="note" aria-label="Mevzuat Uyarısı">
-                    <div className="kart3-kub-strip__header">
-                      <AlertTriangle size={13} className="kart3-kub-strip__icon" aria-hidden="true" />
-                      <span>Mevzuat Uyarısı</span>
-                    </div>
-                    <p className="admin-teg-warn-text">{seciliUrunDetay.mevzuat_uyarisi}</p>
-                  </div>
-                )}
+            {seciliUrunDetay.mevzuat_uyarisi && (
+              <div className="fast-kub-alert" role="note" aria-label="Mevzuat Uyarısı">
+                <AlertCircle size={15} aria-hidden="true" />
+                <div>
+                  <strong>Mevzuat Uyarısı: </strong>
+                  <span>{seciliUrunDetay.mevzuat_uyarisi}</span>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* BÖLÜM 3C: TANITIM ÇERÇEVESİ */}
+        {seciliUrunDetay && !melatoninEngelli && !icerikLoading && (
+          <>
+            <section className="fast-card-section">
+              <div className="fast-section-heading">
+                <MessageSquare size={18} aria-hidden="true" />
+                <h3>Tanıtım Çerçevesi</h3>
               </div>
 
-              {!melatoninEngelli && !icerikLoading && (
-                <>
-                  <div className="ui-divider" />
-                  <SearchableSelect
-                    label={beyanSelectEtiketi}
-                    value={seciliBeyan}
-                    onChange={handleBeyanDegis}
-                    options={beyanOptions}
-                    placeholder={
-                      beyanlar.length > 0
-                        ? 'Tanıtım beyanı seçiniz...'
-                        : 'Etiket içerik tablosu okunamadığı için beyan listelenemedi'
-                    }
-                    searchPlaceholder="Beyan ara..."
-                    preserveLegacyValue={false}
-                  />
+              <div className="fast-field-block">
+                <SearchableSelect
+                  label={beyanSelectEtiketi}
+                  multilineTrigger
+                  value={seciliBeyan}
+                  onChange={handleBeyanDegis}
+                  options={beyanOptions}
+                  placeholder={
+                    beyanlar.length > 0
+                      ? 'Tanıtım beyanı seçiniz...'
+                      : 'Etiket içerik tablosu okunamadığı için beyan listelenemedi'
+                  }
+                  searchPlaceholder="Beyan ara..."
+                  preserveLegacyValue={false}
+                />
+              </div>
 
-                  {seciliBeyan && (
-                    <div className="teg-need-row">
-                      <div className="teg-need-row__head">
-                        <label className="ui-field__label">Günlük İhtiyaç / Danışan Cümlesi</label>
-                        <Button
-                          variant="ghost"
-                          size="small"
-                          onClick={handleIhtiyacUret}
-                          disabled={ihtiyacLoading}
-                        >
-                          {ihtiyacLoading ? (
-                            <Loader2 size={13} className="ui-spin" aria-hidden="true" />
-                          ) : (
-                            <Sparkles size={13} aria-hidden="true" />
-                          )}
-                          <span>{ihtiyacOnerileri.length > 0 ? 'Yeniden Üret' : '10 Cümle Üret'}</span>
-                        </Button>
+              {seciliBeyan && (
+                <div className="fast-field-block">
+                  {ihtiyacOptions.length > 0 ? (
+                    <SearchableSelect
+                      label="Günlük İhtiyaç / Danışan Cümlesi"
+                      multilineTrigger
+                      triggerClassName="fast-select--speech"
+                      value={seciliIhtiyac}
+                      onChange={handleIhtiyacDegis}
+                      options={ihtiyacOptions}
+                      placeholder="Günlük ihtiyaç cümlesi seçiniz..."
+                      searchPlaceholder="İhtiyaç ara..."
+                      preserveLegacyValue={false}
+                    />
+                  ) : (
+                    <div>
+                      <span className="fast-field-label">Günlük İhtiyaç / Danışan Cümlesi</span>
+                      <div className="fast-speech-empty">
+                        Seçili profil ve çerçeveye uygun 10 danışan cümlesi oluşturmak için aşağıdaki düğmeye basın.
                       </div>
-                      {ihtiyacOptions.length > 0 ? (
-                        <SearchableSelect
-                          value={seciliIhtiyac}
-                          onChange={handleIhtiyacDegis}
-                          options={ihtiyacOptions}
-                          placeholder="Günlük ihtiyaç cümlesi seçiniz..."
-                          searchPlaceholder="İhtiyaç ara..."
-                          preserveLegacyValue={false}
-                        />
-                      ) : (
-                        <div className="admin-subtext">
-                          Seçili profil ve çerçeveye uygun 10 günlük ihtiyaç cümlesi oluşturmak için <strong>&quot;10 Cümle Üret&quot;</strong> butonuna basın.
-                        </div>
-                      )}
                     </div>
                   )}
 
-                  <div className="ui-divider" />
+                  <button
+                    type="button"
+                    className="fast-text-action"
+                    onClick={handleIhtiyacUret}
+                    disabled={ihtiyacLoading}
+                  >
+                    {ihtiyacLoading ? (
+                      <>
+                        <Loader2 size={15} className="ui-spin" aria-hidden="true" />
+                        <span>Üretiliyor...</span>
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw size={15} aria-hidden="true" />
+                        <span>{ihtiyacOnerileri.length > 0 ? 'Yeniden Üret' : '10 Cümle Üret'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {/* BÖLÜM 3D: KARŞILAŞTIRILACAK ÜRÜN (İSTEĞE BAĞLI) */}
+            <section className="fast-card-section fast-card-section--compact" aria-label="Karşılaştırılacak Ürün">
+              {!isCompareOpen ? (
+                <button
+                  type="button"
+                  className="fast-compare-trigger"
+                  onClick={() => setCompareManualOpen(true)}
+                >
+                  <Plus size={17} aria-hidden="true" />
+                  <span className="fast-compare-trigger__text">Karşılaştırılacak Ürün ekle</span>
+                  <span className="fast-optional-tag">İsteğe bağlı</span>
+                </button>
+              ) : (
+                <div className="fast-compare-open-box">
+                  <div className="fast-compare-open-head">
+                    <span className="fast-compare-open-title">
+                      <ArrowLeftRight size={16} aria-hidden="true" />
+                      <span>Karşılaştırılacak Ürün</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="fast-compare-dismiss-btn"
+                      onClick={() => {
+                        handleRakipDegis('');
+                        setCompareManualOpen(false);
+                      }}
+                    >
+                      {seciliRakipObj ? 'Seçimi Kaldır' : 'Vazgeç'}
+                    </button>
+                  </div>
+
                   <SearchableSelect
-                    label="Karşılaştırılacak Ürün (İsteğe Bağlı)"
+                    sheetTitle="Karşılaştırılacak Ürün"
+                    multilineTrigger
                     value={seciliRakipId}
                     onChange={handleRakipDegis}
                     options={rakipOptions}
                     placeholder={
                       aktifSikayetBolgesi
                         ? `${etiketBolgeAdi(aktifSikayetBolgesi)} alanından ürün seçebilirsiniz...`
-                        : 'Kıyaslamak için ürün seçebilirsiniz...'
+                        : 'Karşılaştırmak için ürün seçiniz...'
                     }
                     searchPlaceholder="Ürün adı, marka, form veya barkod ara..."
                     preserveLegacyValue={false}
                   />
+
                   {aktifSikayetBolgesi && !seciliRakipObj && (
-                    <div className="admin-subtext">
+                    <p className="fast-compare-caption">
                       Aktif kullanım alanı: <strong>{etiketBolgeAdi(aktifSikayetBolgesi)}</strong> ({rakipOptions.length} eşleşen ürün)
-                    </div>
+                    </p>
                   )}
                   {seciliRakipObj && (
-                    <div className="admin-subtext">
-                      Karşılaştırılan ürün: <strong>{seciliRakipObj.urun_adi}</strong>
+                    <p className="fast-compare-caption">
+                      {seciliRakipObj.urun_sinifi === 'tibbi_cihaz' ? 'Tıbbi Cihaz' : 'Takviye Edici Gıda'}
+                      {seciliRakipObj.farmasotik_form ? ` · ${seciliRakipObj.farmasotik_form}` : ''}
                       {seciliRakipObj.ana_firma ? ` — ${seciliRakipObj.ana_firma}` : ''}
-                    </div>
+                    </p>
                   )}
-                </>
+                </div>
               )}
-            </>
-          )}
-        </div>
+            </section>
+          </>
+        )}
       </Accordion>
 
       <Accordion
+        variant="step"
+        stepLabel="Adım 04"
+        icon={Mic}
+        badgeTone="blue"
         title="Stil Bazlı CPR"
-        subtitle="(öğrenme stiline uygun)"
+        subtitle="Farklı öğrenme stillerine göre CPR'larınızı oluşturabilirsiniz."
         defaultOpen={true}
         counterBadge={`${visibleStyles.length} stil`}
       >
-        <div className="kart5-container">
+        <section className="fast-card-section">
           {!kartAcik && (
-            <WarningBanner message="Önce TEG ürünü, onaylı beyan, günlük ihtiyaç cümlesi ve öğrenme stili seçiniz." />
+            <WarningBanner message="Önce ürün, kullanım amacı, danışan cümlesi ve öğrenme stili seçiniz." />
           )}
 
-          <div className="style-grid">
+          <div className="fast-cpr-stack">
             {visibleStyles.map(style => (
               <StyleCard
                 key={style.id}
@@ -1222,11 +1320,10 @@ export default function TegMainFlow({ overrideFirmaId = null }) {
                 isSaving={savingStyle === style.id}
                 audioState={audioState[style.id]}
                 onToggleAudio={voiceKey => handleToggleAudio(style.id, voiceKey)}
-                textareaRef={el => { textareaRefs.current[style.id] = el; }}
               />
             ))}
           </div>
-        </div>
+        </section>
 
         <FeedbackModal
           isOpen={modal.open}
