@@ -114,11 +114,13 @@ export default function WelcomePage({ onGoToLogin }) {
               <a href="#nasil-kullanilir" className="fast-welcome-nav__link">
                 Nasıl Kullanılır?
               </a>
+              <a href="/" className="fast-welcome-nav__link fast-welcome-nav__link--mill">
+                Mill
+              </a>
             </div>
             <div className="fast-welcome-nav__actions">
-              <a href="/" className="fast-welcome-mill-link">
-                <ArrowLeft size={14} aria-hidden="true" />
-                <span>Mill Danışmanlık</span>
+              <a href="/" className="fast-welcome-mill-mobile" aria-label="Mill ana sayfası">
+                Mill
               </a>
               <button
                 type="button"

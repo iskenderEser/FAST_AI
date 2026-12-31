@@ -7497,18 +7497,21 @@ fieldset.fast-criteria-group {
   align-items: center;
   gap: 14px;
   text-decoration: none;
+  flex-shrink: 0;
 }
 
 .fast-welcome-brand__logo {
   height: 29px;
   width: auto;
   display: block;
+  flex-shrink: 0;
 }
 
 .fast-welcome-brand__divider {
   width: 1px;
   height: 20px;
   background: #d5dfec;
+  flex-shrink: 0;
 }
 
 .fast-welcome-brand__tagline {
@@ -7516,18 +7519,20 @@ fieldset.fast-criteria-group {
   font-weight: 560;
   color: #64748b;
   letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
 .fast-welcome-nav {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 20px;
+  flex-shrink: 0;
 }
 
 .fast-welcome-nav__links {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 18px;
 }
 
 .fast-welcome-nav__link {
@@ -7535,6 +7540,7 @@ fieldset.fast-criteria-group {
   font-weight: 620;
   color: #475569;
   text-decoration: none;
+  white-space: nowrap;
   transition: color 0.15s ease;
 }
 
@@ -7542,32 +7548,31 @@ fieldset.fast-criteria-group {
   color: #08214d;
 }
 
+.fast-welcome-nav__link--mill {
+  padding-left: 14px;
+  border-left: 1px solid #dce4f0;
+  color: #6b46c1;
+  font-weight: 680;
+}
+
+.fast-welcome-nav__link--mill:hover {
+  color: #5534a5;
+}
+
 .fast-welcome-nav__actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
-.fast-welcome-mill-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid #dfe6f2;
-  background: #f8fafd;
-  color: #334155;
-  font-size: 12.8px;
-  font-weight: 620;
+.fast-welcome-mill-mobile {
+  display: none;
+  font-size: 13px;
+  font-weight: 680;
+  color: #6b46c1;
   text-decoration: none;
   white-space: nowrap;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-}
-
-.fast-welcome-mill-link:hover {
-  color: #08214d;
-  border-color: #bfd0ea;
-  background: #f0f5fc;
 }
 
 .fast-welcome-login-btn {
@@ -7582,6 +7587,7 @@ fieldset.fast-criteria-group {
   color: #ffffff;
   font-size: 13.5px;
   font-weight: 660;
+  white-space: nowrap;
   cursor: pointer;
   box-shadow: 0 8px 20px -8px rgba(0, 60, 187, 0.48);
   transition: background 0.15s ease, transform 0.1s ease;
@@ -8273,6 +8279,13 @@ fieldset.fast-criteria-group {
   align-items: stretch;
 }
 
+@media (max-width: 1120px) {
+  .fast-welcome-brand__divider,
+  .fast-welcome-brand__tagline {
+    display: none;
+  }
+}
+
 @media (max-width: 960px) {
   .fast-welcome-pillars {
     grid-template-columns: 1fr;
@@ -8289,6 +8302,9 @@ fieldset.fast-criteria-group {
   }
   .fast-welcome-nav__links {
     display: none;
+  }
+  .fast-welcome-mill-mobile {
+    display: inline-flex;
   }
 }
 
